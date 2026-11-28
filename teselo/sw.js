@@ -9,9 +9,12 @@ const FILES = ["apple-touch-icon.png", "game.js", "icon-192.png", "icon-512.png"
 const ROOT = new URL('./', self.location).href;
 const INDEX = new URL('index.html', ROOT).href;
 
+// 1.1.2 (28 Nov): 'no-cache' = always revalidate (If-None-Match), so a release still gets its new files, but a file the
+// page has just downloaded answers 304 from the host. 'reload' skipped the HTTP cache: a first visit (iOS players)
+// fetched game.js (~3.9 MB gzipped) twice
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE)
-    .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
+    .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'no-cache' }))))
     .then(() => self.skipWaiting()));
 });
 
