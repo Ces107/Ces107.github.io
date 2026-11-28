@@ -179,6 +179,8 @@
   <div class="toast" id="toast"></div>
 </div>
 <script>window.GAMEKIT_ADS = 'none'; window.GAMEKIT_IAP = 'none'; window.GAMEKIT_API = 'https://gamekit-api.onrender.com';</script>
+<script>var GK_RET = true; try { GK_RET = !!(localStorage.getItem('teselo.save') || localStorage.getItem('teselo.save.bak')); } catch (e) {} if (GK_RET) document.write('<script src="art-later.js"><\/script>');</script>
 <script src="game.js"></script>
+<script>(function () { if (GK_RET) return; var done = false; function load(ms) { if (done) return; done = true; document.removeEventListener('pointerup', up, true); setTimeout(function () { var s = document.createElement('script'); s.src = 'art-later.js'; document.body.appendChild(s); }, ms); } function up() { load(2500); } document.addEventListener('pointerup', up, true); setTimeout(function () { load(0); }, 12000); })();</script>
 </body>
 </html>
