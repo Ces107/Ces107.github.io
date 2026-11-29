@@ -3,7 +3,7 @@
    new release installs, takes over (skipWaiting + clients.claim) and deletes the older teselo-* caches (only those:
    ces107.github.io is shared with other sites). Cross-origin requests (gamekit-api, store links) never touch the cache. */
 'use strict';
-const CACHE = 'teselo-1.1.2-e71b15ddd8';
+const CACHE = 'teselo-1.1.2-3c79773ce2';
 const API = 'https://gamekit-api.onrender.com';
 const FILES = ["apple-touch-icon.png", "art-later.js", "game.js", "icon-192.png", "icon-512.png", "index.html", "manifest.webmanifest", "music/mu_d1b63d9bdf.opus", "style.css"];
 const ROOT = new URL('./', self.location).href;
