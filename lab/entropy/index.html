@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Entropy, undone</title>
+<meta name="claude:search" content="An interactive piece about reversible time: a word written on a grid of glowing dots dissolves into noise as a time-reversible cellular automaton runs, and reassembles exactly when you scrub time back. Tap a cell to flip it and watch the damage spread on rewind in a chaotic rule or stay trapped in another. Like a physics toy about entropy and the butterfly effect.">
+
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Karla:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Vignelli · lighthouse at dusk (beam #ffe58a on deep teal ink) + violet ghost + signal red · Cormorant italic one line + Karla · a picture scrambled by a reversible law and unscrambled exactly · the time line is a subway line, every flip a red station */
+:root{
+  --ink:#03110f; --ink2:#0a2026; --beam:#ffe58a; --ghost:#7b5cff; --red:#ff3b30;
+  --dim:#5d7a7c; --line:#18343a;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--ink);color:var(--beam);overflow:hidden;
+  font:400 13px/1.2 Karla,ui-sans-serif,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
+#app{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;
+  padding:max(14px,env(safe-area-inset-top)) 18px max(14px,env(safe-area-inset-bottom))}
+header{display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:18px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+h1{font:italic 500 26px/1 "Cormorant Garamond",Georgia,serif;color:var(--beam);letter-spacing:.01em;white-space:nowrap}
+#word{justify-self:start;width:9.5ch;background:none;border:0;border-bottom:1px solid var(--line);color:var(--beam);
+  font:700 13px Karla,sans-serif;letter-spacing:.28em;text-transform:uppercase;padding:2px 0;outline:none;caret-color:var(--red)}
+#word:focus{border-bottom-color:var(--beam)}
+nav{display:flex;gap:2px}
+nav button{background:none;border:0;color:var(--dim);font:700 13px Karla,sans-serif;letter-spacing:.12em;text-transform:uppercase;
+  padding:6px 10px 4px;border-top:3px solid transparent;cursor:pointer;text-align:left}
+nav button small{display:block;font-weight:400;font-size:10px;letter-spacing:.04em;text-transform:none;opacity:.7;margin-top:2px}
+nav button.on{color:var(--beam);border-top-color:var(--beam)}
+nav button[data-r=trapped].on{border-top-color:var(--ghost)}
+#mid{position:relative;display:grid;place-items:center;min-height:0}
+#board{position:relative;touch-action:none}
+#cv{display:block;width:100%;height:100%;cursor:crosshair}
+#tnum{position:absolute;left:-2px;top:-4px;transform:translateY(-100%);font:700 13px Karla;color:var(--dim);letter-spacing:.1em}
+#tnum b{font-size:44px;color:var(--beam);letter-spacing:0;font-variant-numeric:tabular-nums;margin-left:6px}
+#state{position:absolute;right:0;top:-6px;transform:translateY(-100%);font:700 13px Karla;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+#state.exact{color:var(--beam)} #state.lost{color:var(--red)}
+#hint{position:absolute;left:0;bottom:-8px;transform:translateY(100%);font:700 13px Karla;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);
+  animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.35}}
+#chart{position:absolute;right:0;bottom:-8px;transform:translateY(100%);width:168px;height:58px}
+footer{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:10px;padding-top:30px}
+footer button{background:none;border:1px solid var(--line);color:var(--beam);height:34px;min-width:34px;display:grid;place-items:center;cursor:pointer;
+  font:700 12px Karla;letter-spacing:.14em;text-transform:uppercase;padding:0 10px}
+footer button.on{border-color:var(--beam)}
+footer button:disabled{opacity:.25;cursor:default}
+#track{position:relative;height:54px;touch-action:none;cursor:ew-resize}
+#trackcv{position:absolute;inset:0;width:100%;height:100%}
+@media (max-width:640px){
+  header{grid-template-columns:1fr auto;gap:8px 12px} h1{grid-column:1/3;font-size:22px}
+  #tnum b{font-size:32px} #chart{width:120px;height:46px} footer{padding-top:58px;row-gap:4px}
+  #track{grid-column:1/-1;grid-row:1} #heal{grid-column:4}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Entropy, undone</h1>
+    <input id="word" maxlength="9" value="CESIO" spellcheck="false" autocomplete="off" aria-label="word">
+    <nav id="rules">
+      <button data-r="chaos" class="on">chaos<small>B3678/S34678</small></button>
+      <button data-r="trapped">trapped<small>B12345678/S</small></button>
+    </nav>
+  </header>
+  <div id="mid">
+    <div id="board">
+      <div id="tnum">t<b>0</b></div>
+      <div id="state"></div>
+      <canvas id="cv" aria-label="grid"></canvas>
+      <div id="hint"></div>
+      <canvas id="chart"></canvas>
+    </div>
+  </div>
+  <footer>
+    <button id="back" aria-label="rewind"><svg width="14" height="12" viewBox="0 0 14 12"><path d="M7 0v12L0 6zM14 0v12L7 6z" fill="currentColor"/></svg></button>
+    <button id="fwd" aria-label="forward"><svg width="14" height="12" viewBox="0 0 14 12"><path d="M0 0v12l7-6zM7 0v12l7-6z" fill="currentColor"/></svg></button>
+    <div id="track"><canvas id="trackcv"></canvas></div>
+    <button id="heal" disabled>heal</button>
+  </footer>
+</div>
+<script>
+'use strict';
+/*CORE*/
+// Second-order reversible Life-like automaton: s[t+1] = F(s[t]) XOR s[t-1]; inverse s[t-1] = F(s[t]) XOR s[t+1].
+const RULES = { chaos: { B: [3, 6, 7, 8], S: [3, 4, 6, 7, 8] }, trapped: { B: [1, 2, 3, 4, 5, 6, 7, 8], S: [] } };
+function makeLut(rule) { // lut[alive*9 + liveNeighbours] = F
+  const lut = new Uint8Array(18);
+  for (const n of rule.B) lut[n] = 1;
+  for (const n of rule.S) lut[9 + n] = 1;
+  return lut;
+}
+// out = F(cur) XOR other. Forward: other = s[t-1] gives s[t+1]. Backward: other = s[t+1] gives s[t-1].
+function step(cur, other, out, W, H, lut, vs) {
+  for (let y = 0; y < H; y++) {
+    const r = y * W, u = ((y + H - 1) % H) * W, d = ((y + 1) % H) * W;
+    for (let x = 0; x < W; x++) vs[x] = cur[u + x] + cur[r + x] + cur[d + x];
+    let a = vs[W - 1], b = vs[0];
+    for (let x = 0; x < W; x++) {
+      const c = vs[x + 1 === W ? 0 : x + 1], s = cur[r + x];
+      out[r + x] = lut[s * 9 + a + b + c - s] ^ other[r + x];
+      a = b; b = c;
+    }
+  }
+}
+// tl[i] holds s[i-1]. Rewrites every layer of the timeline from the anchor pair (tl[I-1], tl[I]).
+function propagate(tl, I, W, H, lut, vs) {
+  for (let i = I - 2; i >= 0; i--) step(tl[i + 1], tl[i + 2], tl[i], W, H, lut, vs);
+  for (let i = I + 1; i < tl.length; i++) step(tl[i - 1], tl[i - 2], tl[i], W, H, lut, vs);
+}
+function countDiff(a, b) { let n = 0; for (let i = 0; i < a.length; i++) n += a[i] ^ b[i]; return n; }
+/*END-CORE*/
+
+const W = 200, H = 200, N = W * H, TMAX = 240, SPEED = 48, SOUP = 0.3;
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), chart = $('chart'), cctx = chart.getContext('2d');
+const trackcv = $('trackcv'), tctx = trackcv.getContext('2d');
+const vs = new Uint8Array(W);
+const alloc = () => Array.from({ length: TMAX + 2 }, () => new Uint8Array(N));
+const clean = alloc(), pert = alloc();
+const damage = new Int32Array(TMAX + 2);
+let ruleName = 'chaos', lut = makeLut(RULES.chaos);
+let pic = new Uint8Array(N);
+let flips = [], applied = 0; // flips {t, i}; how many are already written into pert
+let tf = 0, t = 0, playDir = 0, demo = true, glow = 0;
+
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let r = Math.imul(a ^ a >>> 15, 1 | a); r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r; return ((r ^ r >>> 14) >>> 0) / 4294967296; }; }
+
+function wordPicture(word) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const fam = '"Karla","Arial Black",Arial,sans-serif';
+  let size = 96; g.font = `700 ${size}px ${fam}`;
+  const w = g.measureText(word || ' ').width;
+  size = Math.min(96, Math.floor(size * 176 / Math.max(1, w)));
+  g.font = `700 ${size}px ${fam}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+  g.fillText(word, W / 2, H / 2 + size * 0.04);
+  const d = g.getImageData(0, 0, W, H).data, rnd = mulberry(20261210), p = new Uint8Array(N);
+  for (let i = 0; i < N; i++) p[i] = d[i * 4 + 3] > 110 ? 1 : (rnd() < SOUP ? 1 : 0);
+  return p;
+}
+
+function rebuild() {
+  clean[0].set(pic); clean[1].set(pic);
+  propagate(clean, 1, W, H, lut, vs);
+  for (let i = 0; i < clean.length; i++) pert[i].set(clean[i]);
+  for (const f of flips) { pert[f.t + 1][f.i] ^= 1; propagate(pert, f.t + 1, W, H, lut, vs); }
+  applied = flips.length;
+  for (let i = 0; i < clean.length; i++) damage[i] = flips.length ? countDiff(pert[i], clean[i]) : 0;
+  $('heal').disabled = !flips.length;
+  drawTrack(); drawChart();
+}
+function addFlip(i) {
+  const k = flips.findIndex(f => f.t === t && f.i === i);
+  if (k >= 0) { flips.splice(k, 1); rebuild(); return; }
+  flips.push({ t, i }); // the ring shows on the next frame; the timeline is rewritten just after
+  setTimeout(applyPending, 20);
+}
+function applyPending() {
+  if (applied >= flips.length) return;
+  while (applied < flips.length) { const f = flips[applied++]; pert[f.t + 1][f.i] ^= 1; propagate(pert, f.t + 1, W, H, lut, vs); }
+  for (let j = 0; j < clean.length; j++) damage[j] = countDiff(pert[j], clean[j]);
+  $('heal').disabled = false; drawTrack(); drawChart(); updateLabels();
+}
+
+// ---------- rendering: phosphor dots ----------
+const grid = document.createElement('canvas'); grid.width = W; grid.height = H;
+const gctx = grid.getContext('2d'), img = gctx.createImageData(W, H), px = img.data;
+const halo1 = document.createElement('canvas'); halo1.width = halo1.height = 100;
+const halo2 = document.createElement('canvas'); halo2.width = halo2.height = 40;
+const h1 = halo1.getContext('2d'), h2 = halo2.getContext('2d');
+const COL = { dead: [9, 30, 32], live: [255, 229, 138], ghost: [62, 44, 150], dmgLive: [255, 59, 48], dmgDead: [150, 24, 30] };
+let cs = 3, dotPattern = null, boardPx = 600;
+
+function layout() {
+  const mid = $('mid').getBoundingClientRect();
+  const small = innerWidth <= 640;
+  const size = Math.max(160, Math.floor(Math.min(mid.width, mid.height - (small ? 110 : 90))));
+  const b = $('board'); b.style.width = b.style.height = size + 'px';
+  const dpr = Math.min(3, devicePixelRatio || 1);
+  cs = Math.max(2, Math.min(8, Math.round(size * dpr / W)));
+  boardPx = cs * W; cv.width = cv.height = boardPx;
+  // dot mask tile: ink everywhere except a soft round hole
+  const tile = document.createElement('canvas'); tile.width = tile.height = cs;
+  const tg = tile.getContext('2d'), td = tg.createImageData(cs, cs), c = (cs - 1) / 2, rr = cs * 0.5;
+  for (let y = 0; y < cs; y++) for (let x = 0; x < cs; x++) {
+    const dd = Math.hypot(x - c, y - c) / rr, k = (y * cs + x) * 4;
+    td.data[k] = 3; td.data[k + 1] = 17; td.data[k + 2] = 15;
+    td.data[k + 3] = cs < 3 ? 40 : Math.round(255 * Math.min(1, Math.max(0, (dd - 0.45) / 0.55)));
+  }
+  tg.putImageData(td, 0, 0); dotPattern = ctx.createPattern(tile, 'repeat');
+  for (const [el, w, h] of [[chart, chart.clientWidth, chart.clientHeight], [trackcv, trackcv.clientWidth, trackcv.clientHeight]]) {
+    el.width = Math.round(w * dpr); el.height = Math.round(h * dpr);
+  }
+  drawTrack(); drawChart();
+}
+
+function paintCells() {
+  const cur = pert[t + 1], prev = pert[t], ref = clean[t + 1];
+  // Phosphor: each dot eases toward its true colour (out of 256 per frame). The trapped rule makes
+  // most cells blink with period 3; the slow ease turns that whole-board blink into a shimmer (no strobe).
+  const a = ruleName === 'trapped' ? 20 : 72;
+  for (let i = 0, k = 0; i < N; i++, k += 4) {
+    const col = cur[i] !== ref[i] ? (cur[i] ? COL.dmgLive : COL.dmgDead) : cur[i] ? COL.live : prev[i] ? COL.ghost : COL.dead;
+    for (let c = 0; c < 3; c++) {
+      const d = col[c] - px[k + c];
+      if (d > 0) px[k + c] += ((d * a) >> 8) + 1; else if (d < 0) px[k + c] -= ((-d * a) >> 8) + 1;
+    }
+    px[k + 3] = 255;
+  }
+  gctx.putImageData(img, 0, 0);
+}
+
+function render(now) {
+  paintCells();
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(grid, 0, 0, boardPx, boardPx);
+  ctx.fillStyle = dotPattern; ctx.fillRect(0, 0, boardPx, boardPx);
+  h1.clearRect(0, 0, 100, 100); h1.imageSmoothingEnabled = true; h1.drawImage(grid, 0, 0, 100, 100);
+  h2.clearRect(0, 0, 40, 40); h2.imageSmoothingEnabled = true; h2.drawImage(halo1, 0, 0, 40, 40);
+  ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.22 + 0.3 * glow; ctx.drawImage(halo1, 0, 0, boardPx, boardPx);
+  ctx.globalAlpha = 0.18 + 0.35 * glow; ctx.drawImage(halo2, 0, 0, boardPx, boardPx);
+  ctx.globalCompositeOperation = 'source-over';
+  // flip stations on the board: a red ring that breathes while it is in the future of the current t
+  for (const f of flips) {
+    const x = (f.i % W + 0.5) * cs, y = ((f.i / W | 0) + 0.5) * cs;
+    const live = f.t === t, past = f.t < t;
+    ctx.globalAlpha = live ? 1 : past ? 0.25 : 0.65;
+    ctx.strokeStyle = '#ff3b30'; ctx.lineWidth = Math.max(1.5, cs * 0.45);
+    ctx.beginPath(); ctx.arc(x, y, cs * (2.6 + (live ? Math.sin(now / 180) * 0.6 : 0)), 0, 6.2832); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  glow *= 0.95;
+}
+
+function drawChart() {
+  const w = chart.width, h = chart.height, d = Math.min(3, devicePixelRatio || 1);
+  if (!w) return;
+  cctx.clearRect(0, 0, w, h);
+  const ty = 12 * d, base = h - 2 * d, top = ty + 4 * d;
+  const Y = v => base - (base - top) * Math.log10(1 + v) / Math.log10(1 + N), X = tt => (tt / TMAX) * (w - 2 * d) + d;
+  cctx.strokeStyle = '#18343a'; cctx.lineWidth = d;
+  for (const v of [1, 100, 10000]) { cctx.beginPath(); cctx.moveTo(0, Y(v)); cctx.lineTo(w, Y(v)); cctx.stroke(); }
+  cctx.strokeStyle = '#ff3b30'; cctx.lineWidth = 1.5 * d; cctx.beginPath();
+  for (let tt = 0; tt <= TMAX; tt++) { const yy = Y(damage[tt + 1]); tt ? cctx.lineTo(X(tt), yy) : cctx.moveTo(X(tt), yy); }
+  cctx.stroke();
+  cctx.fillStyle = '#ffe58a'; cctx.fillRect(X(t) - d / 2, top, d, base - top);
+  cctx.font = `700 ${10 * d}px Karla,sans-serif`; cctx.textBaseline = 'top';
+  cctx.fillStyle = '#5d7a7c'; cctx.textAlign = 'left'; cctx.fillText('DAMAGED CELLS', 0, 0);
+  cctx.fillStyle = damage[t + 1] ? '#ff3b30' : '#5d7a7c'; cctx.textAlign = 'right'; cctx.fillText(String(damage[t + 1]), w, 0);
+}
+
+function drawTrack() {
+  const w = trackcv.width, h = trackcv.height, d = Math.min(3, devicePixelRatio || 1);
+  if (!w) return;
+  tctx.clearRect(0, 0, w, h);
+  const pad = 9 * d, X = tt => pad + (tt / TMAX) * (w - 2 * pad), mid = h / 2;
+  tctx.fillStyle = '#18343a'; tctx.fillRect(pad, mid - 2 * d, w - 2 * pad, 4 * d);
+  tctx.fillStyle = '#ffe58a'; tctx.fillRect(pad, mid - 2 * d, X(t) - pad, 4 * d);
+  for (let tt = 0; tt <= TMAX; tt += 10) {
+    const big = tt % 60 === 0; tctx.fillStyle = tt <= t ? '#ffe58a' : '#2c4e55';
+    tctx.fillRect(X(tt) - d / 2, mid + (big ? 6 : 5) * d, d, (big ? 8 : 4) * d);
+    if (big) { tctx.font = `${10 * d}px Karla,sans-serif`; tctx.textAlign = 'center'; tctx.textBaseline = 'top'; tctx.fillText(tt, X(tt), mid + 15 * d); }
+  }
+  for (const f of flips) { // stations
+    tctx.fillStyle = '#03110f'; tctx.strokeStyle = '#ff3b30'; tctx.lineWidth = 2 * d;
+    tctx.beginPath(); tctx.arc(X(f.t), mid, 5 * d, 0, 6.2832); tctx.fill(); tctx.stroke();
+  }
+  tctx.fillStyle = '#ffe58a'; tctx.beginPath(); tctx.arc(X(t), mid, 8 * d, 0, 6.2832); tctx.fill();
+  tctx.fillStyle = '#03110f'; tctx.beginPath(); tctx.arc(X(t), mid, 3 * d, 0, 6.2832); tctx.fill();
+}
+
+function setTime(v, fromUser) {
+  if (fromUser) { demo = false; }
+  tf = Math.max(0, Math.min(TMAX, v));
+  const nt = Math.round(tf);
+  if (nt === t) return;
+  const was = t; t = nt;
+  $('tnum').lastChild.textContent = t;
+  if (t === 0 && was > 0 && !damage[1]) glow = 1;
+  updateLabels(); drawTrack(); drawChart();
+}
+function updateLabels() {
+  const st = $('state'), lost = damage[t + 1];
+  st.className = t === 0 ? (lost ? 'lost' : 'exact') : '';
+  st.textContent = t === 0 ? (lost ? lost + (lost === 1 ? ' cell lost' : ' cells lost') : (flips.length ? 'exact' : '')) : '';
+  if (t === 0 && !flips.length) st.textContent = 'draw';
+  $('hint').textContent = demo ? '' : t === 0 ? (flips.length ? '' : 'type · draw · drag time') : flips.length ? 'rewind' : 'tap a cell';
+  $('back').classList.toggle('on', playDir < 0); $('fwd').classList.toggle('on', playDir > 0);
+}
+
+// ---------- input ----------
+let dragging = false, last = 0;
+function play(dir) { playDir = playDir === dir ? 0 : dir; demo = false; updateLabels(); }
+$('back').onclick = () => play(-1);
+$('fwd').onclick = () => play(1);
+$('heal').onclick = () => { flips = []; rebuild(); updateLabels(); };
+for (const b of document.querySelectorAll('#rules button')) b.onclick = () => {
+  if (b.dataset.r === ruleName) return;
+  document.querySelectorAll('#rules button').forEach(x => x.classList.toggle('on', x === b));
+  ruleName = b.dataset.r; lut = makeLut(RULES[ruleName]); rebuild(); updateLabels();
+};
+$('word').addEventListener('input', e => { pic = wordPicture(e.target.value.toUpperCase()); flips = []; rebuild(); setTime(0, true); updateLabels(); });
+
+const track = $('track');
+const trackT = e => { const r = track.getBoundingClientRect(), pad = 9; return (e.clientX - r.left - pad) / (r.width - 2 * pad) * TMAX; };
+track.addEventListener('pointerdown', e => { track.setPointerCapture(e.pointerId); dragging = true; playDir = 0; setTime(trackT(e), true); });
+track.addEventListener('pointermove', e => { if (dragging) setTime(trackT(e), true); });
+const endDrag = () => { dragging = false; updateLabels(); };
+track.addEventListener('pointerup', endDrag); track.addEventListener('pointercancel', endDrag);
+
+let gest = null;
+const cellAt = e => { const r = cv.getBoundingClientRect(); const x = Math.floor((e.clientX - r.left) / r.width * W), y = Math.floor((e.clientY - r.top) / r.height * H); return x >= 0 && y >= 0 && x < W && y < H ? y * W + x : -1; };
+function paintAt(e) {
+  const i = cellAt(e); if (i < 0) return;
+  const x0 = i % W, y0 = i / W | 0;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const j = ((y0 + dy + H) % H) * W + (x0 + dx + W) % W; pic[j] = gest.ink; pert[1][j] = gest.ink; clean[1][j] = gest.ink;
+  }
+}
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId); playDir = 0; demo = false;
+  const i = cellAt(e);
+  gest = { x: e.clientX, t0: tf, moved: false, draw: t === 0 && !flips.length, ink: i >= 0 ? 1 - pic[i] : 1 };
+  if (gest.draw) paintAt(e);
+  updateLabels();
+});
+cv.addEventListener('pointermove', e => {
+  if (!gest) return;
+  if (gest.draw) { paintAt(e); return; }
+  const dx = e.clientX - gest.x;
+  if (Math.abs(dx) > 10) gest.moved = true;
+  if (gest.moved) { dragging = true; setTime(gest.t0 + dx / cv.getBoundingClientRect().width * TMAX, true); }
+});
+cv.addEventListener('pointerup', e => {
+  if (!gest) return;
+  if (gest.draw) rebuild();
+  else if (!gest.moved && t > 0) { const i = cellAt(e); if (i >= 0) addFlip(i); }
+  gest = null; dragging = false; updateLabels();
+});
+cv.addEventListener('pointercancel', () => { if (gest && gest.draw) rebuild(); gest = null; dragging = false; });
+$('board').addEventListener('wheel', e => { e.preventDefault(); playDir = 0; setTime(tf + (e.deltaY + e.deltaX) * 0.08, true); updateLabels(); }, { passive: false });
+addEventListener('keydown', e => {
+  if (e.target === $('word')) return;
+  const k = e.key, s = e.shiftKey ? 10 : 1;
+  if (k === 'ArrowRight') setTime(t + s, true); else if (k === 'ArrowLeft') setTime(t - s, true);
+  else if (k === 'Home') setTime(0, true); else if (k === 'End') setTime(TMAX, true);
+  else if (k === ' ') { play(t >= TMAX ? -1 : playDir > 0 ? -1 : 1); } else return;
+  e.preventDefault(); updateLabels();
+});
+addEventListener('resize', layout);
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+  if (playDir) {
+    const target = demo ? 72 :playDir > 0 ? TMAX : 0;
+    setTime(tf + playDir * SPEED * dt * (demo ? 0.9 : 1), false);
+    if ((playDir > 0 && tf >= target) || (playDir < 0 && tf <= 0)) { playDir = 0; if (demo) demo = false; updateLabels(); }
+  }
+  render(now);
+  requestAnimationFrame(frame);
+}
+
+window.__eu = { get t() { return t; }, setTime: v => setTime(v, true), flip: (x, y) => addFlip(y * W + x), rule: r => document.querySelector(`#rules [data-r=${r}]`).click(), damage, get flips() { return flips; } };
+pic = wordPicture('CESIO');
+layout(); rebuild(); updateLabels();
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { if (demo && !flips.length) { pic = wordPicture($('word').value.toUpperCase()); rebuild(); } });
+setTimeout(() => { if (demo) { playDir = 1; } }, 900);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
