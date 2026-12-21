@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Teselo</title>
+<link rel="stylesheet" href="mundo.css">
+</head>
+<body class="mu-s-map">
+<canvas id="v"></canvas>
+<div id="ui" class="mu-ui">
+<button id="top" class="mu-p mu-top mu-onmap" type="button"></button>
+<button id="x" class="mu-p mu-x" type="button" aria-label="Salir">✕</button>
+<div id="msg" class="mu-p mu-msg mu-onmap"></div>
+<div id="rules" class="mu-p mu-rules mu-onmap"></div>
+<div id="bot" class="mu-p mu-bot mu-onmap"><button id="rob" class="mu-btn" type="button"></button><button id="go" class="mu-btn mu-go" type="button"></button></div>
+<div id="hud" class="mu-p mu-hud mu-onduel"><b id="a" class="mu-sa">0</b><div class="mu-bar"><u id="ub" class="mu-ub"></u><u id="ur" class="mu-ur"></u></div><b id="r" class="mu-sr">0</b></div>
+<div id="clk" class="mu-clk mu-onduel"></div>
+<button id="auto" class="mu-p mu-auto" type="button"></button>
+<div id="toast" class="mu-toast" role="status"></div>
+<div id="sheet" class="mu-p mu-sheet"><div class="mu-sheet-in"></div></div>
+<div id="c" class="mu-osm mu-onmap">© OpenStreetMap</div>
+</div>
+<script src="core.js"></script>
+<script src="rules.js"></script>
+<script src="duel.js"></script>
+<script src="robot.js"></script>
+<script src="world.js"></script>
+<script src="meta.js"></script>
+<script src="look.js"></script>
+<script src="cities.js"></script>
+<script src="money.js"></script>
+</body>
+</html>
