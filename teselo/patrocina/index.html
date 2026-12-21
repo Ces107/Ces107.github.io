@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teselo · Tu negocio en el mapa / Your business on the map</title>
+<meta name="description" content="Pon tu negocio en la manzana donde está de verdad, en el mapa de Teselo. Desde 9 €/mes, el primer mes gratis.">
+<link rel="canonical" href="https://cesio.es/teselo/patrocina/">
+<style>
+:root { --bg: #f3efe7; --card: #fbf8f2; --ink: #2f3437; --mute: #6b6b66; --line: #ddd6c8; --acc: #3d7f6c; --gold: #c87d0e; --sand: #f0e4cc; --block: #d9d1c1; --street: #ece6da; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1a1c21; --card: #22252c; --ink: #ecebe6; --mute: #a3a6ad; --line: #30343c; --acc: #7fb3a3; --gold: #ffbf3a; --sand: #2c2a24; --block: #3a3e47; --street: #262930; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 30px; margin: 8px 0 4px; letter-spacing: -0.02em; line-height: 1.15; }
+h2 { font-size: 20px; margin: 0 0 8px; }
+.mute { color: var(--mute); font-size: 14px; }
+nav { display: flex; gap: 12px; justify-content: flex-end; }
+nav button { background: none; border: 0; color: var(--acc); font: inherit; font-weight: 600; cursor: pointer; padding: 4px; }
+nav button[aria-pressed="true"] { text-decoration: underline; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin-bottom: 20px; }
+.hero { display: grid; grid-template-columns: 1fr 260px; gap: 16px; align-items: center; }
+@media (max-width: 640px) { .hero { grid-template-columns: 1fr; } }
+.hero svg { width: 100%; height: auto; border-radius: 14px; background: var(--street); }
+.price { font-size: 22px; font-weight: 700; color: var(--gold); margin: 8px 0 0; }
+ol.steps { margin: 0; padding-left: 20px; }
+ol.steps li { margin: 4px 0; }
+label { display: block; font-weight: 600; margin: 14px 0 4px; }
+label small { font-weight: 400; color: var(--mute); }
+input[type=text], input[type=email], input[type=search], select { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; }
+input[type=color] { width: 56px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 2px; }
+.row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.row > div { flex: 1; min-width: 160px; }
+.blocks { max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 6px; }
+.blocks label { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; margin: 0; padding: 8px 10px; border-top: 1px solid var(--line); cursor: pointer; }
+.blocks label:first-child { border-top: 0; }
+.blocks input { margin-top: 4px; }
+.check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
+.preview { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 12px; background: var(--sand); margin-top: 14px; }
+.preview img, .preview i { width: 44px; height: 44px; border-radius: 8px; object-fit: contain; background: #fff; flex: none; }
+.preview b { display: block; font-size: 18px; }
+.preview .tag { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--gold); }
+button.go { margin-top: 18px; width: 100%; padding: 14px; border: 0; border-radius: 12px; background: var(--acc); color: #fff; font: inherit; font-weight: 700; font-size: 18px; cursor: pointer; }
+button.go:disabled { opacity: 0.5; cursor: default; }
+.msg { margin-top: 12px; font-weight: 600; }
+.msg.bad { color: #b8452f; }
+.code { font-size: 44px; font-weight: 800; letter-spacing: 0.18em; text-align: center; margin: 8px 0 0; }
+[hidden] { display: none !important; }
+a { color: var(--acc); }
+</style>
+</head>
+<body>
+<main>
+<nav><button type="button" data-l="es" aria-pressed="true">ES</button><button type="button" data-l="en" aria-pressed="false">EN</button></nav>
+
+<section class="hero">
+  <div>
+    <p class="mute" data-t="kicker"></p>
+    <h1 data-t="title"></h1>
+    <p data-t="lead"></p>
+    <p class="price" data-t="price"></p>
+    <p class="mute" data-t="pay"></p>
+  </div>
+  <svg viewBox="0 0 260 200" role="img" aria-label="">
+    <g fill="var(--block)">
+      <rect x="10" y="10" width="70" height="50" rx="6"/><rect x="95" y="10" width="70" height="50" rx="6"/><rect x="180" y="10" width="70" height="50" rx="6"/>
+      <rect x="10" y="75" width="70" height="50" rx="6"/><rect x="180" y="75" width="70" height="50" rx="6"/>
+      <rect x="10" y="140" width="70" height="50" rx="6"/><rect x="95" y="140" width="70" height="50" rx="6"/><rect x="180" y="140" width="70" height="50" rx="6"/>
+    </g>
+    <rect id="pv-block" x="95" y="75" width="70" height="50" rx="6" fill="#2a9d84"/>
+    <line x1="130" y1="78" x2="130" y2="36" stroke="var(--ink)" stroke-width="2"/>
+    <path id="pv-flag" d="M130 36 h58 l-8 9 l8 9 h-58 z" fill="#2a9d84"/>
+    <text id="pv-name" x="134" y="49" font-size="10" font-weight="700" fill="#fff">Tu negocio</text>
+  </svg>
+</section>
+
+<section>
+  <h2 data-t="howT"></h2>
+  <ol class="steps"><li data-t="how1"></li><li data-t="how2"></li><li data-t="how3"></li><li data-t="how4"></li></ol>
+</section>
+
+<section>
+  <h2 data-t="formT"></h2>
+  <form id="f" novalidate>
+    <label for="city" data-t="city"></label>
+    <select id="city"></select>
+    <label for="q"><span data-t="block"></span> <small data-t="blockHint"></small></label>
+    <input id="q" type="search" autocomplete="off">
+    <div class="blocks" id="blocks"></div>
+    <label class="check"><input type="checkbox" id="nofind"> <span data-t="nofind"></span></label>
+    <div id="streetBox" hidden><label for="street" data-t="street"></label><input id="street" type="text" maxlength="80"></div>
+    <div class="row">
+      <div><label for="name"><span data-t="name"></span> <small>≤ 28</small></label><input id="name" type="text" maxlength="28" required></div>
+      <div style="flex:0"><label for="color" data-t="color"></label><input id="color" type="color" value="#2a9d84"></div>
+    </div>
+    <label for="offer"><span data-t="offer"></span> <small>≤ 60</small></label>
+    <input id="offer" type="text" maxlength="60">
+    <label for="logo"><span data-t="logo"></span> <small data-t="logoHint"></small></label>
+    <input id="logo" type="file" accept="image/png,image/jpeg,image/webp">
+    <div class="preview"><i id="pvLogo"></i><div><span class="tag" data-t="sponsored"></span><b id="pvName"></b><span id="pvOffer" class="mute"></span></div></div>
+    <label for="email" data-t="email"></label>
+    <input id="email" type="email" maxlength="120" required autocomplete="email">
+    <label class="check"><input type="checkbox" id="ok"> <span data-t="consent"></span></label>
+    <button class="go" type="submit" data-t="send"></button>
+    <p class="msg" id="msg" role="status"></p>
+  </form>
+</section>
+
+<section>
+  <h2 data-t="codeT"></h2>
+  <p class="mute" data-t="codeHelp"></p>
+  <div class="row">
+    <div><label for="ccity" data-t="city"></label><select id="ccity"></select></div>
+    <div><label for="cblock" data-t="blockN"></label><select id="cblock"></select></div>
+  </div>
+  <p class="code" id="code">····</p>
+  <p class="mute" id="codeDay" style="text-align:center"></p>
+</section>
+
+<p class="mute"><a href="../privacy.html">Privacidad / Privacy</a> · <a href="../">Teselo</a></p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var API = 'https://gamekit-api.onrender.com';
+  var TX = {
+    es: {
+      kicker: 'Teselo · para negocios', title: 'Tu negocio, en su manzana del mapa',
+      lead: 'En Teselo el tablero es la ciudad de verdad. Pon tu bandera y tu logo en la manzana donde está tu local: la ve cada jugador de tu ciudad, con la etiqueta «Patrocinado».',
+      price: 'Desde 9 €/mes · el primer mes gratis', pay: 'Aquí no se paga nada. Revisamos tu solicitud y te escribimos con la factura si la aprobamos.',
+      howT: 'Cómo funciona', how1: 'Eliges tu manzana y escribes una oferta corta, por ejemplo «Enséñalo: café gratis».',
+      how2: 'Tu bandera sale en el mapa. Al tocarla, el jugador ve tu oferta. No cambia la dificultad del juego.',
+      how3: 'Quien gana el duelo en tu manzana ve «Tu negocio te invita: tu oferta» y un código del día.',
+      how4: 'Te enseña el móvil en el local y compruebas el código abajo, en esta misma página.',
+      formT: 'Solicitar', city: 'Ciudad', block: 'Tu manzana', blockHint: '(busca tu edificio o tu calle)', blockN: 'Manzana',
+      nofind: 'No encuentro mi manzana', street: 'Dirección del local', name: 'Nombre del negocio', color: 'Color', offer: 'Oferta para quien gane',
+      logo: 'Logo', logoHint: '(opcional, PNG o JPG; lo reducimos a 128 px)', sponsored: 'Patrocinado', email: 'Email de contacto',
+      consent: 'Guardamos este email solo para contestarte y facturar. No sale en el juego.', send: 'Enviar solicitud',
+      sent: 'Recibido. Te escribimos en unos días.', bad: 'Revisa: ciudad, manzana (o dirección), nombre, email y la casilla.',
+      fail: 'No se pudo enviar. Prueba en un rato.', big: 'El logo pesa demasiado: prueba con uno más simple.', none: 'Ninguna manzana con ese nombre.',
+      codeT: 'Para el local: el código de hoy', codeHelp: 'El jugador te enseña un código de 4 letras. Tiene que ser este. Cambia cada día (hora UTC).',
+      yourBiz: 'Tu negocio', today: 'Hoy, '
+    },
+    en: {
+      kicker: 'Teselo · for businesses', title: 'Your business, on its own block of the map',
+      lead: 'In Teselo the board is the real city. Put your flag and logo on the block where your place really is: every player in your city sees it, labelled «Sponsored».',
+      price: 'From €9/month · first month free', pay: 'Nothing is paid here. We review your request and email you the invoice if we approve it.',
+      howT: 'How it works', how1: 'Pick your block and write a short offer, for example «Show this: free coffee».',
+      how2: 'Your flag shows on the map. A tap shows your offer. It never changes how hard the game is.',
+      how3: 'Whoever wins the duel on your block sees «Your business treats you: your offer» and a code of the day.',
+      how4: 'They show you the phone at your place and you check the code below, on this page.',
+      formT: 'Request', city: 'City', block: 'Your block', blockHint: '(search your building or street)', blockN: 'Block',
+      nofind: 'I cannot find my block', street: 'Address of the place', name: 'Business name', color: 'Colour', offer: 'Offer for the winner',
+      logo: 'Logo', logoHint: '(optional, PNG or JPG; we shrink it to 128 px)', sponsored: 'Sponsored', email: 'Contact email',
+      consent: 'We keep this email only to answer you and invoice. It never shows in the game.', send: 'Send request',
+      sent: 'Received. We will email you within a few days.', bad: 'Check: city, block (or address), name, email and the box.',
+      fail: 'Could not send. Try again later.', big: 'The logo is too heavy: try a simpler one.', none: 'No block with that name.',
+      codeT: 'For the place: today\'s code', codeHelp: 'The player shows you a 4-letter code. It must be this one. It changes every day (UTC).',
+      yourBiz: 'Your business', today: 'Today, '
+    }
+  };
+  var L = /^en/.test(new URLSearchParams(location.search).get('lang') || navigator.language || '') ? 'en' : 'es';
+  var $ = function (id) { return document.getElementById(id); };
+  var DATA = { cities: [] }, logo = '';
+
+  // the same code as the game (world.js sponsorCode) and the server (city_sponsor.code_of)
+  var CRC = (function () { var t = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(s) {
+    var b = new TextEncoder().encode(s), c = -1;
+    for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8);
+    return (c ^ -1) >>> 0;
+  }
+  function code(city, block, day) {
+    var n = crc32('sp:' + city + ':' + block + ':' + day) % Math.pow(36, 4), out = '';
+    for (var i = 0; i < 4; i++) { out = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'.charAt(n % 36) + out; n = Math.floor(n / 36); }
+    return out;
+  }
+  function day() { return new Date().toISOString().slice(0, 10); }
+
+  function lang(l) {
+    L = l;
+    document.documentElement.lang = l;
+    document.querySelectorAll('[data-t]').forEach(function (e) { e.textContent = TX[l][e.getAttribute('data-t')] || ''; });
+    document.querySelectorAll('nav button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-l') === l)); });
+    preview();
+    showCode();
+  }
+  function city() { var id = $('city').value; return DATA.cities.filter(function (c) { return c.id === id; })[0] || null; }
+  function fillCities() {
+    var want = new URLSearchParams(location.search).get('city');
+    [$('city'), $('ccity')].forEach(function (sel) {
+      sel.innerHTML = '';
+      DATA.cities.forEach(function (c) { var o = document.createElement('option'); o.value = c.id; o.textContent = c.name; sel.appendChild(o); });
+      if (want && DATA.cities.some(function (c) { return c.id === want; })) sel.value = want;
+    });
+    listBlocks();
+    fillCodeBlocks();
+  }
+  function norm(s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function listBlocks() {
+    var c = city(), q = norm($('q').value.trim()), box = $('blocks');
+    box.innerHTML = '';
+    if (!c) return;
+    var hits = c.blocks.filter(function (b) { return !q || norm(b[1]).indexOf(q) >= 0; }).slice(0, 60);
+    if (!hits.length) { var p = document.createElement('p'); p.className = 'mute'; p.style.padding = '8px 10px'; p.textContent = TX[L].none; box.appendChild(p); return; }
+    hits.forEach(function (b) {
+      var lab = document.createElement('label'), r = document.createElement('input'), sp = document.createElement('span');
+      r.type = 'radio'; r.name = 'blk'; r.value = String(b[0]);
+      sp.textContent = b[1];
+      lab.appendChild(r); lab.appendChild(sp); box.appendChild(lab);
+    });
+  }
+  function fillCodeBlocks() {
+    var id = $('ccity').value, c = DATA.cities.filter(function (x) { return x.id === id; })[0], sel = $('cblock');
+    sel.innerHTML = '';
+    (c ? c.blocks : []).forEach(function (b) { var o = document.createElement('option'); o.value = String(b[0]); o.textContent = b[1]; sel.appendChild(o); });
+    showCode();
+  }
+  function showCode() {
+    var id = $('ccity').value, b = $('cblock').value;
+    $('code').textContent = id && b !== '' ? code(id, Number(b), day()) : '····';
+    $('codeDay').textContent = TX[L].today + day();
+  }
+  function preview() {
+    var nm = $('name').value.trim() || TX[L].yourBiz, col = $('color').value;
+    $('pvName').textContent = nm; $('pvOffer').textContent = $('offer').value.trim();
+    $('pv-name').textContent = nm.slice(0, 11); $('pv-flag').setAttribute('fill', col); $('pv-block').setAttribute('fill', col);
+    var holder = $('pvLogo');
+    if (logo) { var img = document.createElement('img'); img.src = logo; img.alt = ''; img.id = 'pvLogo'; holder.replaceWith(img); }
+    else if (holder.tagName === 'IMG') { var i = document.createElement('i'); i.id = 'pvLogo'; holder.replaceWith(i); }
+    if (!logo) $('pvLogo').style.background = col;
+  }
+  function shrink(file) {
+    return new Promise(function (ok, bad) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var s = Math.min(1, 128 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(img.width * s)); cv.height = Math.max(1, Math.round(img.height * s));
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        ok(cv.toDataURL('image/png'));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); bad(new Error('img')); };
+      img.src = url;
+    });
+  }
+  function say(t, bad) { var m = $('msg'); m.textContent = t; m.className = 'msg' + (bad ? ' bad' : ''); }
+  function submit(ev) {
+    ev.preventDefault();
+    var pick = document.querySelector('input[name=blk]:checked'), nofind = $('nofind').checked;
+    var body = { city: $('city').value, block: nofind || !pick ? -1 : Number(pick.value), name: $('name').value.trim(), color: $('color').value,
+      offer: $('offer').value.trim(), email: $('email').value.trim(), logo: logo, street: $('street').value.trim(), note: 'lang:' + L };
+    var okBlock = (pick && !nofind) || (nofind && body.street.length >= 4);
+    if (!body.city || !okBlock || body.name.length < 2 || !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(body.email) || !$('ok').checked) { say(TX[L].bad, true); return; }
+    if (logo && logo.length > 54000) { say(TX[L].big, true); return; }
+    var btn = document.querySelector('button.go');
+    btn.disabled = true;
+    fetch(API + '/v1/city/sponsor/request', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), mode: 'cors' })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function () { say(TX[L].sent, false); $('f').reset(); logo = ''; preview(); listBlocks(); }, function () { say(TX[L].fail, true); btn.disabled = false; });
+  }
+
+  document.querySelectorAll('nav button').forEach(function (b) { b.addEventListener('click', function () { lang(b.getAttribute('data-l')); }); });
+  $('city').addEventListener('change', listBlocks);
+  $('q').addEventListener('input', listBlocks);
+  $('ccity').addEventListener('change', fillCodeBlocks);
+  $('cblock').addEventListener('change', showCode);
+  $('nofind').addEventListener('change', function () { $('streetBox').hidden = !$('nofind').checked; });
+  ['name', 'offer', 'color'].forEach(function (id) { $(id).addEventListener('input', preview); });
+  $('logo').addEventListener('change', function () {
+    var f = $('logo').files && $('logo').files[0];
+    if (!f) { logo = ''; preview(); return; }
+    shrink(f).then(function (d) { logo = d; if (d.length > 54000) say(TX[L].big, true); preview(); }, function () { logo = ''; preview(); });
+  });
+  $('f').addEventListener('submit', submit);
+  lang(L);
+  fetch('blocks.json').then(function (r) { return r.json(); }).then(function (d) { DATA = d; fillCities(); }, function () { /* the list stays empty: «No encuentro mi manzana» still works */ });
+})();
+</script>
+</body>
+</html>
