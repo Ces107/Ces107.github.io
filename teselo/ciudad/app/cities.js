@@ -173,6 +173,8 @@
     if (reg && CN[reg.toUpperCase()]) return reg.toUpperCase();
     return /^America\//.test(tz) ? 'MX' : '';
   }
+  // a player from a country with no city here (the US, France): «which city is yours?» has no answer for them
+  function abroad() { const cc = profileCountry(); return !!cc && !CN[cc]; }
   // the player's default city: the first (largest) one of their country
   function def(cc) {
     const want = country() || (CN[cc] ? cc : 'ES');
@@ -405,7 +407,7 @@
     q.addEventListener('input', draw);
     q.addEventListener('search', find);
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); find(); q.blur(); } });
-    el.addEventListener('click', (e) => {
+    el.querySelector('.ci-pk').addEventListener('click', (e) => {   // the picker's own element: the sheet stays, a listener on it would pile up
       const at = (sel) => (e.target.closest ? e.target.closest(sel) : null);
       const g = at('[data-gid]'), b = at('[data-city]');
       if (at('[data-town]')) q.focus();
@@ -414,5 +416,5 @@
     });
   }
 
-  M.cities = { list: CITIES, has, get: (id) => BY[id] || null, name, emblem, traits, flag, country, cname, def, cur, data, load, picker, badges, brand, clean };
+  M.cities = { list: CITIES, has, get: (id) => BY[id] || null, name, emblem, traits, flag, country, cname, def, abroad, cur, data, load, picker, badges, brand, clean };
 })();

@@ -179,10 +179,12 @@
     const C = M.cities;
     if (st().city || !C || !C.list || (M.sv.world && M.sv.world.dare)) return false;   // a challenge link: the tour runs where it is
     if (M.B && M.B.cfg && M.B.cfg('city.first.ask', true) === false) return false;
-    const cc = (C.get(M.sv.city) || {}).cc, l = C.list.filter((c) => c.cc === cc).slice(0, 6);
+    // from a country without cities here: the biggest city of six countries, and another question
+    const cc = (C.get(M.sv.city) || {}).cc, far = !!(C.abroad && C.abroad()), seen = new Set();
+    const l = C.list.filter((c) => (far ? !seen.has(c.cc) && seen.add(c.cc) : c.cc === cc)).slice(0, 6);
     if (l.length < 2) return false;
     asked = { go, off: null };
-    const d = M.sheet('<h2>' + T('¿Cuál es tu ciudad?', 'Which city is yours?', 'Qual é a sua cidade?') + '</h2><p>' + T('Vas a jugar en sus calles de verdad.', 'You will play on its real streets.', 'Você vai jogar nas ruas de verdade dela.') +
+    const d = M.sheet('<h2>' + (far ? T('Elige una ciudad', 'Pick a city', 'Escolha uma cidade') : T('¿Cuál es tu ciudad?', 'Which city is yours?', 'Qual é a sua cidade?')) + '</h2><p>' + T('Vas a jugar en sus calles de verdad.', 'You will play on its real streets.', 'Você vai jogar nas ruas de verdade dela.') +
       '</p><div class="fi-cy">' + l.map(cityTile).join('') + '</div>', [[T('Otra ciudad o pueblo', 'Another city or town', 'Outra cidade'), 'w', otherCity]], { back: () => answered('back') });
     for (const b of d.querySelectorAll('.fi-ct')) b.addEventListener('click', cityTap);
     return true;

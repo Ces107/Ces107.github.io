@@ -249,6 +249,15 @@
     if (err.status === 403 && paid.length) M.emit('world:nofloor', { city: b.city, block: b.block, n: paid.length, coins: paid.reduce((t, y) => t + y.paid, 0) });
     if (o) syncMap(true);
   }
+  // won, but over a limit: 60 blocks a day, or 20 a day from other players (then the owner comes with the answer
+  // and keeps it). The phone had painted it as mine when the duel ended
+  function overCap(k, owner) {
+    if (owner) owners[k.i] = owner; else delete owners[k.i];
+    M.unclaim(k, null, true);   // nobody took it from him
+    M.kick();
+    if (owner && owner.kind !== 'guardian') M.toast(T('Has quitado muchas manzanas a otros jugadores. Prueba con una gris', 'You took many blocks from other players. Try a grey one', 'Você tomou muitos quarteirões de outros jogadores. Tente um cinza'), 3200);
+    else M.toast(T('Por hoy no puedes ganar más manzanas', 'No more blocks for you today'), 2600);
+  }
   function answered(x, j, err) {
     if (x.kind === 'seed' && j && j.owners) applyMap(x.b.city, j);
     if (x.kind === 'build') builtAnswer(x, j, err);
@@ -256,23 +265,25 @@
     const b = x.b, here = b.city === sv.city, k = here ? blockAt(b.block) : null;
     if (err) { refused(err, b, here); return; }
     if (j && j.cap && b.mig) return;   // a 1.4.0 block: asked for again tomorrow
-    if (j && j.cap && k && b.won) {
-      M.unclaim(k, null);
-      M.toast(T('Por hoy no puedes ganar más manzanas', 'No more blocks for you today'), 2600);
-      return;
-    }
+    if (j && j.cap && k && b.won) { overCap(k, j.owner); return; }
     if (j && j.owner && here) mineNow(b.block, j, b.mig);
     if (k) M.emit('world:claim', { k, owner: (j && j.owner) || null });
   }
   // the notification ask, once, right after the server gave me my first block (the push city_lost says who took one)
+  let askWait = false;
   function askPush() {
     if (M.first && (M.first.wins() < 6 || (sv.first && sv.first.ask))) return;   // R3 first: the first day it is asked on leaving, with tomorrow's chest as the reason
     if (W.askedPush || !M.B || !M.B.notifyOptIn || (M.ftue && M.ftue.step !== 'done')) return;
+    if (M.B.notifyState && M.B.notifyState() !== 'ask') return;   // on already, or the button could do nothing (web, switched off)
+    // on the map only: the answer comes seconds after the win, when «Siguiente manzana» already runs the next duel's clock
+    askWait = (M.scene === 'sheet' ? M.under : M.scene) !== 'map';
+    if (askWait) return;
     W.askedPush = Date.now();
     M.saveSoon();
     M.sheet('<h2>' + T('Ya es tuya', 'It is yours') + '</h2><p>' + T('¿Te avisamos si alguien te la quita?', 'Shall we tell you when someone takes it?') + '</p>',
       [[T('Avisarme', 'Tell me'), '', () => { Promise.resolve(M.B.notifyOptIn()).catch(() => false); }], [T('Ahora no', 'Not now'), 'w']], { queue: true });
   }
+  M.on('scene', (e) => { if (askWait && e && e.to === 'map') setTimeout(askPush, 1500); });
   function claimBody(k, e, opp) {
     const body = { city: sv.city, block: k.i, won: e.won ? 1 : 0, me: int(e.me), rv: int(e.rv), secs: Math.round(e.secs || 0), slot: ruleSlot(),
       cc: M.cc, opp_owner: opp || '', name: blockName(k), color: myColor(), cells: k.cells, cpid: sv.pid };
@@ -480,10 +491,10 @@
   }
   const TONE = { lost: 'wo-bad', robot_lost: 'wo-bad', defended: 'wo-good', robot_won: 'wo-good', season_reward: 'wo-gold' };
   function evRow(e) {
-    const score = e.kind === 'season_reward' ? '' : '<b>' + e.me + '–' + e.rv + '</b>';
+    const score = e.kind === 'season_reward' ? '' : ' <b class="wo-sc">' + e.me + '–' + e.rv + '</b>';
     const where = e.city === sv.city ? '' : ' <small>' + esc(cityName(e.city)) + '</small>';
     const watch = e.rp ? '<button type="button" class="wo-watch" data-rp="' + int(e.rp) + '" data-id="' + int(e.id) + '">' + T('Ver', 'Watch') + '</button>' : '';
-    return '<li class="wo-ev ' + (TONE[e.kind] || '') + '"><i>' + icon(e.kind) + '</i><span>' + evText(e) + where + '</span>' + score + watch + '</li>';
+    return '<li class="wo-ev ' + (TONE[e.kind] || '') + '"><i>' + icon(e.kind) + '</i><span>' + evText(e) + where + score + '</span>' + watch + '</li>';
   }
   function tally(list) {
     const n = { robot_won: 0, defended: 0, lost: 0 };
@@ -694,6 +705,13 @@
     if (m < 60) return T('hace ' + m + ' min', m + ' min ago');
     return T('hace ' + Math.round(m / 60) + ' h', Math.round(m / 60) + ' h ago');
   }
+  // «0 combates, 1 manzanas cambiaron de manos»: no fights (a guardian came back) leaves them out, one is one
+  function warText(n, m) {
+    const f = n === 1 ? T('1 combate, ', '1 fight, ', '1 combate, ') : T(n + ' combates, ', n + ' fights, ', n + ' combates, ');
+    const b = m === 1 ? T('1 manzana cambió de manos', '1 block changed hands', '1 quarteirão mudou de dono')
+      : T(m + ' manzanas cambiaron de manos', m + ' blocks changed hands', m + ' quarteirões mudaram de dono');
+    return T('Guerra de la noche: ', "Last night's war: ", 'Guerra da noite: ') + (n > 0 ? f : '') + b;
+  }
   function newsText(e) {
     const k = blockAt(e.block), what = (isBrand(e.name) ? '' : e.name) || (k ? blockName(k) : T('una manzana', 'a block'));
     switch (e.kind) {
@@ -701,8 +719,7 @@
       case 'guard': { const g = guardWord(e.by, e.block); return T(e.nick + ' venció al Guardián de ' + g, e.nick + ' beat the ' + g + ' guardian'); }
       case 'floor': return T(e.nick + ' subió ' + what + ' a ' + e.n + ' plantas', e.nick + ' raised ' + what + ' to ' + e.n + ' floors');
       case 'retake': { const g = guardWord(e.nick, -1); return T('El Guardián de ' + g + ' ocupó ' + what, 'The ' + g + ' guardian took ' + what); }
-      case 'war': return T('Guerra de la noche: ' + e.n + ' combates, ' + e.m + ' manzanas cambiaron de manos',
-        "Last night's war: " + e.n + ' fights, ' + e.m + ' blocks changed hands');
+      case 'war': return warText(int(e.n), int(e.m));
       default: return e.nick + T(' ganó ', ' won ') + what;
     }
   }

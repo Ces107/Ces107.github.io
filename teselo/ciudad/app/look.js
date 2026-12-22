@@ -1331,6 +1331,18 @@
   };
   const midOf = (k) => [(k.x0 + k.x1) / 2, (k.y0 + k.y1) / 2];
   const metres = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  // the opening view of a town whose blocks lie far apart: when none is near h, h moves to the one nearest of l (mine, or all
+  // when none is) and its neighbours. A city with blocks in view keeps its view
+  const NEAR = 170;   // metres: what a phone shows around the centre
+  L.anchor = (h, l) => {
+    if (!l.length) return h;
+    const c = [h.x, h.y], all = M.play.map(midOf), n = Math.min(3, all.length);
+    if (all.filter((p) => metres(p, c) < NEAR).length >= n) return h;
+    const at = l.map(midOf).reduce((a, b) => (metres(b, c) < metres(a, c) ? b : a)), by = all.filter((p) => metres(p, at) < NEAR);
+    h.x = by.reduce((a, p) => a + p[0], 0) / by.length;
+    h.y = by.reduce((a, p) => a + p[1], 0) / by.length;
+    return h;
+  };
   // where to look: the landmark nearest the centre, else the block with the closest neighbours -> {at, r (metres), l}
   function picPlace(C) {
     const l = M.play.map(midOf), c = M.ctr || [0, 0], lms = M.play.filter((k) => k.lm).map(midOf);
@@ -1404,6 +1416,9 @@
     const top = document.getElementById('top'), id = (M.sv && M.sv.city) || cityId;
     if (!top || !id || id === emblemFor) return;
     emblemFor = id;
+    // a long word gets smaller letters: a name is never broken inside a word
+    const long = Math.max(...String(M.cities && M.cities.name ? M.cities.name(id) : '').split(/[\s-]+/).map((w) => w.length));
+    top.style.setProperty('--mu-top-k', long > 9 ? Math.max(0.6, 9.4 / long).toFixed(2) : '1');
     const url = emblemSrc(id), im = new Image();
     top.classList.remove('mu-emb');
     if (!url) return;

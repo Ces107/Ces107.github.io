@@ -81,7 +81,7 @@
     return call('GET', '/v1/city/job/' + job, {}).then((j) => {
       if (onPct) onPct(int(j.pct), int(j.ahead), j.state);
       if (j.state === 'done') return j.id;
-      if (j.state === 'small' || j.state === 'fail') throw Object.assign(new Error(j.state), { why: j.state });
+      if (j.state === 'small' || j.state === 'fail' || j.state === 'wait') throw Object.assign(new Error(j.state), { why: j.state });
       if (Date.now() - t0 > POLL_MAX_MS) throw Object.assign(new Error('slow'), { why: 'slow' });
       return sleep(POLL_MS).then(() => poll(job, onPct, t0));
     }, (e) => {
@@ -95,7 +95,7 @@
       if (!j || !j.ok) throw Object.assign(new Error('refused'), { why: j && j.cap ? 'cap' : 'busy' });
       if (onPct) onPct(int(j.pct), int(j.ahead), j.state);
       if (j.state === 'done') return j.id;
-      if (j.state === 'small' || j.state === 'fail') throw Object.assign(new Error(j.state), { why: j.state });
+      if (j.state === 'small' || j.state === 'fail' || j.state === 'wait') throw Object.assign(new Error(j.state), { why: j.state });
       return poll(j.job, onPct, Date.now());
     }, (e) => { throw Object.assign(e || new Error('offline'), { why: e && e.why ? e.why : 'offline' }); });
   }
@@ -112,6 +112,7 @@
     cap: () => T('Hoy ya has creado 5 pueblos. Mañana puedes crear más.', 'You made 5 towns today. More tomorrow.', 'Hoje você já criou 5 cidades. Amanhã tem mais.'),
     busy: () => T('Ahora hay mucha cola. Prueba en un rato.', 'The queue is full right now. Try again soon.', 'A fila está cheia agora. Tente daqui a pouco.'),
     small: (n) => T(n + ' aún tiene pocas manzanas con edificios en el mapa abierto.', n + ' has too few mapped blocks on the open map yet.', n + ' ainda tem poucos quarteirões mapeados.'),
+    wait: (n) => T('Ahora no se puede dibujar ' + n + '. Vuelve en un rato: se hace sola.', n + ' cannot be drawn right now. Come back in a while: it builds itself.', 'Agora não dá para desenhar ' + n + '. Volte daqui a pouco: ela se faz sozinha.'),
     slow: () => T('Está tardando mucho. Vuelve a probar en un rato.', 'This is taking long. Try again in a while.', 'Está demorando. Tente de novo daqui a pouco.'),
     fail: () => T('No se ha podido crear. Prueba otra vez.', 'Could not build it. Try again.', 'Não foi possível criar. Tente de novo.'),
     offline: () => T('Sin conexión', 'No connection', 'Sem conexão'),

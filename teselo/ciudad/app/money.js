@@ -200,7 +200,7 @@
   // «15 s más» on a lost duel that was already carried on `cont` times
   function canRescue(cont) {
     const B = M.B;
-    if (!B || !B.rewarded || (Number(cont) || 0) >= cfg.rw.rescues) return false;
+    if (!B || !rwOk('rescue') || (Number(cont) || 0) >= cfg.rw.rescues) return false;
     return !adsInfo().instant || dayN('rescue') < cfg.rw.rescuesFree;
   }
   function rewarded(place, cb) {
@@ -262,13 +262,16 @@
   const interRules = () => ({ perDay: cfg.inter.perDay, gapMs: cfg.inter.gap * 1000, day0: cfg.inter.day0From > 0 && (S().d0n || 0) >= cfg.inter.day0From });
   // the first-party card in an interstitial's place (bridge houseCard: «Sin anuncios», the starter pack, the Club): for a
   // player who gave no ad consent, and once in a while «Sin anuncios» right after the ads it removes. -> Promise<shown>
+  let cardUp = false;   // the game's own card is on screen: the city runs under it
   function houseCard(kind) {
     const B = M.B;
     if (!B || !B.houseCard) return kind ? Promise.resolve(false) : Promise.resolve(offer('slot'));   // an older bridge: the city's own sheet
+    cardUp = true;
     return Promise.resolve(safe(() => B.houseCard({ ...interRules(), kind: kind || '' }), false)).then((ok) => {
+      cardUp = false;
       if (ok) track('inter', { k: kind || 'card' });
       return !!ok;
-    }, () => false);
+    }, () => { cardUp = false; return false; });
   }
   function noAdsDue() {
     const n = cfg.inter.noAdsAfter, v = cfg.inter.noAdsRw, s = S(), B = M.B;
@@ -279,11 +282,16 @@
   function breakThen(fn, run) {
     let went = false;
     const go = () => { if (!went) { went = true; fn(); } };
+    const form = adsInfo().formDue;   // the consent form: two minutes to read it
+    let left = 105;   // s more for the consent form, then on: one that never answers must not hold the player
+    const late = () => { if (cardUp || (form && left-- > 0)) setTimeout(late, 1000); else go(); };   // never a duel under a card
     const held = run > 0 && (cfg.inter.inRun <= 0 || run < cfg.inter.inRun);
     const p = held ? null : safe(() => interSlot(true), null);
     lastEnd = null;   // this duel's break is over: nothing opens later over the map
-    if (p) p.then(go, go);
-    else go();
+    if (p) {
+      p.then(go, go);
+      setTimeout(late, 15000);   // an ad that never answers does not keep the player there; behind a real one this only gets the map ready
+    } else go();
   }
   // -> Promise<shown> | null (API.md M.after). atResult = asked from a result's button, before the map is back
   function interSlot(atResult) {
@@ -627,10 +635,11 @@
     M.$('ui').appendChild(b);
     evEl = b;
   }
-  // a finished event that reached its goal: the prize, once (the server books it; the client grants the coins)
+  // a finished event that reached its goal: the prize, once (the server books it; the client grants the coins). Asked again
+  // while this phone has no answer: L.paid may be a prize whose answer was lost, and the server says it again for a day
   function prize() {
     const L = S().last;
-    if (!L || L.paid || !L.mine || L.done < L.goal || S().paid.includes(L.id)) return;
+    if (!L || !L.mine || L.done < L.goal || S().paid.includes(L.id)) return;
     M.call('POST', '/v1/city/event/prize', { id: L.id }).then((j) => {
       if (!j || !j.ok || !Number.isFinite(j.coins) || j.coins <= 0) return;
       const s = S();
@@ -753,6 +762,7 @@
   }
   function onLost(d) {
     const k = d && d.k;
+    if (d && d.cap) return;   // a win over the daily limit: nobody took it
     track('lost', { k: d && d.by ? 'p' : 'g' });
     if (k && ftueDone()) lost = { k, name: (k.names && k.names[0]) || T('tu manzana', 'your block', 'seu quarteirão'), t: Date.now() };
   }
@@ -819,6 +829,6 @@
   M.money = {
     cfg, get, track, rentX, live: () => live(true), event: evNow,
     rentHours, canFloorAd, floorAd, canBoost, boost, offer: (why, o) => offer(why || 'slot', o),
-    floorButton, boostButton, interWhy, breakThen, buy, applied: () => applied, adsInfo, play, canRescue, warAt,
+    floorButton, boostButton, interWhy, breakThen, buy, applied: () => applied, adsInfo, play, rwOk, canRescue, warAt,
   };
 })();

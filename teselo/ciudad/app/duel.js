@@ -492,9 +492,10 @@
   function afterLines(who, lines, now, xy) {
     G.combo[who] = lines ? G.combo[who] + 1 : 0;
     if (!lines) { return; }
+    G.ln[who] += lines;
     const cb = G.combo[who], bonus = 2 * lines * Math.max(1, cb);
     G.bank[who] += bonus;
-    float(lineWord(lines, cb, bonus), xy[0], xy[1] - 10, who === 1 ? GOLD : lt(rivalCol()), cb >= 2 || lines > 1);
+    float(lineWord(lines, cb, bonus), xy[0], xy[1] - 10, who === 1 ? GOLD : lt(rivalCol()), who === 1 && (cb >= 2 || lines > 1));   // the rival's words stay small
     sfx('clear', lines, cb);
     if (who === 1) { buzz(cb >= 2 || lines > 1 ? BUZZ_LINE : 12); }
     if (who === 1 && (cb >= 3 || lines >= 2) && now > G.fever) { fever(now, xy); }
@@ -781,7 +782,7 @@
       k, opp, n, cells: k.cells, on, ftue, boss, ...gr,
       R: { min: ftue ? 2 : R.min, max: ftue ? 4 : R.max, hand: ftue ? 3 : R.hand, riv: R.riv || 1 },
       rule: { ...R, on: [...on] },
-      s: new Uint8Array(n), col: new Array(n).fill(EMPTY), pop: new Float64Array(n), crk: new Float64Array(n), said: {},
+      s: new Uint8Array(n), col: new Array(n).fill(EMPTY), pop: new Float64Array(n), crk: new Float64Array(n), said: {}, ln: [0, 0, 0],
       gold: new Uint8Array(n), ice: new Uint8Array(n), tw: new Uint8Array(n), mods: [], towSaid: false,
       fever: 0, fevers: 0, lead: 0, leadAt: -1e9, ko: false, hold: 0, introTo: 1e12, shown: false, wv: new Float64Array(n).fill(-1e9), wc: new Array(n).fill(EMPTY), cardAt: 0, cardMs: 0, tell: [], help: '', helpTo: 0, paid2: 0, ahead: false, gd: 1e9, gs: '', fresh: 0, back: null, ot: false, stars: 0, starNew: false, puts: 0, tagOK: false, used: {}, adBoost: false, run: 0, mult: 1, multS: '', runS: '', bonusParts: [], tag: null, street: 0, x2: new Uint8Array(n), tmp: new Int16Array(n), clr: new Uint8Array(n),
       rt: new Uint8Array(gr.ny), ct: new Uint8Array(gr.nx), xs: new Int16Array(n + 8), ys: new Int16Array(n + 8),
@@ -1344,6 +1345,7 @@
   function runFree(k, seen) { return !seen.includes(k) && nobodys(k) && (k !== JF.k || jefeBeaten()); }   // the boss of the day waits for its own duel
   // no free block left in the city: a held one that is not mine (never a guardian for somebody with few wins)
   function runHeld(k, seen) {
+    if (k === JF.k && !jefeBeaten()) { return false; }
     if (!k.pc || !k.cells || seen.includes(k) || (M.own && M.own(k)) || (M.blockStyle && M.blockStyle(k).mine)) { return false; }
     return SD.win >= 8 || !M.opp || M.opp(k).kind !== 'guardian';
   }
@@ -1427,7 +1429,7 @@
       const nx = nearRun(k);
       if (nx) { start(nx[1], M.opp ? M.opp(nx[1]) : { kind: 'grey' }); }
     };
-    Promise.resolve(M.after ? M.after() : null).then(() => setTimeout(go, 900), () => setTimeout(go, 900));
+    Promise.resolve(M.after ? M.after() : null).then(() => setTimeout(go, 500), () => setTimeout(go, 500));
   }
   const runX = () => RUN_X[Math.min(RUN_X.length - 1, G.run)];
   // the run's next block; somebody may have taken it since the run began: then the nearest free ones from here
@@ -1469,7 +1471,7 @@
   }
   function runStop() { RUN = null; }
   // «Sigue la racha ▶»: a rewarded skip over the lost block, once a run, the multiplier kept
-  function canSigue() { return !!(RUN && !RUN.sigue && RUN.ks[RUN.i + 1] && M.B && M.B.rewarded); }
+  function canSigue() { return !!(RUN && !RUN.sigue && RUN.ks[RUN.i + 1] && (M.money && M.money.rwOk ? M.money.rwOk('run') : M.B && M.B.rewarded)); }
   function sigue(g0) {
     try {
       M.B.rewarded((ok) => {
@@ -1582,30 +1584,38 @@
   }
   function jefeTell(g0) {
     if (!M.call) { return; }
-    SD.jefeOut = { city: sv.city, day: M.today(), block: g0.k.i, me: g0.a, rv: g0.b, n: 0 };   // kept until the server has it
+    SD.jefeOut = [...jefeKept().filter((o) => o.city !== sv.city), { city: sv.city, day: M.today(), block: g0.k.i, me: g0.a, rv: g0.b, n: 0 }];   // one a city, kept until the server has it
     M.save();
     jefeSend();
   }
   let jefeBusy = false;
+  // the wins still to send: today's, tried less than six times
+  function jefeKept() { return (Array.isArray(SD.jefeOut) ? SD.jefeOut : []).filter((o) => o && o.day === M.today() && o.n < 6); }
   // the win that has not reached the server yet: again on every return to the game, the same day, six times at most
   function jefeSend() {
-    const o = SD.jefeOut;
-    if (!o || jefeBusy || !M.call) { return; }
-    if (o.day !== M.today() || o.n >= 6) { SD.jefeOut = null; return; }
+    if (jefeBusy || !M.call) { return; }
+    SD.jefeOut = jefeKept();
+    const o = SD.jefeOut.sort((a, b) => a.n - b.n)[0];   // the least tried first
+    if (!o) { return; }
     jefeBusy = true;
     o.n++;
     M.call('POST', '/v1/city/jefe', { city: o.city, day: o.day, block: o.block, me: o.me, rv: o.rv }).then((j) => {
       jefeBusy = false;
-      SD.jefeOut = null;
+      if (j && j.n === 0) { return; }   // the block's own claim has not reached the server yet: kept, sent again later
+      SD.jefeOut = jefeKept().filter((x) => x !== o);
+      const pay = !!(j && j.first) && SD.jefePaid !== o.city + o.day;   // told twice (a lost answer): paid once
+      if (pay) { SD.jefePaid = o.city + o.day; }
       M.save();
       if (o.city === sv.city) { jefeSet(j); }
-      if (j && j.first) {
+      if (pay) {
         if (M.meta && M.meta.grant) { M.meta.grant(JEFE_FIRST, 'jefe_first'); }
         M.toast(T('¡Eres el primero de la ciudad hoy! +' + JEFE_FIRST, 'First in the city today! +' + JEFE_FIRST), 3200);
       }
+      if (SD.jefeOut.length) { jefeLater(); }
     }, () => { jefeBusy = false; });
   }
-  M.on('resume', jefeSend);
+  const jefeLater = () => { if (jefeKept().length) { setTimeout(jefeSend, 4000); } };   // after the claims world.js sends first
+  M.on('resume', jefeLater);
   // the map: the boss's face over its block, with «Jefe» under it (drawn only while the map is on screen; no animation)
   const JP = [0, 0];
   function jefeLayer(g, now) {
@@ -1643,7 +1653,7 @@
     e.handled = true;
     jefeSheet(e.k);
   });
-  M.on('city:loaded', () => { JF.key = ''; JF.asked = 0; jefeSend(); });
+  M.on('city:loaded', () => { JF.key = ''; JF.asked = 0; jefeLater(); });
   if (M.layers && Array.isArray(M.layers.over)) { M.layers.over.push(jefeLayer); }
 
   // ---------------- practice against my own robot: any block, nothing won or lost, my robot learns from every piece ----------------
@@ -1713,6 +1723,16 @@
     if (!G.best) { return ''; }
     return '<p class="du-coins"><small>' + (G.a > G.best ? T('Tu mejor marca aquí: ', 'Your best here: ', 'Sua melhor marca aqui: ') + G.a + ' (+' + (G.a - G.best) + ')' : T('Tu mejor marca aquí: ', 'Your best here: ', 'Sua melhor marca aqui: ') + G.best) + '</small></p>';
   }
+  // one line about this very duel that the next try can change: no fever yet, or fewer lines than the rival
+  function lossTip() {
+    let t = '';
+    if (!G.fevers) {
+      t = T('Tres piezas seguidas que cierran línea dan fiebre: 6 s a doble.', 'Three pieces in a row that close a line give a fever: 6 s at double.', 'Três peças seguidas que fecham linha dão febre: 6 s em dobro.');
+    } else if (G.ln[2] > G.ln[1]) {
+      t = T('Líneas cerradas: tú ' + G.ln[1] + ', el rival ' + G.ln[2], 'Lines closed: you ' + G.ln[1] + ', the rival ' + G.ln[2], 'Linhas fechadas: você ' + G.ln[1] + ', o rival ' + G.ln[2]);
+    }
+    return t ? '<p><small>' + t + '</small></p>' : '';
+  }
   function lossHtml() {
     const o = G.opp;
     let who = T('El gris se queda la manzana.', 'Grey keeps the block.');
@@ -1720,7 +1740,7 @@
     if (o.kind === 'guardian') { who = T('El ' + (o.nick || 'guardián') + ' se queda la manzana.', 'The ' + (o.nick || 'guardian') + ' keeps the block.'); }
     if (o.jefe) { who = T('El jefe aguanta. Tienes todo el día.', 'The boss holds. You have all day.', 'O chefe aguenta. Você tem o dia todo.'); }
     const head = lossHead(G.a, G.b, who);
-    return '<div class="du-res">' + (head === who ? '' : '<h2 class="du-won">' + M.esc(head) + '</h2>') + scoreHtml() + '<p>' + faceTag() + M.esc(who) + '</p>' + lossNote() + runHtml(false) + extrasHtml() + '</div>';
+    return '<div class="du-res">' + (head === who ? '' : '<h2 class="du-won">' + M.esc(head) + '</h2>') + scoreHtml() + '<p>' + faceTag() + M.esc(who) + '</p>' + (G.ftue ? '' : lossTip()) + lossNote() + runHtml(false) + extrasHtml() + '</div>';
   }
   function winHtml() {
     const names = (G.k.names || []).slice(0, 3).map((x) => M.esc(x)).join(' · ');

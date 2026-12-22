@@ -29,6 +29,48 @@
     if (!M.B || typeof M.B.cfg !== 'function') return true;
     try { return M.B.cfg(HK, true) !== false; } catch (e) { return true; }
   }
+  // HQ city.glPct: how many phones of 100 start in 3D on their own (a new renderer goes out in steps). Each phone draws its
+  // number once; the 2D / 3D switch stays for everybody
+  function inShare() {
+    let n;
+    try { n = Number(M.B.cfg(HK + 'Pct', 100)); } catch (e) { return true; }
+    if (!Number.isFinite(n) || n >= 100) return true;
+    const s = st0();
+    if (!(s.roll >= 0 && s.roll < 100)) { s.roll = Math.floor(Math.random() * 100); if (M.saveSoon) M.saveSoon(); }
+    return s.roll < n;
+  }
+  // Android vitals, 22 Dec 2026: most of the game's freezes (ANR) happen inside the graphics driver of PowerVR, small Mali and old
+  // Adreno chips, on the flat game already. Those phones keep the 2D map unless the player picks 3D. HQ city.glGpu = false: no filter
+  function strong(name) {
+    const n = String(name || ''), num = (re) => { const m = n.match(re); return m ? Number(m[1]) : 0; };
+    if (/adreno/i.test(n)) { const a = num(/adreno\D*(\d{3})/i); return a >= 620 && a !== 702; }
+    if (/immortalis|xclipse/i.test(n)) return true;
+    if (/mali/i.test(n)) { const g = num(/mali-g(\d+)/i); return (g >= 68 && g < 100) || g >= 610; }
+    if (/powervr/i.test(n)) return /DXT/.test(n);
+    return !/android/i.test(navigator.userAgent);   // a computer, an iPhone; a chip nobody knows stays flat
+  }
+  // the chip's name, asked once per phone and only over a still map (start)
+  function askGpu() {
+    const s = st0();
+    if (typeof s.gpu === 'string') return;
+    let n = '';
+    // the game asked at launch (gamekit's quality.js): no second graphics context for the same answer
+    try { n = String(JSON.parse(localStorage.getItem('gamekit.quality.gpu') || '{}').r || ''); } catch (e) { n = ''; }
+    if (!n) {
+      try {
+        const g = document.createElement('canvas').getContext('webgl2'), x = g && g.getExtension('WEBGL_debug_renderer_info');
+        if (g) n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) || '');
+        const l = g && g.getExtension('WEBGL_lose_context');
+        if (l) l.loseContext();
+      } catch (e) { /* no name: '' */ }
+    }
+    s.gpu = n.slice(0, 80);
+  }
+  function weakGpu() {
+    const s = st0();
+    if (typeof s.gpu !== 'string' || s.notest || strong(s.gpu)) return false;
+    try { return M.B.cfg(HK + 'Gpu', true) !== false; } catch (e) { return true; }
+  }
   function lowMem() {
     const nav = /** @type {any} */ (window.navigator || {}), dm = Number(nav['deviceMemory']) || 0;   // absent = unknown
     return dm > 0 && dm < 3;
@@ -45,7 +87,9 @@
     if (!hasGL2()) return 'gl2';
     if (s.pref === 'off') return 'off';
     if (s.pref === 'on') return '';
+    if (!inShare()) return 'share';
     if (lowMem()) return 'mem';
+    if (weakGpu()) return 'gpu';
     if (G.slowSession || (s.slow >= 2 && Date.now() - (s.slowAt || 0) < MARK_MS)) return 'slow';   // slow in two sessions: 2D for two weeks
     if (G.lost > 1 || G.lostAway > 4) return 'lost';
     if (G.bad > 1) return 'build';
@@ -58,6 +102,7 @@
     state: 'off',         // 'off' | 'loading' | 'test' | 'on' | 'fail'
     gl2: null,
     why: '',
+    strong,               // (chip name) -> does 3D start on its own there
     lost: 0,              // graphics contexts lost on screen in this session (the second one stays on the 2D map)
     lostAway: 0,          // lost while the app was away (Android takes them back when it likes): five are allowed
     bad: 0,               // loads or builds that failed
@@ -1347,6 +1392,7 @@
     const n = Date.now() - (s.crashAt || 0) < MARK_MS ? s.crash || 0 : 0;   // an old one does not count
     s.live = 0; s.crash = n + 1; s.crashAt = Date.now();
     s.tier = Math.min(TIERS.length - 1, (s.tier || 0) + 1); s.tierAt = Date.now();
+    if (s.crash >= 2 && s.pref === 'on') s.pref = 'auto';   // picked by hand, but it closes the game: back to the 2D map
     M.saveSoon();
     if (M.B && M.B.track) { try { M.B.track('gl_dead', { n: s.crash }); } catch (e) { /* analytics optional */ } }
   }
@@ -1377,6 +1423,11 @@
     G.why = why();
     if (G.why || G.on || G.state === 'loading' || !M.C) { tog(); return; }
     if (!calm()) { later(700); tog(); return; }
+    if (st0().pref !== 'on') {
+      askGpu();
+      G.why = why();
+      if (G.why) { M.save(); tog(); return; }
+    }
     clearTimeout(offT);
     G.state = 'loading';
     tog();

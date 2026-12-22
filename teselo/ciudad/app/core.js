@@ -239,11 +239,13 @@
   function home() {
     const h = { x: M.ctr[0], y: M.ctr[1], z: Math.max(M.W / 900, M.H / 800), r: 0.62, t: 0.92, cy: 0.45 };
     const l = M.C && sv.city ? M.play.filter(own) : [];
+    if (!l.length && M.look && M.look.anchor) M.look.anchor(h, M.play);
     if (!l.length || l.length >= 12) return h;
     const u = 1 - (l.length - 1) / 11;
     let x = 0, y = 0;
     for (const k of l) { const m = mid(k); x += m[0] / l.length; y += m[1] / l.length; }
     h.x += (x - h.x) * u; h.y += (y - h.y) * u;
+    if (M.look && M.look.anchor) M.look.anchor(h, l);
     return h;
   }
   function boardCam(k) {
@@ -399,12 +401,12 @@
     o[k.i] = { ...old, on: 1, t: Date.now(), l: (old.l || 0) + 1, s };
     saveSoon();
   }
-  function unclaim(k, by) {
+  function unclaim(k, by, cap) {   // cap: won over the daily limit, nobody took it
     const o = mineAll()[k.i];
     if (!o || !o.on) return;
     o.on = 0; o.by = by || null;
     saveSoon();
-    emit('block:lost', { k, by: by || null });
+    emit('block:lost', { k, by: by || null, cap: !!cap });
   }
   // 1.4.0's rule, kept until the server owns the map (M.opts.localDecay = false turns it off): a block left alone for
   // s × 20 h goes back to grey, unless your robot (30+ moves seen) saves it with its accuracy
@@ -734,7 +736,15 @@
     sheetOpt = null;
     if (M.scene === 'sheet') go(M.under || 'map');
     emit('sheet:close', {});
-    if (sheetQ.length) { const n = sheetQ.shift(); setTimeout(() => sheet(n[0], n[1], n[2]), 160); }
+    if (sheetQ.length) { clearTimeout(pumpT); pumpT = setTimeout(pump, 160); }
+  }
+  // the next sheet in the queue; never over a duel: it waits for the map
+  let pumpT = 0;
+  function pump() {
+    if (!sheetQ.length || sheetOpt) return;
+    if (duelUp()) { pumpT = setTimeout(pump, 1000); return; }
+    const n = sheetQ.shift();
+    sheet(n[0], n[1], n[2]);
   }
   // on the map a toast waits for the one before it (each keeps at least 1.5 s; three wait at most, the same words once);
   // in a duel the newest replaces the old one at once

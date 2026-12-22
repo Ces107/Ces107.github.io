@@ -1388,6 +1388,7 @@
     const alts = o.filter((x) => x !== top).map((x) => [x, gymScore(sp.G, pol, x, ctx)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
     GY.q = { G: sp.G, top, alts, shown: alts.slice(0, GYM_ALT), why: why(sp.G, top, alts) };
     GY.no = false;
+    gymSize();
     gymText();
     return true;
   }
@@ -1483,6 +1484,19 @@
       (Math.abs(up) >= 0.005 ? '<small>' + T('antes ', 'before ') + pct(GY.acc0) + '</small>' : '') + '</p>' + netHtml() + '</div>';
     M.sheet(msg, [[T('Otra vez', 'Again'), 'w', gym], [T('Vale', 'OK'), '', page]], { cls: 'ro-sheet' });
   }
+  // the canvas takes the shape of the question's block (each one is another block)
+  function gymSize() {
+    const cv = GY.cv, G = GY.q && GY.q.G;
+    if (!cv || !G) return;
+    const wpx = Math.max(160, Math.min(360, (GY.d.clientWidth || 320) - 36)), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const hpx = Math.round(wpx * G.ny / G.nx), w = Math.round(wpx * dpr), h = Math.round(hpx * dpr);
+    if (cv.width === w && cv.height === h) return;
+    cv.style.width = wpx + 'px';
+    cv.style.height = hpx + 'px';
+    cv.width = w;
+    cv.height = h;
+  }
+  M.on('sheet:close', () => { GY.q = null; GY.cv = null; });   // the X, back or a tap outside end the lesson too: no result sheet over a duel
   function gym() {
     GY.asked = 0;
     GY.right = 0;
@@ -1495,16 +1509,12 @@
     const d = M.sheet(html, [[T('Salir', 'Leave'), '', () => { GY.q = null; page(); }]], { cls: 'ro-sheet' });
     if (!d) return;
     GY.d = d;
-    const cv = d.querySelector('.ro-gym-cv'), G = GY.q.G, wpx = Math.max(160, Math.min(360, (d.clientWidth || 320) - 36));
-    const dpr = Math.min(2, window.devicePixelRatio || 1), hpx = Math.round(wpx * G.ny / G.nx);
-    cv.style.width = wpx + 'px';
-    cv.style.height = hpx + 'px';
-    cv.width = Math.round(wpx * dpr);
-    cv.height = Math.round(hpx * dpr);
+    const cv = d.querySelector('.ro-gym-cv');
     cv.addEventListener('pointerdown', gymTap);
     d.querySelector('.ro-yes').addEventListener('click', (e) => { e.stopPropagation(); gymYes(); });
     d.querySelector('.ro-no').addEventListener('click', (e) => { e.stopPropagation(); gymNo(); });
     GY.cv = cv;
+    gymSize();
     GY.end = performance.now() + GYM_MS;
     gymText();
     requestAnimationFrame(gymFrame);

@@ -282,7 +282,7 @@
   }
   async function poster() {
     const W = 1080, H = 1350, st = stats(), cv = canvas(W, H), g = cv.getContext('2d'), ev = M.cal ? M.cal.now() : null;
-    const [emb, fc, evArt] = await Promise.all([img('art/emblem/' + sv.city + '.webp'), img(face().src), ev ? img(ev.art) : null, fontReady()]);
+    const [emb, fc, evArt] = await Promise.all([img((M.look && M.look.emblemUrl && M.look.emblemUrl(sv.city)) || 'art/emblem/' + sv.city + '.webp'), img(face().src), ev ? img(ev.art) : null, fontReady()]);
     daylight(g, W, H);
     g.fillStyle = C.land; rr(g, 40, 250, W - 80, 760, 44); g.fill();
     if (M.C) {

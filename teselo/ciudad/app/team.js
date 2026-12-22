@@ -68,6 +68,7 @@
     const id = city();
     M.call('GET', '/v1/city/team', { city: id }).then((j) => {
       busy = false;
+      if (id !== city()) sync(true);   // the city changed meanwhile
       if (!j || j.city !== id) return;
       j.got = Date.now();
       S.views[id] = j;
@@ -77,7 +78,7 @@
       M.saveSoon();
       M.kick();
       M.emit('team:sync', { city: id });
-    }, () => { busy = false; });
+    }, () => { busy = false; if (id !== city()) sync(true); });
   }
   function fresh(j) {
     intro(j);
@@ -532,13 +533,16 @@
     const mine = w.mine, me = view.team ? view.team.id : null;
     const rows = (w.top || []).map((s) => '<li class="' + (s.id === me ? 'tm-me' : '') + '"><b>' + (s.rank || '·') + '</b>' + dot(colOf(s)) + '<span>' + esc(s.name) + ' <small>' + s.members + ' · ' + s.blocks + T(' manz.', ' blocks') + distWord(s.dists) + '</small></span><b>' + s.score + '</b></li>');
     const need = mine && !mine.rank ? '<p class="tm-sub">' + T('Hace falta otro compañero con manzanas aquí para puntuar', 'One more teammate with blocks here to score') + '</p>' : '';
-    const ends = new Date(w.ends).toLocaleDateString(M.EN ? 'en' : 'es', { weekday: 'long' });
+    const ends = new Date(w.ends).toLocaleDateString(M.lang, { weekday: 'long' });
     const pz = (w.prizes || []).map((n, i) => '<span class="wo-top' + (i + 1) + '"><i>' + (i + 1) + '</i>+' + n + '</span>').join('');
     return '<p class="tm-h3">' + T('Guerra de equipos · acaba el ', 'Team war · ends ') + esc(ends) + '</p>' + (rows.length ? '<ul class="tm-list tm-rank">' + rows.join('') + '</ul>' : '<p class="tm-sub">' + T('Ningún equipo tiene manzanas aquí todavía.', 'No team holds blocks here yet.') + '</p>') +
       need + (view.team ? chestLine(w, mine) : '') + '<div class="wo-prizes">' + pz + '</div>' + worldRows(w) + '<p class="tm-sub">' + T('Puntos: manzanas + plantas + ' + (w.dpts || 3) + ' por barrio entero. Premio para cada compañero con manzanas aquí.', 'Points: blocks + floors + ' + (w.dpts || 3) + ' a whole district. Every teammate with blocks here gets the prize.') + '</p>';
   }
   function joinRows() {
     const js = view.join || [];
+    if (!js.length && !view.team && M.B && M.B.teamOpen && !M.B.teamOpen()) {   // the tab on Inicio still has its lock: do not send him there
+      return '<p class="tm-sub">' + T('Podrás unirte a un equipo más adelante, al pasar niveles en Aventura.', 'You can join a team later on, as you pass Adventure levels.', 'Você vai poder entrar numa equipe mais para a frente, passando níveis na Aventura.') + '</p>';
+    }
     if (!js.length) return view.team ? '' : '<p class="tm-sub">' + T('Únete a un equipo desde Equipo, en Inicio: aquí jugaréis juntos.', 'Join a team from Team on the home screen: here you play together.') + '</p>';
     return '<p class="tm-h3">' + T('Equipos que juegan aquí', 'Teams playing here') + '</p><ul class="tm-list">' + js.map((t) => '<li>' + dot(colOf(t)) + '<span>' + esc(t.name) + ' <small>' + t.here + T(' aquí', ' here') + '</small></span><button type="button" class="tm-go" data-join="' + int(t.id) + '">' + T('Unirme', 'Join') + '</button></li>').join('') + '</ul>';
   }
@@ -550,7 +554,7 @@
   function nightLine() {
     const n = view.night;
     if (!n || !(n.won + n.held + n.lost)) return '';
-    return '<br>' + T('Anoche: ', 'Last night: ', 'Ontem à noite: ') + '+' + n.won + ' · ' + n.held + T(' defendidas', ' held') + ' · −' + n.lost;
+    return '<br>' + T('Anoche: ', 'Last night: ', 'Ontem à noite: ') + '+' + n.won + ' · ' + n.held + T(' defendidas', ' held') + ' ·\u00a0−' + n.lost;
   }
   function open() {
     if (!view) {
@@ -616,7 +620,7 @@
   function reportLine() {
     if (!view || (!view.team && !(view.rallies || []).length)) return '';
     const n = view.night, r = (view.rallies || []).find((x) => !x.mine);
-    const night = view.team && n ? T('Tu equipo esta noche: ', 'Your team tonight: ') + '+' + n.won + ' · ' + n.held + T(' defendidas', ' held') + ' · −' + n.lost : '';
+    const night = view.team && n ? T('Tu equipo esta noche: ', 'Your team tonight: ') + '+' + n.won + ' · ' + n.held + T(' defendidas', ' held') + ' ·\u00a0−' + n.lost : '';
     const sosTxt = r ? T(esc(r.nick) + ' necesita ayuda en ' + esc(nameOf(r)), esc(r.nick) + ' needs help at ' + esc(nameOf(r))) : '';
     const lost = (view.lost || []).length ? T('Tu equipo puede recuperar lo que perdiste', 'Your team can win back what you lost') : '';
     const parts = [night, sosTxt, lost].filter(Boolean);

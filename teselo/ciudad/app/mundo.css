@@ -86,7 +86,7 @@ svg { width: 22px; height: 22px; fill: var(--mu-cc); flex: none; }
 .mu-top.mu-emb::before { content: ""; position: absolute; left: -8px; top: 50%; width: 78px; height: 78px; margin-top: -43px; background: var(--mu-emblem) center / contain no-repeat; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.3)); pointer-events: none; }
 .mu-top.mu-emb span::before { content: none; }
 .mu-top.mu-emb-wait::before { opacity: 0; }
-.mu-top.mu-emb span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; max-width: 120px; font-size: var(--mu-f); line-height: 1.02; }
+.mu-top.mu-emb span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; max-width: 120px; font-size: calc(var(--mu-f) * var(--mu-top-k, 1)); line-height: 1.02; }
 .mu-x { right: 10px; top: calc(10px + env(safe-area-inset-top)); width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--mu-round); color: var(--mu-mute); font-family: var(--mu-fd); font-size: var(--mu-f-m); line-height: 1;
   background: var(--mu-gloss), linear-gradient(var(--mu-cream-l), var(--mu-cream-m) 80%);
   box-shadow: inset 0 0 0 2px var(--mu-cream-d), inset 0 -4px 0 var(--mu-cream-d), var(--mu-drop); transition: transform 0.08s ease-out; }
@@ -246,7 +246,7 @@ svg { width: 22px; height: 22px; fill: var(--mu-cc); flex: none; }
   box-shadow: inset 0 0 0 2px var(--mu-cream-d), inset 0 -4px 0 var(--mu-cream-d), 0 14px 24px -12px rgba(0, 0, 0, 0.6); opacity: 0; pointer-events: none; transition: opacity 0.18s ease-out, transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 .mu-toast.mu-open { opacity: 1; transform: none; }
 /* on the map the toast takes the news line's place under the plate: no flag, disc or block is ever under it */
-.mu-s-map .mu-toast { top: calc(88px + env(safe-area-inset-top)); left: 10px; right: auto; margin: 0; max-width: calc(100% - 92px); padding: 8px 14px 10px; font-size: var(--mu-f-s); text-align: left; }
+.mu-s-map .mu-toast { top: calc(88px + env(safe-area-inset-top)); left: 10px; right: auto; margin: 0; max-width: calc(100% - 92px); padding: 8px 14px 10px; font-size: var(--mu-f-s); text-align: left; text-wrap: balance; }
 /* with a sheet open it stands over the dim map, above the paper's edge */
 .lk-sheet .mu-toast { top: calc(14px + env(safe-area-inset-top)); z-index: calc(var(--mu-z-sheet) + 1); }
 
@@ -525,6 +525,7 @@ html { --me-round: 50%; --me-r-xs: 3px; }
 .wo-list li small { color: var(--mu-mute); }
 .wo-list li > i:not(.wo-dot) { font-style: normal; flex: none; width: 1.7em; text-align: center; }
 .wo-list li > b { flex: none; font-weight: 600; opacity: 0.8; }
+.wo-ev .wo-sc { white-space: nowrap; color: var(--mu-mute); font-weight: 400; }
 .wo-ev.wo-bad > i { color: var(--mu-red); }
 .wo-ev.wo-good > i { color: var(--mu-green); }
 .wo-tally { display: flex; gap: 8px; margin: 6px 0 2px; }
@@ -702,7 +703,7 @@ html { --me-round: 50%; --me-r-xs: 3px; }
 .tm-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--mu-gold); opacity: 0.6; }
 .tm-bar span, .tm-bar b { position: relative; }
 .tm-rep { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 8px 10px; border-radius: var(--mu-r); background: var(--mu-sand); color: var(--mu-ink); font-size: var(--mu-f-sm); font-weight: 600; line-height: 1.35; }
-.tm-rep > span { flex: 1; }
+.tm-rep > span { flex: 1; text-wrap: pretty; }
 .tm-btn { left: 12px; top: calc(228px + env(safe-area-inset-top)); width: 44px; height: 44px; border-radius: var(--mu-r); background: var(--mu-cream); color: var(--mu-ink); box-shadow: inset 0 -4px 0 var(--mu-cream2); display: flex; align-items: center; justify-content: center; }
 .tm-n { position: absolute; right: -6px; top: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--mu-r-s); background: var(--mu-red); color: var(--mu-white); font-size: var(--mu-f-xs); line-height: 20px; display: none; }
 .tm-has .tm-n { display: block; }

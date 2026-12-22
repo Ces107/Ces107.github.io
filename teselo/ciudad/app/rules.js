@@ -20,7 +20,7 @@
     grow: [T('Crece solo', 'It grows'), T('Cada 7 segundos cada zona crece una casilla', 'Every 7 seconds each side grows one square')],
     lines: [T('Filas', 'Rows'), T('Quien cierra una fila se la queda entera', 'Whoever closes a row keeps all of it')],
     ice: [T('Hielo', 'Ice'), T('Las casillas heladas piden dos piezas', 'Frozen squares need two pieces')],
-    wind: [T('Viento', 'Wind'), T('Cada 8 segundos una ráfaga mueve la pieza del rival', 'Every 8 seconds a gust moves the rival\'s piece')],
+    wind: [T('Viento', 'Wind'), T('Cada 8 s el viento mueve la pieza rival', 'Every 8 s a gust moves the rival\'s piece', 'A cada 8 s o vento move a peça do rival')],
     mirror: [T('Espejo', 'Mirror'), T('El rival copia tu última pieza al otro lado', 'The rival copies your last piece on the other side')],
     golden: [T('Final de oro', 'Golden end'), T('En los últimos 10 segundos todo vale doble', 'In the last 10 seconds every square counts double')],
     fog: [T('Nube', 'Cloud'), T('Nadie puede poner bajo la nube', 'Nobody can place under the cloud')],
@@ -49,8 +49,9 @@
   }
   const saved = sv.rules.rule;
   const R = { rule: saved && saved.day === M.today() ? clean(saved) : localRule() };
+  let ruleOn = M.today();   // the phone's day the rule was set on: the server's own day may be another (a wrong date, seconds around midnight)
   const THE = new Set(['US', 'GB', 'DO', 'PH', 'NL', 'AE']);   // English: «Today in the United States»
-  const cname = () => { try { return new Intl.DisplayNames([M.EN ? 'en' : 'es'], { type: 'region' }).of(M.cc); } catch (e) { return M.cc; } };   // eslint-disable-line compat/compat -- guarded: old WebViews show the code
+  const cname = () => { try { return new Intl.DisplayNames([M.lang], { type: 'region' }).of(M.cc); } catch (e) { return M.cc; } };   // eslint-disable-line compat/compat -- guarded: old WebViews show the code
   let top = sv.rules.top || {}, asked = 0;
   function fetchRules() {
     const api = M.B && M.B.api;
@@ -64,6 +65,7 @@
       const r = clean(d.rule);
       r.wx = wxOf(d.rule.wx || d.wx);
       leanWx(r);
+      ruleOn = M.today();
       R.rule = r; sv.rules.rule = r; top = d.top || {}; sv.rules.top = top;
       M.save(); M.hud();
       M.emit('rules', { rule: r, top });
@@ -99,7 +101,7 @@
   }
   // a new day while the city is open: the date's own rule until the server answers
   function rule() {
-    if (R.rule.day !== M.today()) { R.rule = localRule(); asked = 0; fetchRules(); }
+    if (ruleOn !== M.today()) { ruleOn = M.today(); R.rule = localRule(); asked = 0; fetchRules(); }
     return R.rule;
   }
   const name = (g) => (GENES[g] ? GENES[g][0] : g);
@@ -118,14 +120,16 @@
     const im = IMG[g];
     return im.complete && im.naturalWidth > 0 ? im : null;
   }
+  // what the duels play today: the day's rule and the gene of a fiesta (calendar.js adds it to M.rules.R)
+  const shown = () => (M.rules ? M.rules.R : rule()).on;
   function chips() {
     const el = M.$('rules');
     if (!el) return;
     // eslint-disable-next-line no-unsanitized/property -- gene names and file names from the table above
-    el.innerHTML = '<i>' + T('Hoy en', THE.has(M.cc) ? 'Today in the' : 'Today in') + ' ' + M.esc(cname()) + '</i>' + rule().on.map((x) => '<i class="du-chip">' + imgTag(x, 'du-gi') + GENES[x][0] + '</i>').join('');
+    el.innerHTML = '<i>' + T('Hoy en', THE.has(M.cc) ? 'Today in the' : 'Today in') + ' ' + M.esc(cname()) + '</i>' + shown().map((x) => '<i class="du-chip">' + imgTag(x, 'du-gi') + GENES[x][0] + '</i>').join('');
   }
   function explain() {
-    M.sheet('<h2>' + T('Hoy en', THE.has(M.cc) ? 'Today in the' : 'Today in') + ' ' + M.esc(cname()) + '</h2>' + rule().on.map((x) => '<p class="du-rule">' + imgTag(x, 'du-gb') + '<b>' + GENES[x][0] + '</b>' + (wxWord(x) ? ' <small>' + M.esc(wxWord(x)) + '</small>' : '') + '<br>' + GENES[x][1] + '</p>').join('') +
+    M.sheet('<h2>' + T('Hoy en', THE.has(M.cc) ? 'Today in the' : 'Today in') + ' ' + M.esc(cname()) + '</h2>' + shown().map((x) => '<p class="du-rule">' + imgTag(x, 'du-gb') + '<b>' + GENES[x][0] + '</b>' + (wxWord(x) ? ' <small>' + M.esc(wxWord(x)) + '</small>' : '') + '<br>' + GENES[x][1] + '</p>').join('') +
       '<p>' + T('Mañana cambian. Cada país se queda con las reglas a las que más se juega.', 'They change tomorrow. Each country keeps the rules people play most.') + '</p>', [[T('Vale', 'OK'), '']]);
   }
   // a landmark block plays with one rule more: the first of this list (from a seed) that is not on already
