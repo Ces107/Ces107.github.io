@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Gigante</title>
+<link rel="stylesheet" href="giant.css?v=58a1d506">
+</head>
+<body>
+<main id="stage" class="gp-stage"><canvas id="gl" class="gp-view"></canvas><canvas id="over" class="gp-view gp-over"></canvas>
+  <div id="g0" class="gp-thumb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12l6-6 6 6M12 7v11"/></svg></div>
+  <div id="g1" class="gp-thumb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12l6-6 6 6M12 7v11"/></svg></div>
+  <div id="ring" class="gp-ring"><i></i><i></i></div>
+</main>
+<header class="gp-top">
+  <div class="gp-bar">
+    <button id="back" class="gp-ib gp-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="gp-chips"><span id="c1" class="gp-chip" hidden><b></b></span><span id="c2" class="gp-chip" hidden><i></i><b></b></span><span id="c3" class="gp-chip" hidden><b></b></span></div>
+    <button id="more" class="gp-ib gp-more" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+  </div>
+  <p id="say" class="gp-say" role="status"></p>
+</header>
+<nav id="btns" class="gp-btns"></nav>
+<p id="credit" class="gp-credit"></p>
+<div id="cover" class="gp-cover"><div class="gp-busy" aria-hidden="true"><i></i><i></i><i></i></div><p id="wait" class="gp-wait"></p><div id="retry" class="gp-retry"></div></div>
+<div id="shade" class="gp-shade" hidden></div>
+<section id="sheet" class="gp-sheet" role="dialog" aria-modal="true" hidden></section>
+<script src="three.min.js?v=58a1d506"></script>
+<script src="words.js?v=58a1d506"></script>
+<script src="taught.js?v=58a1d506"></script>
+<script src="sim.js?v=58a1d506"></script>
+<script src="layout.js?v=58a1d506"></script>
+<script src="street.js?v=58a1d506"></script>
+<script src="teacher.js?v=58a1d506"></script>
+<script src="world.js?v=58a1d506"></script>
+<script src="main.js?v=58a1d506"></script>
+</body>
+</html>

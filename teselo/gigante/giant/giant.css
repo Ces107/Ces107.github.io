@@ -1,0 +1,91 @@
+/* The giant's page: the game's cream cards and gold buttons over a full-screen picture. --t --r --b --l: the screen's edges (main.js).
+   The page has its own frame, so its few sizes and colours are named here and not in tokens.css */
+@font-face { font-family: "GK Fredoka"; src: url("../lab/predict/art/fredoka.woff2") format("woff2"); font-weight: 300 700; font-display: block; }
+:root {
+  --t: 0px; --r: 0px; --b: 0px; --l: 0px; --x0: calc(16px + var(--l)); --x1: calc(16px + var(--r));
+  --clear: transparent; --empty: none; --brown: #5a3320; --bark: #5a4632; --rust: #8f4a2e; --cream: #fffaf0; --leaf: #1f7d3b;
+  --f-note: 12px; --f-chip: 14px; --f-small: 15px; --f-body: 16px; --f-say: 17px; --f-wait: 19px; --f-title: 21px;
+  --r-bar: 5px; --r-chip: 12px; --r-list: 14px; --r-card: 18px; --r-sheet: 22px; --r-round: 50%;
+  --z-cover: 4; --z-top: 5; --z-sheet: 6;
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: var(--clear); }
+html, body { height: 100%; overflow: hidden; background: #3a7583; font-family: "GK Fredoka", system-ui, sans-serif; color: var(--brown); user-select: none; -webkit-user-select: none; }
+.gp-stage { position: fixed; top: 0; right: 0; bottom: 0; left: 0; touch-action: none; }
+.gp-view { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+.gp-over { pointer-events: none; }
+
+.gp-top { z-index: var(--z-top); position: fixed; left: var(--x0); right: var(--x1); top: calc(16px + var(--t)); max-width: 560px; margin: 0 auto; pointer-events: none; }
+.gp-bar { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
+.gp-ib { flex: none; width: 48px; height: 48px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
+.gp-ib svg { display: block; width: 44px; height: 44px; margin: 0 auto; padding: 9px; border-radius: var(--r-round); background: linear-gradient(#fffdf8, #f1e6cf); fill: var(--empty); stroke: var(--bark); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; box-shadow: 0 3px 0 #c3a97c, 0 6px 8px -4px rgba(0, 0, 0, .45); }
+.gp-ib:active svg { transform: translateY(2px); box-shadow: 0 1px 0 #c3a97c; }
+.gp-back { margin-left: -2px; }
+.gp-more { margin-right: -2px; }
+.gp-chips { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; padding: 0 5px; }
+.gp-chip { position: relative; overflow: hidden; margin: 3px; background: rgba(35, 72, 84, .84); color: var(--cream); border-radius: var(--r-chip); padding: 4px 10px; font-size: var(--f-chip); font-weight: 500; font-variant-numeric: tabular-nums; }
+.gp-chip b { position: relative; font-weight: 500; }
+/* how much of it is done, behind the words */
+.gp-chip i { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #2d8f55; transform: scaleX(0); transform-origin: 0 50%; transition: transform .5s ease-out; }
+.gp-say { margin-top: 10px; background: var(--cream); border-radius: var(--r-card); padding: 11px 15px 12px; font-size: var(--f-say); line-height: 1.24; font-weight: 500; box-shadow: 0 4px 0 #d9c39a, 0 8px 18px rgba(30, 40, 40, .18); opacity: 0; transform: translateY(-6px); transition: opacity .28s ease-out, transform .28s ease-out; }
+.gp-say.in { opacity: 1; transform: none; }
+
+.gp-btn { font: 600 17px/1.15 "GK Fredoka", system-ui, sans-serif; color: var(--brown); border: 0; border-radius: var(--r-card); background: #fffaf0; box-shadow: 0 4px 0 #d9c39a, 0 8px 18px rgba(30, 40, 40, .18); padding: 13px 16px; min-height: 52px; cursor: pointer; pointer-events: auto; }
+.gp-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #d9c39a; }
+.gp-gold { background: #ffc53a; box-shadow: 0 4px 0 #c9821a, 0 8px 18px rgba(30, 40, 40, .2); }
+.gp-gold:active { box-shadow: 0 1px 0 #c9821a; }
+button:focus-visible { outline: 3px solid #34b352; outline-offset: 2px; }
+.gp-btns { position: fixed; left: calc(var(--x0) - 5px); right: calc(var(--x1) - 5px); bottom: calc(31px + var(--b)); max-width: 470px; margin: 0 auto; display: flex; flex-wrap: wrap; pointer-events: none; }
+.gp-btns button { flex: 1 1 36%; min-width: 0; margin: 5px; }
+.gp-btns .gp-row { flex-basis: 90%; }
+.gp-credit { position: fixed; left: var(--x0); right: var(--x1); bottom: calc(9px + var(--b)); text-align: center; font-size: var(--f-note); color: var(--cream); pointer-events: none; text-shadow: 0 1px 2px rgba(20, 40, 46, .7); }
+
+/* where the thumbs go. While a thumb is down its gold button stands above it, never under it */
+.gp-thumb { position: absolute; left: -37px; top: -37px; width: 74px; height: 74px; border-radius: var(--r-round); background: linear-gradient(#ffdf7a, #ffb92c); box-shadow: 0 4px 0 #c9821a, 0 7px 10px rgba(40, 28, 14, .28); display: grid; place-items: center; opacity: 0; pointer-events: none; will-change: transform, opacity; }
+.gp-thumb::before { content: ""; position: absolute; top: 12px; right: 12px; bottom: 12px; left: 12px; border-radius: var(--r-round); background: #fff6df; }
+.gp-thumb svg { position: relative; width: 34px; height: 34px; fill: var(--empty); stroke: var(--rust); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; animation: gp-bob 1.4s ease-in-out infinite alternate; }
+.gp-thumb.on svg { opacity: 0; }
+@keyframes gp-bob { from { transform: translateY(3px); } to { transform: translateY(-3px); } }
+.gp-ring { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; pointer-events: none; transition: opacity .3s; }
+.gp-ring i { position: absolute; left: -56px; top: -56px; width: 112px; height: 112px; border-radius: var(--r-round); border: 6px solid #fff3cf; animation: gp-ring 1.6s ease-out infinite; }
+.gp-ring i + i { animation-delay: -.8s; }
+@keyframes gp-ring { from { transform: scale(.4); opacity: .9; } to { transform: scale(1); opacity: 0; } }
+/* nothing moves while the picture rests: under a sheet, under the cover, when nobody plays */
+.gp-still .gp-thumb svg, .gp-still .gp-ring i { animation-play-state: paused; }
+
+.gp-cover { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: radial-gradient(130% 75% at 50% 0, #3a7583, #2c5a6a 72%); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; opacity: 1; transition: opacity .3s ease-out; z-index: var(--z-cover); }
+.gp-cover.off { opacity: 0; pointer-events: none; }
+.gp-wait { color: var(--cream); font-size: var(--f-wait); font-weight: 500; line-height: 1.3; text-align: center; max-width: 320px; margin-bottom: 18px; }
+.gp-retry { width: 100%; max-width: 320px; }
+.gp-retry button { display: block; width: 100%; margin-bottom: 12px; }
+/* three houses that rise one after the other while the city is being built; gone when the cover has a question, still when it is away */
+.gp-busy { display: flex; align-items: flex-end; height: 44px; margin-bottom: 20px; }
+.gp-busy i { width: 22px; height: 30px; margin: 0 5px; border-radius: var(--r-bar); background: linear-gradient(#ffe08a 0 26%, #ffc53a 26%); transform-origin: 50% 100%; animation: gp-rise .9s ease-in-out infinite alternate; }
+.gp-busy i + i { height: 42px; background: linear-gradient(#ffb199 0 20%, #ff7650 20%); animation-delay: -.6s; }
+.gp-busy i + i + i { height: 26px; background: linear-gradient(#a7e3b9 0 28%, #2fb457 28%); animation-delay: -.3s; }
+@keyframes gp-rise { from { transform: scaleY(.45); } to { transform: scaleY(1); } }
+.gp-cover.off .gp-busy i { animation: none; }
+.gp-asks .gp-busy { display: none; }
+
+.gp-shade { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(20, 40, 46, .5); z-index: var(--z-top); }
+.gp-sheet { position: fixed; left: var(--x0); right: var(--x1); bottom: calc(16px + var(--b)); max-width: 460px; max-height: calc(100% - 96px - var(--t) - var(--b)); margin: 0 auto; display: flex; flex-direction: column; background: linear-gradient(#fffdf8, #f3e7cf); border-radius: var(--r-sheet); padding: 18px 16px 16px; box-shadow: 0 -3px 0 #f2b43c, 0 18px 40px rgba(20, 40, 46, .35); z-index: var(--z-sheet); animation: gp-up .24s ease-out; }
+.gp-chip[hidden], .gp-ib[hidden], .gp-shade[hidden], .gp-sheet[hidden] { display: none; }
+@keyframes gp-up { from { transform: translateY(24px); opacity: 0; } }
+.gp-sheet h2 { font-size: var(--f-title); line-height: 1.2; font-weight: 600; text-align: center; }
+.gp-sheet > * + * { margin-top: 12px; }
+.gp-sheet > p { font-size: var(--f-body); line-height: 1.35; text-align: center; }
+.gp-sheet .gp-btn { flex: none; width: 100%; background: #fff; }
+.gp-sheet .gp-gold { background: #ffc53a; }
+.gp-list { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: var(--r-list); background: #fffaf0; padding: 4px 12px; }
+.gp-list button { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 50px; padding: 8px 2px; border: 0; border-bottom: 2px solid #f3e7cf; background: none; font: 500 17px/1.2 "GK Fredoka", system-ui, sans-serif; color: var(--brown); text-align: left; cursor: pointer; }
+.gp-list button span { flex: none; max-width: 60%; margin-left: 12px; font-size: var(--f-small); color: var(--leaf); text-align: right; font-variant-numeric: tabular-nums; }
+.gp-list p { font-size: var(--f-body); line-height: 1.35; padding: 9px 0; border-bottom: 2px solid #f3e7cf; }
+.gp-list p b { display: block; font-weight: 600; color: var(--leaf); font-size: var(--f-chip); }
+.gp-list > :last-child { border-bottom: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-say, .gp-cover, .gp-ring, .gp-chip i { transition: none; }
+  .gp-say { transform: none; }
+  .gp-sheet, .gp-thumb svg, .gp-busy i { animation: none; }
+  .gp-ring i { animation: none; transform: scale(.7); opacity: .8; }
+  .gp-ring i + i { display: none; }
+}

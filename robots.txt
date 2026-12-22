@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
 
+Sitemap: https://cesio.es/teselo/gigante/sitemap.xml
