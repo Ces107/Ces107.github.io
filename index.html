@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>cesio.dev · Herramientas, juegos y software que se usan</title>
-<meta name="description" content="cesio.dev: proyectos en vivo, juegos, herramientas abiertas de salud digital y cumplimiento UE, 11 paquetes en PyPI y 22 skills para Claude Code.">
+<title>cesio.dev · Juegos, páginas web y herramientas para programadores</title>
+<meta name="description" content="Juegos gratis, calendario laboral, avisos de lluvia, herramientas para datos médicos y normas europeas, y skills para Claude Code.">
 <link rel="canonical" href="https://cesio.es/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cesio.es/">
-<meta property="og:title" content="cesio.dev · Herramientas, juegos y software que se usan">
-<meta property="og:description" content="Proyectos en vivo, código abierto y skills para Claude Code. Nº 55 · Valencia.">
+<meta property="og:title" content="cesio.dev · Juegos, páginas web y herramientas para programadores">
+<meta property="og:description" content="Juegos gratis, calendario laboral, avisos de lluvia y herramientas para programadores.">
 <meta property="og:image" content="https://cesio.es/img/og-cesio.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -115,8 +115,6 @@ a{color:inherit}
 #fx{position:absolute;inset:0;z-index:0;width:100%;height:100%;touch-action:pan-y}
 .hero-in{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;padding-top:clamp(26px,5vh,54px);padding-bottom:0;pointer-events:none}
 .hero-in a,.hero-in button,.hero-in .btn{pointer-events:auto}
-.meta{display:inline-flex;align-items:center;gap:10px;align-self:flex-start;font:500 13px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--ink)}
-.meta i{width:10px;height:10px;background:var(--red);box-shadow:0 0 0 0 rgba(200,50,30,.7);animation:pulse 2.2s infinite}
 @keyframes pulse{70%{box-shadow:0 0 0 10px transparent}100%{box-shadow:0 0 0 0 transparent}}
 .word{margin:clamp(14px,3vh,28px) 0 0;display:flex;align-items:flex-end;gap:.12em;align-self:flex-start;line-height:1;font-weight:400}
 .word .cs{font:400 clamp(60px,15.6vw,208px)/.92 var(--disp);letter-spacing:.005em;color:var(--ink);
@@ -127,16 +125,6 @@ a{color:inherit}
 .lead{margin:clamp(18px,3vh,30px) 0 22px;max-width:30ch;font:700 clamp(20px,2.3vw,28px)/1.25 var(--sans);letter-spacing:-.01em}
 .lead span{color:var(--mut);font-weight:600}
 .cta{display:flex;flex-wrap:wrap;gap:12px}
-.block{margin:auto 0 0 auto;width:min(480px,100%);display:grid;grid-template-columns:1fr auto;border:2px solid var(--edge);background:var(--bg);
-  box-shadow:6px 6px 0 var(--shc);font-family:var(--mono);pointer-events:auto;position:relative;top:0}
-.block .bn{grid-column:1;padding:14px 18px;font:400 clamp(20px,2.6vw,28px)/1 var(--disp);border-bottom:2px solid var(--edge);letter-spacing:.01em}
-.block .bn small{font:600 .5em/1 var(--mono);color:var(--hot)}
-.block .no{grid-column:2;grid-row:1;background:var(--red);color:var(--yel);padding:8px 16px;display:flex;flex-direction:column;justify-content:center;border-bottom:2px solid var(--edge)}
-.block .no small{font:500 10px/1 var(--mono);letter-spacing:.12em}.block .no b{font:400 28px/1 var(--disp)}
-.block .st{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr)}
-.block .st div{padding:10px 18px 12px;border-right:2px solid var(--edge)}.block .st div:last-child{border-right:0}
-.block small{display:block;font:500 10.5px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin-bottom:4px}
-.block .st b{font:600 clamp(22px,2.6vw,30px)/1 var(--mono)}
 .hud{position:absolute;right:16px;top:16px;z-index:2;display:flex;flex-direction:column;gap:6px}
 .hud button{width:38px;height:38px;display:grid;place-items:center;border:2px solid var(--edge);background:var(--bg);color:var(--ink);cursor:pointer;
   font:600 17px/1 var(--mono);padding:0;box-shadow:3px 3px 0 var(--shc);transition:transform .12s,box-shadow .12s,background .12s}
@@ -158,7 +146,6 @@ section{scroll-margin-top:calc(var(--nav) + 6px)}
 body{counter-reset:lam}
 .sec-head .kicker,.lab-head .kicker,.contact .wrap>.kicker{counter-increment:lam}
 .kicker{display:inline-flex;align-items:center;font:600 12.5px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--hot)}
-.sec-head .kicker::before,.lab-head .kicker::before,.contact .wrap>.kicker::before{content:"LÁM. " counter(lam,decimal-leading-zero) " / 07";background:var(--blk);color:var(--yel);padding:6px 9px;margin-right:10px;letter-spacing:.1em}
 h2{font:400 clamp(26px,4.4vw,56px)/1.06 var(--disp);letter-spacing:.005em;margin:16px 0 0;text-shadow:3px 3px 0 var(--yel);text-transform:uppercase}
 .sec-head{display:flex;justify-content:space-between;align-items:end;gap:24px;flex-wrap:wrap;margin-bottom:52px}
 .sec-head p{margin:0;color:var(--mut);max-width:32ch;font-size:18px}
@@ -364,8 +351,6 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
   .logo b{font-size:19px}
   .cta .btn{flex:1 1 auto}
   .hero{min-height:max(calc(100svh - var(--nav)),680px)}
-  .block{width:100%}
-  .block .st div{padding:10px 12px 12px}
   .hud{display:none}
   .sec{padding:76px 0 20px}
   .sec-head{margin-bottom:28px}
@@ -408,10 +393,10 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
       <li><a href="#lab">Laboratorio</a></li>
       <li><a href="#contacto">Contacto</a></li>
     </ul>
-    <button class="tbtn mo" id="motion" type="button" aria-pressed="false" aria-label="Pausar el movimiento" title="Movimiento: activar / pausar">
+    <button class="tbtn mo" id="motion" type="button" aria-pressed="false" aria-label="Parar las animaciones" title="Activar o parar las animaciones">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14"/><rect x="13.8" y="5" width="4.2" height="14"/></svg>
     </button>
-    <button class="tbtn" id="theme" type="button" aria-label="Cambiar entre modo oscuro y claro" title="Oscuro / claro">
+    <button class="tbtn" id="theme" type="button" aria-label="Cambiar entre modo oscuro y claro" title="Cambiar a modo claro u oscuro">
       <svg class="moon-i" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
       <svg class="sun-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
     </button>
@@ -429,8 +414,8 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
       <div class="rays"></div>
       <div class="sun"></div>
       <div class="band"><div class="bk"><div class="row">
-        <span>cesio.dev<i>■</i></span><span>Nº 55 · Valencia<i>■</i></span><span>herramientas que se usan<i>■</i></span><span>cesio.dev<i>■</i></span><span>Nº 55 · Valencia<i>■</i></span><span>herramientas que se usan<i>■</i></span>
-        <span>cesio.dev<i>■</i></span><span>Nº 55 · Valencia<i>■</i></span><span>herramientas que se usan<i>■</i></span><span>cesio.dev<i>■</i></span><span>Nº 55 · Valencia<i>■</i></span><span>herramientas que se usan<i>■</i></span>
+        <span>cesio.dev<i>■</i></span><span>juegos y páginas web<i>■</i></span><span>herramientas para programadores<i>■</i></span><span>cesio.dev<i>■</i></span><span>juegos y páginas web<i>■</i></span><span>herramientas para programadores<i>■</i></span>
+        <span>cesio.dev<i>■</i></span><span>juegos y páginas web<i>■</i></span><span>herramientas para programadores<i>■</i></span><span>cesio.dev<i>■</i></span><span>juegos y páginas web<i>■</i></span><span>herramientas para programadores<i>■</i></span>
       </div></div></div>
       <svg class="reg a" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="13" cy="13" r="6"/><path d="M13 0v26M0 13h26"/></svg>
       <svg class="reg b" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="13" cy="13" r="6"/><path d="M13 0v26M0 13h26"/></svg>
@@ -439,32 +424,22 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
     </div>
     <canvas id="fx" aria-hidden="true"></canvas>
 
-    <div class="hud" id="hud" role="group" aria-label="Gravedad">
-      <button type="button" data-g="down" aria-pressed="true" aria-label="Gravedad hacia abajo" title="Gravedad">↓</button>
-      <button type="button" data-g="up" aria-pressed="false" aria-label="Gravedad invertida" title="Invertir">↑</button>
-      <button type="button" data-g="zero" aria-pressed="false" aria-label="Sin gravedad" title="Sin peso">○</button>
-      <button type="button" data-a="add" aria-label="Añadir una casilla" title="Otra casilla">+</button>
-      <button type="button" data-a="reset" aria-label="Volver a soltar las casillas" title="Soltar de nuevo">↺</button>
+    <div class="hud" id="hud" role="group" aria-label="Mover los cuadros de la portada">
+      <button type="button" data-g="down" aria-pressed="true" aria-label="Dejar caer los cuadros" title="Dejar caer los cuadros">↓</button>
+      <button type="button" data-g="up" aria-pressed="false" aria-label="Subir los cuadros" title="Subir los cuadros">↑</button>
+      <button type="button" data-g="zero" aria-pressed="false" aria-label="Dejar los cuadros flotando" title="Dejar los cuadros flotando">○</button>
+      <button type="button" data-a="add" aria-label="Añadir un cuadro" title="Añadir un cuadro">+</button>
+      <button type="button" data-a="reset" aria-label="Volver a colocar los cuadros" title="Volver a colocar los cuadros">↺</button>
     </div>
 
     <div class="wrap hero-in">
-      <span class="meta"><i aria-hidden="true"></i>Nº 55 · Valencia · 2026</span>
       <h1 class="word" id="h" data-solid><span class="cs">CESIO</span><span class="dev">.dev</span></h1>
-      <p class="lead">Herramientas, juegos y software <span>que se usan.</span></p>
+      <p class="lead">Juegos, páginas web y herramientas <span>para programadores.</span></p>
       <div class="cta">
         <a class="btn btn-a" href="#proyectos">Ver proyectos
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg></a>
         <a class="btn btn-g" href="https://github.com/Ces107">GitHub</a>
-        <a class="btn btn-g" href="https://www.agensi.io/creators/cesar-pereiro">Skills en Agensi</a>
-      </div>
-      <div class="block" data-solid>
-        <div class="bn">CESIO<small>.dev</small></div>
-        <div class="no"><small>Nº</small><b>55</b></div>
-        <div class="st">
-          <div><small>Repos</small><b data-count="29">29</b></div>
-          <div><small>PyPI</small><b data-count="11">11</b></div>
-          <div><small>Skills</small><b data-count="22">22</b></div>
-        </div>
+        <a class="btn btn-g" href="https://www.agensi.io/creators/cesar-pereiro">Skills para Claude Code</a>
       </div>
     </div>
   </section>
@@ -479,8 +454,8 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
   <section id="proyectos" class="sec" aria-labelledby="hp">
     <div class="wrap">
       <div class="sec-head rv">
-        <div><div class="kicker">Proyectos</div><h2 id="hp">Abiertos. <span class="serif">Funcionando.</span></h2></div>
-        <p>Pulsa y úsalos. Sin registro.</p>
+        <div><div class="kicker">Proyectos</div><h2 id="hp">Páginas web <span class="serif">y programas.</span></h2></div>
+        <p>Se usan en el navegador, sin registro.</p>
       </div>
 
       <article class="proj rv" id="calendario">
@@ -488,12 +463,11 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
           <div class="num">01</div>
           <h3>El Calendario Laboral</h3>
           <p>Festivos 2027 de toda España: BOE, puentes, locales y calendario escolar.</p>
-          <div class="gnums"><div><b data-count="19">19</b><span>comunidades</span></div><div><b data-count="273">273</b><span>páginas</span></div><div><b data-count="4">4</b><span>idiomas</span></div></div>
-          <ul class="chips"><li class="live">En vivo</li><li>Python</li><li>Generador estático</li><li>PWA</li><li>SEO</li><li>i18n</li></ul>
+          <ul class="chips"><li class="live">Gratis</li></ul>
           <div class="acts">
-            <a class="btn btn-a" href="https://elcalendariolaboral.es/">Abrir</a>
+            <a class="btn btn-a" href="https://elcalendariolaboral.es/">Abrir el calendario laboral</a>
             <a class="btn btn-g" href="https://elcalendariolaboral.es/calendario-escolar/">Calendario escolar</a>
-            <a class="btn btn-g" href="https://elcalendariolaboral.es/vacaciones-escolares/navidad/">Navidad</a>
+            <a class="btn btn-g" href="https://elcalendariolaboral.es/vacaciones-escolares/navidad/">Vacaciones de Navidad</a>
           </div>
         </div>
         <div class="shot">
@@ -508,11 +482,11 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
         <div>
           <div class="num">02</div>
           <h3>riuà</h3>
-          <p>Lluvia extrema y riadas en la Comunitat Valenciana, en un mapa.</p>
-          <ul class="chips"><li class="live">En vivo</li><li>Cada 10 min</li><li>Mapa</li><li>Código abierto</li></ul>
+          <p>Mapa con el riesgo de lluvia extrema y de riadas en la Comunitat Valenciana.</p>
+          <ul class="chips"><li class="live">Gratis</li><li>Se actualiza cada hora</li><li>Código abierto</li></ul>
           <div class="acts">
-            <a class="btn btn-a" href="https://cesio.es/riua/">Abrir riuà</a>
-            <a class="btn btn-g" href="https://github.com/Ces107/riua">Código</a>
+            <a class="btn btn-a" href="https://cesio.es/riua/">Abrir el mapa</a>
+            <a class="btn btn-g" href="https://github.com/Ces107/riua">Código en GitHub</a>
           </div>
         </div>
         <div class="shot">
@@ -526,18 +500,18 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
       <article class="proj rv">
         <div>
           <div class="num">03</div>
-          <h3>atc-oposicion</h3>
-          <p>El temario de controlador aéreo, ordenado y con plan diario.</p>
-          <ul class="chips"><li class="live">En vivo</li><li>Temario</li><li>Simulacro</li><li>Plan de hoy</li></ul>
+          <h3>Oposición de controlador aéreo</h3>
+          <p>Temario para preparar la oposición de controlador aéreo, con un plan de estudio para cada día.</p>
+          <ul class="chips"><li class="live">Gratis</li><li>Temario</li><li>Exámenes de prueba</li></ul>
           <div class="acts">
-            <a class="btn btn-a" href="https://cesio.es/atc-oposicion/">Abrir</a>
+            <a class="btn btn-a" href="https://cesio.es/atc-oposicion/">Abrir el temario</a>
           </div>
         </div>
         <div class="shot">
           <div class="bg-tint" style="background:#3b63c9" aria-hidden="true"></div>
           <div class="browser"><div class="bar"><i></i><i></i><i></i><span>cesio.es/atc-oposicion</span></div>
-            <img src="img/atc-d.webp" width="1280" height="800" alt="Web de estudio ATC con el índice del temario" loading="lazy"></div>
-          <div class="phone"><img src="img/atc-m.webp" width="540" height="1169" alt="La web de estudio en el móvil" loading="lazy"></div>
+            <img src="img/atc-d.webp" width="1280" height="800" alt="Índice del temario de la oposición de controlador aéreo" loading="lazy"></div>
+          <div class="phone"><img src="img/atc-m.webp" width="540" height="1169" alt="Temario de la oposición de controlador aéreo en el móvil" loading="lazy"></div>
         </div>
       </article>
 
@@ -545,11 +519,11 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
         <div>
           <div class="num">04</div>
           <h3>Launch Check</h3>
-          <p>Mira tu web en un móvil con los fallos marcados.</p>
-          <ul class="chips"><li class="live">En vivo</li><li>Gratis</li><li>Móvil real</li><li>Código abierto</li></ul>
+          <p>Escribe la dirección de tu web y verás sus fallos marcados en la pantalla de un móvil.</p>
+          <ul class="chips"><li class="live">Gratis</li><li>Código abierto</li></ul>
           <div class="acts">
             <a class="btn btn-a" href="https://launch-check-upz2.onrender.com">Probar con mi web</a>
-            <a class="btn btn-g" href="https://github.com/Ces107/agent-forge/tree/main/skills/launch-check">Código</a>
+            <a class="btn btn-g" href="https://github.com/Ces107/agent-forge/tree/main/skills/launch-check">Código en GitHub</a>
           </div>
         </div>
         <div class="shot">
@@ -564,11 +538,11 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
         <div>
           <div class="num">05</div>
           <h3>Faro</h3>
-          <p>Webs para negocios locales que no parecen hechas por IA.</p>
-          <ul class="chips"><li class="live">Demo</li><li>7 estilos</li><li>Sin cookies</li></ul>
+          <p>Ejemplos de páginas web para negocios locales, como un bar o un gimnasio.</p>
+          <ul class="chips"><li class="live">Demostración</li><li>7 diseños</li></ul>
           <div class="acts">
-            <a class="btn btn-a" href="https://cesio.es/faro/">Ver demo</a>
-            <a class="btn btn-g" href="https://github.com/Ces107/faro">Código</a>
+            <a class="btn btn-a" href="https://cesio.es/faro/">Ver los ejemplos</a>
+            <a class="btn btn-g" href="https://github.com/Ces107/faro">Código en GitHub</a>
           </div>
         </div>
         <div class="shot">
@@ -583,17 +557,17 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
         <div>
           <div class="num">06</div>
           <h3>zesFin</h3>
-          <p>Tu patrimonio de un vistazo, y cuándo podrías dejar de trabajar.</p>
-          <ul class="chips"><li class="live">Demo</li><li>Finanzas personales</li><li>Calculadora FIRE</li></ul>
+          <p>Apunta tus ahorros e inversiones y calcula cuándo podrías dejar de trabajar.</p>
+          <ul class="chips"><li class="live">Demostración</li><li>Finanzas personales</li></ul>
           <div class="acts">
-            <a class="btn btn-a" href="https://cesio.es/zesFin">Ver demo</a>
-            <a class="btn btn-g" href="https://github.com/Ces107/zesFin">Código</a>
+            <a class="btn btn-a" href="https://cesio.es/zesFin">Probar zesFin</a>
+            <a class="btn btn-g" href="https://github.com/Ces107/zesFin">Código en GitHub</a>
           </div>
         </div>
         <div class="shot">
           <div class="bg-tint" style="background:#10b981" aria-hidden="true"></div>
           <div class="browser"><div class="bar"><i></i><i></i><i></i><span>cesio.es/zesFin</span></div>
-            <img src="img/zesfin-d.webp" width="1280" height="800" alt="zesFin: panel de patrimonio" loading="lazy"></div>
+            <img src="img/zesfin-d.webp" width="1280" height="800" alt="zesFin: resumen de ahorros e inversiones" loading="lazy"></div>
           <div class="phone"><img src="img/zesfin-m.webp" width="540" height="1169" alt="zesFin en el móvil" loading="lazy"></div>
         </div>
       </article>
@@ -603,32 +577,32 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
   <section id="juegos" class="sec" aria-labelledby="hg">
     <div class="wrap">
       <div class="sec-head rv">
-        <div><div class="kicker">Juegos y simuladores</div><h2 id="hg">Para jugar <span class="serif">y entrenar.</span></h2></div>
-        <p>Windows, navegador y móvil.</p>
+        <div><div class="kicker">Juegos y simuladores</div><h2 id="hg">Juegos <span class="serif">gratis.</span></h2></div>
+        <p>En el navegador, en el móvil o en Windows.</p>
       </div>
 
       <article class="game rv">
         <div class="stage">
           <div class="win tilt" data-gallery="atc">
             <div class="tb"><img src="img/atcsim-icon.png" alt="" width="16" height="16">ATC Sim<span class="ctl" aria-hidden="true"><i>—</i><i>☐</i><i>✕</i></span></div>
-            <div class="scr"><img src="img/atcsim-radar.webp" width="1280" height="720" alt="ATC Sim: sector de radar con aviones, tiras de vuelo y una alerta de fallo de radio" loading="lazy"></div>
+            <div class="scr"><img src="img/atcsim-radar.webp" width="1280" height="720" alt="ATC Sim: pantalla de radar con aviones y un aviso de fallo de radio" loading="lazy"></div>
           </div>
           <div class="thumbs" role="group" aria-label="Capturas de ATC Sim">
-            <button type="button" aria-pressed="true" data-for="atc" data-src="img/atcsim-radar.webp" data-alt="Sector de radar con una alerta de fallo de radio"><img src="img/atcsim-radar.webp" alt="" loading="lazy"></button>
-            <button type="button" aria-pressed="false" data-for="atc" data-src="img/atcsim-r31.webp" data-alt="Zona restringida R-31 activa en mitad del tráfico"><img src="img/atcsim-r31.webp" alt="" loading="lazy"></button>
-            <button type="button" aria-pressed="false" data-for="atc" data-src="img/atcsim-debrief.webp" data-alt="Informe al terminar: 90 sobre 100, objetivo cumplido"><img src="img/atcsim-debrief.webp" alt="" loading="lazy"></button>
-            <button type="button" aria-pressed="false" data-for="atc" data-src="img/atcsim-menu.webp" data-alt="Menú: práctica, adaptativo y escalera de niveles"><img src="img/atcsim-menu.webp" alt="" loading="lazy"></button>
+            <button type="button" aria-pressed="true" data-for="atc" data-src="img/atcsim-radar.webp" data-alt="Pantalla de radar con un aviso de fallo de radio"><img src="img/atcsim-radar.webp" alt="" loading="lazy"></button>
+            <button type="button" aria-pressed="false" data-for="atc" data-src="img/atcsim-r31.webp" data-alt="Pantalla de radar con una zona cerrada al paso de aviones"><img src="img/atcsim-r31.webp" alt="" loading="lazy"></button>
+            <button type="button" aria-pressed="false" data-for="atc" data-src="img/atcsim-debrief.webp" data-alt="Resultado de la partida: 90 puntos de 100"><img src="img/atcsim-debrief.webp" alt="" loading="lazy"></button>
+            <button type="button" aria-pressed="false" data-for="atc" data-src="img/atcsim-menu.webp" data-alt="Menú para elegir el modo de juego y el nivel"><img src="img/atcsim-menu.webp" alt="" loading="lazy"></button>
           </div>
         </div>
         <div>
           <div class="num">01</div>
           <h3>ATC Sim</h3>
-          <p>Controla un sector de radar: separa el tráfico mientras te llegan alertas, colaciones y emergencias.</p>
-          <div class="gnums"><div><b>10</b><span>niveles</span></div><div><b>~30</b><span>aviones a la vez</span></div><div><b>9</b><span>habilidades medidas</span></div></div>
-          <ul class="chips"><li class="live">Descargable</li><li>Windows</li><li>Python · pygame</li></ul>
+          <p>Simulador de controlador aéreo: evita que los aviones se acerquen demasiado mientras atiendes avisos y emergencias.</p>
+          <div class="gnums"><div><b>10</b><span>niveles</span></div><div><b>~30</b><span>aviones a la vez</span></div></div>
+          <ul class="chips"><li class="live">Gratis</li><li>Windows</li></ul>
           <div class="acts">
             <a class="btn btn-a dl" href="https://cesio.es/atc-oposicion/descargas/ATC-Sim-Setup.exe">Descargar para Windows<small>16 MB</small></a>
-            <a class="btn btn-g" href="https://cesio.es/atc-oposicion/practica/aptitude/game-sector-sim.html">Versión web</a>
+            <a class="btn btn-g" href="https://cesio.es/atc-oposicion/practica/aptitude/game-sector-sim.html">Jugar en el navegador</a>
           </div>
         </div>
       </article>
@@ -636,7 +610,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
       <article class="game rev rv">
         <div class="stage">
           <div class="arcade tilt" data-gallery="ship" data-auto="2600">
-            <div class="scr"><img src="img/shipit-chaos.webp" width="630" height="500" alt="Ship It!: bugs, correos y peticiones de última hora alrededor de un portátil" loading="lazy">
+            <div class="scr"><img src="img/shipit-chaos.webp" width="630" height="500" alt="Ship It!: errores, correos y peticiones de última hora alrededor de un portátil" loading="lazy">
               <a class="play" href="ship-it/"><span>▶ Jugar ahora</span></a></div>
             <div class="leds" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></div>
           </div>
@@ -649,9 +623,9 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
         <div>
           <div class="num">02</div>
           <h3>Ship It!</h3>
-          <p>Lanza tu MVP antes de que acabe la cuenta atrás: aplasta bugs y di que no a las ideas de última hora.</p>
-          <div class="gnums"><div><b>60<small style="font-size:.5em"> s</small></b><span>por partida</span></div><div><b>3</b><span>dificultades</span></div><div><b>0</b><span>instalación</span></div></div>
-          <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Móvil</li><li>HTML5</li></ul>
+          <p>Publica tu programa antes de que acabe el tiempo: aplasta los errores y rechaza las ideas de última hora.</p>
+          <div class="gnums"><div><b>60<small style="font-size:.5em"> s</small></b><span>por partida</span></div><div><b>3</b><span>niveles de dificultad</span></div></div>
+          <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Móvil</li></ul>
           <div class="acts">
             <a class="btn btn-a" href="ship-it/">▶ Jugar ahora</a>
           </div>
@@ -661,7 +635,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
       <article class="game rv">
         <div class="stage">
           <div class="arcade tilt" data-gallery="teselo" data-auto="2600">
-            <div class="scr"><img src="img/teselo-play.webp" width="630" height="500" alt="Teselo: una pieza encaja y tres filas se iluminan antes de limpiarse" loading="lazy">
+            <div class="scr"><img src="img/teselo-play.webp" width="630" height="500" alt="Teselo: una pieza completa tres filas del tablero" loading="lazy">
               <a class="play" href="teselo/"><span>▶ Jugar ahora</span></a></div>
             <div class="leds" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
           </div>
@@ -673,9 +647,9 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
         <div>
           <div class="num">03</div>
           <h3>Teselo</h3>
-          <p>Puzle de bloques tranquilo: encaja piezas, limpia filas y columnas, y juega el reto diario, igual para todos.</p>
-          <div class="gnums"><div><b>1</b><span>reto al día</span></div><div><b>150</b><span>niveles</span></div><div><b>0</b><span>instalación</span></div></div>
-          <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Móvil</li><li>HTML5</li></ul>
+          <p>Puzle de bloques: encaja las piezas para llenar filas y columnas. Cada día hay un reto nuevo.</p>
+          <div class="gnums"><div><b>1</b><span>reto al día</span></div></div>
+          <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Móvil</li></ul>
           <div class="acts">
             <a class="btn btn-a" href="teselo/">▶ Jugar ahora</a>
           </div>
@@ -697,9 +671,9 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
         <div>
           <div class="num">04</div>
           <h3>Atascazo</h3>
-          <p>Saca los coches del parking y súbelos al camión de su color antes de que se llene el arcén. Operación Salida cada día.</p>
-          <div class="gnums"><div><b>1</b><span>reto al día</span></div><div><b>240</b><span>niveles</span></div><div><b>0</b><span>instalación</span></div></div>
-          <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Móvil</li><li>HTML5</li></ul>
+          <p>Saca los coches del parking y súbelos al camión de su color antes de que se llene el arcén. Cada día hay un nivel nuevo.</p>
+          <div class="gnums"><div><b>1</b><span>reto al día</span></div><div><b>240</b><span>niveles</span></div></div>
+          <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Móvil</li></ul>
           <div class="acts">
             <a class="btn btn-a" href="atascazo/">▶ Jugar ahora</a>
           </div>
@@ -721,9 +695,9 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
         <div>
           <div class="num">05</div>
           <h3>Hilvana</h3>
-          <p>Juego de palabras en español: une letras en la rueda para llenar el crucigrama, adivina la palabra del día y descubre cómo se dice en cada país.</p>
-          <div class="gnums"><div><b>1</b><span>palabra al día</span></div><div><b>600</b><span>niveles</span></div><div><b>0</b><span>instalación</span></div></div>
-          <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Móvil</li><li>HTML5</li></ul>
+          <p>Juego de palabras en español: une letras para completar el crucigrama y adivina la palabra del día.</p>
+          <div class="gnums"><div><b>1</b><span>palabra al día</span></div><div><b>600</b><span>niveles</span></div></div>
+          <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Móvil</li></ul>
           <div class="acts">
             <a class="btn btn-a" href="hilvana/">▶ Jugar ahora</a>
           </div>
@@ -738,15 +712,15 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
           </div>
           <div hidden>
             <button data-for="parley" data-src="img/parley-hub.webp" data-alt="Parley: tres juegos de conversación, The Council, The Leak y The Panel"></button>
-            <button data-for="parley" data-src="img/parley-council.webp" data-alt="The Council: un despacho en pantalla, cuatro indicadores y tres opciones a votar"></button>
+            <button data-for="parley" data-src="img/parley-council.webp" data-alt="The Council: un problema del país, cuatro indicadores y tres opciones para votar"></button>
           </div>
         </div>
         <div>
           <div class="num">06</div>
           <h3>Parley</h3>
-          <p>Tres juegos de conversación en inglés para tres o cuatro personas: gobernar un país recién nacido, descubrir quién filtró un informe y un concurso de radio británica.</p>
+          <p>Tres juegos para hablar inglés entre tres o cuatro personas: gobernar un país pequeño, descubrir quién filtró un informe y competir en un concurso.</p>
           <div class="gnums"><div><b>3</b><span>juegos</span></div><div><b>90<small style="font-size:.5em"> min</small></b><span>por partida</span></div><div><b>3–4</b><span>jugadores</span></div></div>
-          <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Inglés avanzado</li><li>HTML5</li></ul>
+          <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Inglés avanzado</li></ul>
           <div class="acts">
             <a class="btn btn-a" href="parley/">▶ Jugar ahora</a>
           </div>
@@ -756,25 +730,24 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
       <article class="game rv">
         <div class="stage">
           <div class="fde">
-            <img class="launcher tilt" src="img/fde-launcher.webp" width="340" height="330" alt="Lanzador de fde-lab para Windows: idioma, modo con agente de IA, jugar, abrir terminal y ver informe" loading="lazy">
-            <div class="term big" aria-label="Primeros segundos de una partida">
-              <div><span class="p">bastion$</span> fde chat "#inc-2609" --read</div>
+            <img class="launcher tilt" src="img/fde-launcher.webp" width="340" height="330" alt="Ventana para empezar una partida de fde-lab en Windows" loading="lazy">
+            <div class="term big" aria-label="Ejemplo de los mensajes de una partida de fde-lab">
+              <div>Chat del equipo</div>
               <div class="y">16:10 · Nuria</div>
-              <div>Hola, perdona el asalto. Asesoría Mediterránea dice que sus clientes están recibiendo facturas duplicadas en el portal…</div>
+              <div>Un cliente dice que está recibiendo facturas duplicadas. ¿Puedes mirarlo?</div>
               <div class="y">16:13 · Carla</div>
-              <div>Yo veo errores de la AEAT en el ledger desde las 15:50 más o menos. ¿Te ayudo en algo?</div>
+              <div>Veo errores en la base de datos desde las 15:50. ¿Te ayudo?</div>
               <div class="y">16:16 · Nuria</div>
-              <div>Tengo al gerente de la gestoría al teléfono cada diez minutos. ¿Tenemos hora de solución?</div>
-              <div><span class="p">bastion$</span> <span class="d">▌</span></div>
+              <div>El cliente me llama cada diez minutos. ¿A qué hora estará arreglado?</div>
+              <div><span class="d">▌</span></div>
             </div>
           </div>
         </div>
         <div>
           <div class="num">07</div>
           <h3>fde-lab</h3>
-          <p>Un incidente de producción de verdad: servicios, base de datos y colas fallando, y clientes escribiendo.</p>
-          <div class="gnums"><div><b>sha256</b><span>verdad sellada al empezar</span></div><div><b>R0–R4</b><span>riesgo de cada comando</span></div></div>
-          <ul class="chips"><li>Go</li><li>Docker</li><li>Windows</li><li class="priv">En desarrollo</li></ul>
+          <p>Juego para programadores: arregla un servicio caído mientras los clientes te escriben.</p>
+          <ul class="chips"><li>Windows</li><li class="priv">En desarrollo</li></ul>
         </div>
       </article>
     </div>
@@ -783,45 +756,43 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
   <section id="herramientas" class="sec" aria-labelledby="ht">
     <div class="wrap">
       <div class="sec-head rv">
-        <div><div class="kicker">Herramientas</div><h2 id="ht">Para <span class="serif">desarrolladores.</span></h2></div>
-        <p>Instalar y usar.</p>
+        <div><div class="kicker">Herramientas</div><h2 id="ht">Para <span class="serif">programadores.</span></h2></div>
       </div>
 
       <div class="tools">
         <div class="tool big rv">
           <div>
-            <div class="kicker">Agensi</div>
+            <div class="kicker">Tienda Agensi</div>
             <h3>22 skills para Claude Code</h3>
-            <p style="margin:12px 0 24px">Revisión de código, auditoría web, SEO y tests.</p>
-            <a class="btn" href="https://www.agensi.io/creators/cesar-pereiro">Ver skills en Agensi
+            <p style="margin:12px 0 24px">Instrucciones que añades a Claude Code para revisar código, comprobar páginas web y ejecutar tests.</p>
+            <a class="btn" href="https://www.agensi.io/creators/cesar-pereiro">Ver las 22 skills en Agensi
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a>
           </div>
           <div class="term" aria-hidden="true">
             <div><span class="p">❯</span> claude</div>
-            <div class="d">› revisa esto antes de subirlo</div>
-            <div><span class="o">✓</span> code-review · con prueba</div>
-            <div><span class="o">✓</span> tests · ejecutados</div>
-            <div><span class="o">✓</span> web-audit · móvil y SEO</div>
-            <div class="d">listo para revisar</div>
+            <div class="d">› revisa mi código antes de publicarlo</div>
+            <div><span class="o">✓</span> código revisado</div>
+            <div><span class="o">✓</span> tests ejecutados</div>
+            <div><span class="o">✓</span> página web comprobada en el móvil</div>
           </div>
-          <div class="ticker" aria-label="Las 22 skills, enlazadas una a una">
+          <div class="ticker" aria-label="Enlaces a las 22 skills para Claude Code">
             <div class="row">
-              <a href="https://www.agensi.io/skills/ai-code-review-skill-every-bug-gets-a-failing-test">AI Code Review <i>★</i></a>
+              <a href="https://www.agensi.io/skills/ai-code-review-skill-every-bug-gets-a-failing-test">AI Code Review</a>
               <a href="https://www.agensi.io/skills/launch-check-is-your-ai-built-app-safe-to-launch">Launch Check <i>gratis</i></a>
               <a href="https://www.agensi.io/skills/done-gate-stop-claude-code-saying-done-without-tests">Done Gate <i>gratis</i></a>
-              <a href="https://www.agensi.io/skills/website-design-auditor-make-ai-built-sites-look-pro">Website Design Auditor <i>★</i></a>
-              <a href="https://www.agensi.io/skills/geo-seo-audit-crawler-get-found-by-ai-search">GEO + SEO Audit <i>★</i></a>
+              <a href="https://www.agensi.io/skills/website-design-auditor-make-ai-built-sites-look-pro">Website Design Auditor</a>
+              <a href="https://www.agensi.io/skills/geo-seo-audit-crawler-get-found-by-ai-search">GEO + SEO Audit</a>
               <a href="https://www.agensi.io/skills/landing-page-designer-your-ai-builds-pro-pages">Landing Page Designer</a>
               <a href="https://www.agensi.io/skills/verify-gate-no-done-without-real-exit-codes">Verify Gate <i>gratis</i></a>
               <a href="https://www.agensi.io/skills/claude-code-hooks-block-done-until-tests-really-pass">Proof-of-Done</a>
               <a href="https://www.agensi.io/skills/adversarial-code-review-findings-need-a-failing-test">Adversarial Review</a>
               <a href="https://www.agensi.io/skills/claude-code-multi-agent-pipeline-spec-to-verified-build">Multi-Agent Pipeline</a>
               <a href="https://www.agensi.io/skills/requirements-traceability-gate-every-spec-has-a-test">Spec Trace Gate</a>
-              <a href="https://www.agensi.io/skills/ai-code-review-skill-every-bug-gets-a-failing-test" aria-hidden="true" tabindex="-1">AI Code Review <i>★</i></a>
+              <a href="https://www.agensi.io/skills/ai-code-review-skill-every-bug-gets-a-failing-test" aria-hidden="true" tabindex="-1">AI Code Review</a>
               <a href="https://www.agensi.io/skills/launch-check-is-your-ai-built-app-safe-to-launch" aria-hidden="true" tabindex="-1">Launch Check <i>gratis</i></a>
               <a href="https://www.agensi.io/skills/done-gate-stop-claude-code-saying-done-without-tests" aria-hidden="true" tabindex="-1">Done Gate <i>gratis</i></a>
-              <a href="https://www.agensi.io/skills/website-design-auditor-make-ai-built-sites-look-pro" aria-hidden="true" tabindex="-1">Website Design Auditor <i>★</i></a>
-              <a href="https://www.agensi.io/skills/geo-seo-audit-crawler-get-found-by-ai-search" aria-hidden="true" tabindex="-1">GEO + SEO Audit <i>★</i></a>
+              <a href="https://www.agensi.io/skills/website-design-auditor-make-ai-built-sites-look-pro" aria-hidden="true" tabindex="-1">Website Design Auditor</a>
+              <a href="https://www.agensi.io/skills/geo-seo-audit-crawler-get-found-by-ai-search" aria-hidden="true" tabindex="-1">GEO + SEO Audit</a>
               <a href="https://www.agensi.io/skills/landing-page-designer-your-ai-builds-pro-pages" aria-hidden="true" tabindex="-1">Landing Page Designer</a>
               <a href="https://www.agensi.io/skills/verify-gate-no-done-without-real-exit-codes" aria-hidden="true" tabindex="-1">Verify Gate <i>gratis</i></a>
               <a href="https://www.agensi.io/skills/claude-code-hooks-block-done-until-tests-really-pass" aria-hidden="true" tabindex="-1">Proof-of-Done</a>
@@ -859,36 +830,36 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
         <div class="tool rv">
           <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></div>
           <h3>agent-forge</h3>
-          <p>Fábrica de software con agentes y su ledger de pagos.</p>
-          <div class="links"><a href="https://www.agensi.io/creators/cesar-pereiro">Agensi</a><a href="https://github.com/Ces107/agent-forge">Código</a></div>
+          <p>Código de Launch Check y de otras skills para Claude Code.</p>
+          <div class="links"><a href="https://www.agensi.io/creators/cesar-pereiro">Agensi</a><a href="https://github.com/Ces107/agent-forge">Código en GitHub</a></div>
         </div>
 
         <div class="tool rv">
           <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M6 19c1.5-3 4-4 6-4s4.5 1 6 4"/></svg></div>
           <h3>dcm-anon</h3>
-          <p>Anonimizador DICOM con manifiesto de cumplimiento.</p>
-          <div class="links"><a href="https://pypi.org/project/dcm-anonymizer/">PyPI</a><a href="https://github.com/Ces107/dcm-anon">Código</a></div>
+          <p>Quita los datos del paciente de las imágenes médicas DICOM.</p>
+          <div class="links"><a href="https://pypi.org/project/dcm-anonymizer/">PyPI</a><a href="https://github.com/Ces107/dcm-anon">Código en GitHub</a></div>
         </div>
 
         <div class="tool rv">
           <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
           <h3>dcm-anon-vault</h3>
-          <p>API de pseudonimización DICOM.</p>
-          <div class="links"><a href="https://github.com/Ces107/dcm-anon-vault">Código</a></div>
+          <p>API que cambia los datos del paciente por un código en las imágenes médicas DICOM.</p>
+          <div class="links"><a href="https://github.com/Ces107/dcm-anon-vault">Código en GitHub</a></div>
         </div>
 
         <div class="tool rv">
           <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0zM19 7l-3 7a4 4 0 0 0 6 0z"/></svg></div>
           <h3>fmm-fairness-eval-cli</h3>
-          <p>Evaluación de sesgo para IA médica.</p>
-          <div class="links"><a href="https://github.com/Ces107/fmm-fairness-eval-cli">Código</a></div>
+          <p>Comprueba si una IA médica falla más con unos grupos de pacientes que con otros.</p>
+          <div class="links"><a href="https://github.com/Ces107/fmm-fairness-eval-cli">Código en GitHub</a></div>
         </div>
 
         <div class="tool rv">
           <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8.1 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.8 2z"/></svg></div>
           <h3>recepcion-ia</h3>
-          <p>Recepcionista telefónica para pymes.</p>
-          <div class="links"><a href="https://github.com/Ces107/recepcion-ia">Código</a></div>
+          <p>Asistente de IA que contesta el teléfono de una pequeña empresa.</p>
+          <div class="links"><a href="https://github.com/Ces107/recepcion-ia">Código en GitHub</a></div>
         </div>
 
         <a class="tool rv all" href="https://github.com/Ces107">
@@ -903,34 +874,33 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
   <section id="mas" class="sec" aria-labelledby="hm">
     <div class="wrap">
       <div class="sec-head rv">
-        <div><div class="kicker">Más</div><h2 id="hm">Machine learning <span class="serif">y comunidad.</span></h2></div>
-        <p>Modelos, datos y código abierto.</p>
+        <div><div class="kicker">Más</div><h2 id="hm">Otros <span class="serif">proyectos.</span></h2></div>
       </div>
       <div class="two">
         <div class="list rv">
           <h3>IA médica y bioinformática</h3>
-          <a class="li" href="https://github.com/Ces107/Breast_Cancer_segmentation"><b>Segmentación de cáncer de mama</b><span>Redes neuronales sobre imágenes de histología.</span><em>Keras</em></a>
-          <a class="li" href="https://github.com/Ces107/ZesmilPipeline"><b>zesMilPipeline</b><span>Clasificación de lesiones de piel con aprendizaje multi-instancia.</span><em>PyTorch · Docker</em></a>
-          <a class="li" href="https://github.com/Ces107/fmm-fairness-eval-cli"><b>fmm-fairness-eval</b><span>Mide el sesgo de modelos de IA médica entre grupos de pacientes.</span><em>PyPI</em></a>
-          <a class="li" href="https://github.com/Ces107/PhylogeneticPipeline_v1"><b>Pipeline filogenético</b><span>Alinea y filtra secuencias genéticas de punta a punta.</span><em>Clustal Omega</em></a>
+          <a class="li" href="https://github.com/Ces107/Breast_Cancer_segmentation"><b>Segmentación de cáncer de mama</b><span>IA que localiza el tumor en imágenes de microscopio.</span><em>Keras</em></a>
+          <a class="li" href="https://github.com/Ces107/ZesmilPipeline"><b>zesMilPipeline</b><span>Clasifica lesiones de piel en imágenes médicas con IA.</span><em>PyTorch · Docker</em></a>
+          <a class="li" href="https://github.com/Ces107/fmm-fairness-eval-cli"><b>fmm-fairness-eval</b><span>Mide si una IA médica falla más con unos grupos de pacientes que con otros.</span><em>PyPI</em></a>
+          <a class="li" href="https://github.com/Ces107/PhylogeneticPipeline_v1"><b>Pipeline filogenético</b><span>Alinea y filtra secuencias genéticas para comparar especies.</span><em>Clustal Omega</em></a>
           <h3>Primeros proyectos</h3>
-          <a class="li" href="https://github.com/Ces107/CesiosApiPokemon"><b>CesiosApiPokemon</b><span>Mi primera librería: un cliente de la PokeAPI.</span><em>Java</em></a>
-          <a class="li" href="https://github.com/Ces107/RabbitMQ-dead-letter-queue-test-"><b>RabbitMQ dead-letter queues</b><span>Reintentos y mensajes fallidos, probados.</span><em>Java</em></a>
+          <a class="li" href="https://github.com/Ces107/CesiosApiPokemon"><b>CesiosApiPokemon</b><span>Librería de Java para consultar datos de Pokémon (PokeAPI).</span><em>Java</em></a>
+          <a class="li" href="https://github.com/Ces107/RabbitMQ-dead-letter-queue-test-"><b>RabbitMQ dead-letter queues</b><span>Ejemplo de cómo reintentar los mensajes que fallan en RabbitMQ.</span><em>Java</em></a>
         </div>
         <div>
           <div class="list rv">
-            <h3>Incluido en</h3>
-            <a class="li" href="https://github.com/davepoon/buildwithclaude"><b>Build with Claude</b><span>Launch Check, en el directorio de plugins de Claude Code.</span><em>2026</em></a>
-            <a class="li" href="https://github.com/sickn33/agentic-awesome-skills"><b>Agentic Awesome Skills</b><span>Launch Check, entre más de 2.600 skills.</span><em>2026</em></a>
-            <a class="li" href="https://github.com/open-dicom/awesome-dicom"><b>awesome-dicom</b><span>dcm-anon, en herramientas de anonimización.</span><em>2026</em></a>
-            <a class="li" href="https://github.com/jrkerns/awesome-medphys"><b>awesome-medphys</b><span>dcm-anon, para física médica.</span><em>2026</em></a>
-            <a class="li" href="https://github.com/AthenaCore/AwesomeResponsibleAI"><b>Awesome Responsible AI</b><span>fmm-fairness-eval, en herramientas de equidad.</span><em>2026</em></a>
-            <a class="li" href="https://github.com/phodal/awesome-iot"><b>awesome-iot</b><span>data-act-iot-kit, referencia de la Data Act.</span><em>2026</em></a>
+            <h3>Listas que recomiendan nuestras herramientas</h3>
+            <a class="li" href="https://github.com/davepoon/buildwithclaude"><b>Build with Claude</b><span>Launch Check, en una lista de plugins para Claude Code.</span><em>2026</em></a>
+            <a class="li" href="https://github.com/sickn33/agentic-awesome-skills"><b>Agentic Awesome Skills</b><span>Launch Check, en una lista de skills para agentes de IA.</span><em>2026</em></a>
+            <a class="li" href="https://github.com/open-dicom/awesome-dicom"><b>awesome-dicom</b><span>dcm-anon, en una lista de programas para imágenes médicas DICOM.</span><em>2026</em></a>
+            <a class="li" href="https://github.com/jrkerns/awesome-medphys"><b>awesome-medphys</b><span>dcm-anon, en una lista de programas de física médica.</span><em>2026</em></a>
+            <a class="li" href="https://github.com/AthenaCore/AwesomeResponsibleAI"><b>Awesome Responsible AI</b><span>fmm-fairness-eval, en una lista de herramientas de IA responsable.</span><em>2026</em></a>
+            <a class="li" href="https://github.com/phodal/awesome-iot"><b>awesome-iot</b><span>data-act-iot-kit, en una lista sobre dispositivos conectados.</span><em>2026</em></a>
           </div>
           <a class="press rv" href="https://dev.to/ces107/i-benchmarked-ai-code-review-skills-on-18-seeded-bug-prs-detection-was-a-tie-trust-wasnt-f7b">
             <small>Artículo · dev.to</small>
-            <b>Medí skills de revisión de código con IA en 18 PRs con bugs sembrados.</b>
-            <span>Leer →</span>
+            <b>Comparación de skills de IA que revisan código, con errores puestos a propósito.</b>
+            <span>Leer el artículo en inglés →</span>
           </a>
         </div>
       </div>
@@ -941,7 +911,6 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
     <div class="wrap">
       <div class="sec-head rv">
         <div><div class="kicker">Apps</div><h2 id="ha">Más <span class="serif">aplicaciones.</span></h2></div>
-        <p>Android, web y plugins.</p>
       </div>
       <div class="apps">
 
@@ -952,13 +921,12 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
               <rect x="152" y="18" width="56" height="14" rx="3" fill="none" stroke="#fff" stroke-width="3"/>
               <g fill="#fbbf24"><circle cx="180" cy="62" r="11" opacity=".95"/><circle cx="140" cy="84" r="7" opacity=".8"/><circle cx="226" cy="76" r="8" opacity=".85"/></g>
               <g fill="#f87171"><circle cx="118" cy="130" r="5"/><circle cx="262" cy="140" r="4"/><circle cx="200" cy="120" r="5"/></g>
-              <g stroke="rgba(255,255,255,.6)" stroke-width="1.5"><path d="M180 62l0-30M140 84l28-52M226 76l-30-44" stroke-dasharray="3 4"/></g>
-              <text x="300" y="192" fill="rgba(255,255,255,.8)" font-family="ui-monospace,Consolas,monospace" font-size="12" text-anchor="end">xG 0.31 ± 0.08</text></svg>
+              <g stroke="rgba(255,255,255,.6)" stroke-width="1.5"><path d="M180 62l0-30M140 84l28-52M226 76l-30-44" stroke-dasharray="3 4"/></g></svg>
           </div>
           <div class="body">
             <h3>Boya</h3>
-            <p>Análisis de waterpolo para entrenadores: qué entrenar, con intervalos de confianza en cada dato.</p>
-            <ul class="chips"><li>Android</li><li>Kotlin</li><li>Sin conexión</li><li class="priv">Privado</li></ul>
+            <p>App para entrenadores de waterpolo: analiza los partidos y dice qué conviene entrenar.</p>
+            <ul class="chips"><li>Android</li><li>Funciona sin conexión</li><li class="priv">No publicada</li></ul>
           </div>
         </article>
 
@@ -968,13 +936,12 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
               <g stroke="rgba(255,255,255,.12)"><path d="M40 170h290M40 130h290M40 90h290M40 50h290"/></g>
               <path d="M40 150 C120 140 200 70 330 30 L330 120 C220 128 130 150 40 150Z" fill="rgba(74,222,128,.18)"/>
               <path d="M40 150 C120 146 210 98 330 62 L330 96 C220 116 130 148 40 150Z" fill="rgba(74,222,128,.3)"/>
-              <path d="M40 150 C120 144 210 100 330 78" fill="none" stroke="#4ade80" stroke-width="3"/>
-              <text x="320" y="190" fill="rgba(255,255,255,.75)" font-family="ui-monospace,Consolas,monospace" font-size="12" text-anchor="end">Monte Carlo · p10–p90</text></svg>
+              <path d="M40 150 C120 144 210 100 330 78" fill="none" stroke="#4ade80" stroke-width="3"/></svg>
           </div>
           <div class="body">
             <h3>invest-copilot</h3>
-            <p>Plugin de Claude Code para revisar una cartera: riesgo, escenarios y sesgos antes de decidir.</p>
-            <ul class="chips"><li>Claude Code</li><li>Python</li><li class="priv">Privado</li></ul>
+            <p>Plugin de Claude Code que revisa el riesgo de tu cartera de inversión antes de comprar o vender.</p>
+            <ul class="chips"><li>Claude Code</li><li class="priv">No publicado</li></ul>
           </div>
         </article>
 
@@ -990,9 +957,8 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
           </div>
           <div class="body">
             <h3>HOPL</h3>
-            <p>Escanea una web en busca de fallos legales y genera sus textos legales.</p>
-            <ul class="chips"><li>Java · Spring</li><li>React</li><li>Docker</li></ul>
-            <div class="links"><a href="https://github.com/Ces107/hopl">Código</a></div>
+            <p>Busca fallos legales en una página web y redacta el aviso legal, la privacidad y las cookies.</p>
+            <div class="links"><a href="https://github.com/Ces107/hopl">Código en GitHub</a></div>
           </div>
         </article>
 
@@ -1009,9 +975,9 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
           </div>
           <div class="body">
             <h3>Calendario laboral 2027</h3>
-            <p>Festivos de cada comunidad, puentes y cuántos días libres sacas con tus vacaciones.</p>
-            <ul class="chips"><li>Web</li><li>PWA</li><li class="live">En vivo</li></ul>
-            <div class="links"><a href="https://elcalendariolaboral.es/">Abrir</a><a href="#calendario">Ver ↑</a></div>
+            <p>Festivos y puentes de cada comunidad, y qué días de vacaciones pedir para descansar más.</p>
+            <ul class="chips"><li>Web</li><li class="live">Gratis</li></ul>
+            <div class="links"><a href="https://elcalendariolaboral.es/">Abrir el calendario laboral</a></div>
           </div>
         </article>
 
@@ -1024,35 +990,33 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
       <div class="lab rv">
         <div class="lab-head">
           <div>
-            <div class="kicker">plusUltra · Laboratorio</div>
-            <h2 id="hl">Desarrollo con IA, <span class="serif">en serio.</span></h2>
-            <p style="margin-top:18px">Experimentos en los que agentes de IA escriben, revisan y publican software de verdad, con tests y citas a la norma.</p>
-            <a class="btn" href="https://github.com/plusultra-tools">Ver plusUltra en GitHub
+            <div class="kicker">Laboratorio</div>
+            <h2 id="hl">Salud digital <span class="serif">y normas europeas.</span></h2>
+            <p style="margin-top:18px">Programas gratis y de código abierto para tratar datos médicos y cumplir las normas de la Unión Europea.</p>
+            <a class="btn" href="https://github.com/plusultra-tools">Ver los programas en GitHub
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a>
           </div>
           <div class="lab-nums">
-            <div><b>14</b><span>herramientas abiertas</span></div>
-            <div><b>9</b><span>en PyPI</span></div>
-            <div><b>3</b><span>áreas</span></div>
+            <div><b>14</b><span>programas gratis</span></div>
           </div>
         </div>
-        <div class="lab-legend"><span class="h">Salud digital</span><span class="c">Cumplimiento UE</span><span class="d">Datos</span></div>
+        <div class="lab-legend"><span class="h">Salud digital</span><span class="c">Normas europeas</span><span class="d">Datos</span></div>
         <div class="lab-grid">
-          <a class="lt g-h" href="https://github.com/plusultra-tools/fhir-validator-cli"><div class="row"><code>fhir-validator-cli</code><i>PyPI</i></div><span>Valida recursos FHIR contra las guías europeas.</span></a>
-          <a class="lt g-h" href="https://github.com/plusultra-tools/hl7-message-diff"><div class="row"><code>hl7-message-diff</code><i>PyPI</i></div><span>Qué campo cambió entre dos mensajes HL7, por nombre.</span></a>
-          <a class="lt g-h" href="https://github.com/plusultra-tools/dicom-sr-scrubber"><div class="row"><code>dicom-sr-scrubber</code><i>PyPI</i></div><span>Quita datos personales de informes DICOM SR.</span></a>
-          <a class="lt g-h" href="https://github.com/plusultra-tools/ehds-anon-kit"><div class="row"><code>ehds-anon-kit</code><i>PyPI</i></div><span>Anonimiza historias clínicas según el EHDS.</span></a>
-          <a class="lt g-h" href="https://github.com/plusultra-tools/dcm-anon-vault"><div class="row"><code>dcm-anon-vault</code><i>API</i></div><span>Bóveda de anonimización DICOM para varios clientes.</span></a>
-          <a class="lt g-c" href="https://github.com/plusultra-tools/cra-sbom-evidence"><div class="row"><code>cra-sbom-evidence</code><i>PyPI</i></div><span>Evidencias del Cyber Resilience Act desde tu SBOM.</span></a>
-          <a class="lt g-c" href="https://github.com/plusultra-tools/sbom-evidence-action"><div class="row"><code>sbom-evidence-action</code><i>Action</i></div><span>SBOM y VEX en cada build de GitHub.</span></a>
-          <a class="lt g-c" href="https://github.com/plusultra-tools/ai-act-conformity-pack"><div class="row"><code>ai-act-conformity-pack</code><i>CLI</i></div><span>Documentación técnica del AI Act, con el texto citado.</span></a>
-          <a class="lt g-c" href="https://github.com/plusultra-tools/mdr-tech-file-gen"><div class="row"><code>mdr-tech-file-gen</code><i>PyPI</i></div><span>Esqueleto del expediente técnico MDR en un comando.</span></a>
-          <a class="lt g-c" href="https://github.com/plusultra-tools/dora-roi-validator"><div class="row"><code>dora-roi-validator</code><i>PyPI</i></div><span>Las 116 comprobaciones DORA antes de enviar.</span></a>
-          <a class="lt g-c" href="https://github.com/plusultra-tools/data-act-iot-kit"><div class="row"><code>data-act-iot-kit</code><i>PyPI</i></div><span>Acceso a datos de dispositivos según la Data Act.</span></a>
-          <a class="lt g-c" href="https://github.com/plusultra-tools/regulatory-changelog-rss"><div class="row"><code>regulatory-changelog-rss</code><i>RSS</i></div><span>Cambios y plazos de la normativa UE en un feed.</span></a>
-          <a class="lt g-c" href="https://github.com/plusultra-tools/eu-compliance-deadline-tracker"><div class="row"><code>eu-compliance-deadline-tracker</code><i>Web</i></div><span>Cuenta atrás de los plazos de cada norma.</span></a>
-          <a class="lt g-d" href="https://github.com/plusultra-tools/data-contract-cite"><div class="row"><code>data-contract-cite</code><i>PyPI</i></div><span>Valida contratos de datos y genera su cita.</span></a>
-          <a class="lt" href="https://github.com/plusultra-tools" style="border-style:dashed"><div class="row"><code>github.com/plusultra-tools</code></div><span>Todo el laboratorio →</span></a>
+          <a class="lt g-h" href="https://github.com/plusultra-tools/fhir-validator-cli"><div class="row"><code>fhir-validator-cli</code><i>PyPI</i></div><span>Comprueba si unos datos médicos en formato FHIR cumplen las guías europeas.</span></a>
+          <a class="lt g-h" href="https://github.com/plusultra-tools/hl7-message-diff"><div class="row"><code>hl7-message-diff</code><i>PyPI</i></div><span>Compara dos mensajes médicos HL7 y dice qué campos cambian.</span></a>
+          <a class="lt g-h" href="https://github.com/plusultra-tools/dicom-sr-scrubber"><div class="row"><code>dicom-sr-scrubber</code><i>PyPI</i></div><span>Quita los datos personales de los informes médicos DICOM SR.</span></a>
+          <a class="lt g-h" href="https://github.com/plusultra-tools/ehds-anon-kit"><div class="row"><code>ehds-anon-kit</code><i>PyPI</i></div><span>Quita los datos personales de historias clínicas, como pide el reglamento europeo EHDS.</span></a>
+          <a class="lt g-h" href="https://github.com/plusultra-tools/dcm-anon-vault"><div class="row"><code>dcm-anon-vault</code><i>API</i></div><span>Cambia los datos del paciente por un código en las imágenes médicas DICOM.</span></a>
+          <a class="lt g-c" href="https://github.com/plusultra-tools/cra-sbom-evidence"><div class="row"><code>cra-sbom-evidence</code><i>PyPI</i></div><span>Prepara los documentos que pide el Cyber Resilience Act a partir de la lista de componentes (SBOM).</span></a>
+          <a class="lt g-c" href="https://github.com/plusultra-tools/sbom-evidence-action"><div class="row"><code>sbom-evidence-action</code><i>Action</i></div><span>Crea en GitHub la lista de componentes (SBOM) y de vulnerabilidades (VEX) de tu programa.</span></a>
+          <a class="lt g-c" href="https://github.com/plusultra-tools/ai-act-conformity-pack"><div class="row"><code>ai-act-conformity-pack</code><i>CLI</i></div><span>Prepara la documentación técnica que pide el AI Act.</span></a>
+          <a class="lt g-c" href="https://github.com/plusultra-tools/mdr-tech-file-gen"><div class="row"><code>mdr-tech-file-gen</code><i>PyPI</i></div><span>Crea la plantilla del expediente técnico de un producto sanitario (MDR).</span></a>
+          <a class="lt g-c" href="https://github.com/plusultra-tools/dora-roi-validator"><div class="row"><code>dora-roi-validator</code><i>PyPI</i></div><span>Comprueba el registro de información DORA antes de enviarlo.</span></a>
+          <a class="lt g-c" href="https://github.com/plusultra-tools/data-act-iot-kit"><div class="row"><code>data-act-iot-kit</code><i>PyPI</i></div><span>Da acceso a los datos de un dispositivo conectado, como pide la Data Act.</span></a>
+          <a class="lt g-c" href="https://github.com/plusultra-tools/regulatory-changelog-rss"><div class="row"><code>regulatory-changelog-rss</code><i>RSS</i></div><span>Avisa por RSS de los cambios y plazos de las normas europeas.</span></a>
+          <a class="lt g-c" href="https://github.com/plusultra-tools/eu-compliance-deadline-tracker"><div class="row"><code>eu-compliance-deadline-tracker</code><i>Web</i></div><span>Muestra cuántos días quedan para cada plazo de las normas europeas.</span></a>
+          <a class="lt g-d" href="https://github.com/plusultra-tools/data-contract-cite"><div class="row"><code>data-contract-cite</code><i>PyPI</i></div><span>Comprueba un contrato de datos y crea la cita para mencionarlo.</span></a>
+          <a class="lt" href="https://github.com/plusultra-tools" style="border-style:dashed"><div class="row"><code>github.com/plusultra-tools</code></div><span>Ver todos los programas →</span></a>
         </div>
       </div>
     </div>
@@ -1061,13 +1025,13 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
   <section id="contacto" class="contact" aria-labelledby="hc">
     <div class="wrap rv">
       <div class="kicker">Contacto</div>
-      <h2 id="hc">¿<span class="serif">Hablamos</span>?</h2>
-      <p>Proyectos, ideas o una herramienta a medida.</p>
+      <h2 id="hc"><span class="serif">Escríbenos</span></h2>
+      <p>Para encargar una herramienta o preguntar por un proyecto.</p>
       <a class="mail" href="mailto:hello@cesio.dev">hello@cesio.dev</a>
       <div class="cta">
         <a class="btn btn-p" href="mailto:hello@cesio.dev">Escribir un correo</a>
         <a class="btn btn-g" href="https://github.com/Ces107">GitHub</a>
-        <a class="btn btn-g" href="https://www.agensi.io/creators/cesar-pereiro">Agensi</a>
+        <a class="btn btn-g" href="https://www.agensi.io/creators/cesar-pereiro">Skills para Claude Code</a>
       </div>
     </div>
   </section>
@@ -1075,9 +1039,9 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
 
 <footer>
   <div class="wrap">
-    <span class="sello" aria-label="by Cesio, número 55"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g transform="translate(0 0) scale(1)"><rect width="100" height="100" fill="#C8321E"></rect><path fill="#F2B705" d="M41.38 53.14L54.48 53.14Q53.81 58.74 50.59 62.99Q47.37 67.25 42.08 69.60Q36.78 71.95 29.95 71.95L29.95 71.95Q22.56 71.95 17.02 69.21Q11.47 66.46 8.39 61.54Q5.31 56.61 5.31 50L5.31 50Q5.31 43.39 8.39 38.46Q11.47 33.54 17.02 30.79Q22.56 28.05 29.95 28.05L29.95 28.05Q36.78 28.05 42.08 30.40Q47.37 32.75 50.59 36.98Q53.81 41.21 54.48 46.86L54.48 46.86L41.38 46.86Q40.82 44.46 39.33 42.75Q37.85 41.04 35.50 40.12Q33.14 39.19 29.95 39.19L29.95 39.19Q26.37 39.19 23.79 40.48Q21.22 41.77 19.82 44.20Q18.42 46.64 18.42 50L18.42 50Q18.42 53.36 19.82 55.77Q21.22 58.18 23.79 59.49Q26.37 60.81 29.95 60.81L29.95 60.81Q33.14 60.81 35.50 59.94Q37.85 59.07 39.33 57.34Q40.82 55.60 41.38 53.14L41.38 53.14ZM94.69 60.30L94.69 60.30Q94.69 64.17 92.31 66.77Q89.93 69.38 85.59 70.66Q81.25 71.95 75.31 71.95L75.31 71.95Q69.21 71.95 64.62 70.50Q60.02 69.04 57.39 66.38Q54.76 63.72 54.59 60.19L54.59 60.19L67.64 60.19Q67.98 61.31 69.04 62.12Q70.10 62.94 71.84 63.33Q73.58 63.72 75.98 63.72L75.98 63.72Q79.01 63.72 80.60 63.19Q82.20 62.66 82.20 61.59L82.20 61.59Q82.20 60.64 80.94 60.19Q79.68 59.74 76.71 59.52L76.71 59.52L71.28 59.13Q65.40 58.74 61.93 57.45Q58.46 56.16 56.94 54.03Q55.43 51.90 55.43 48.99L55.43 48.99Q55.43 45.30 57.78 42.83Q60.14 40.37 64.36 39.16Q68.59 37.96 74.19 37.96L74.19 37.96Q79.74 37.96 84.05 39.36Q88.36 40.76 90.96 43.28Q93.57 45.80 94.02 49.16L94.02 49.16L80.97 49.16Q80.69 48.15 79.79 47.40Q78.90 46.64 77.38 46.19Q75.87 45.74 73.63 45.74L73.63 45.74Q70.78 45.74 69.38 46.28Q67.98 46.81 67.98 47.82L67.98 47.82Q67.98 48.71 68.84 49.16Q69.71 49.61 72.12 49.78L72.12 49.78L79.40 50.28Q85.17 50.62 88.53 51.88Q91.89 53.14 93.29 55.24Q94.69 57.34 94.69 60.30Z"></path></g><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTpmZTU2Njc5Yi03YTM2LTRiMDYtOTcyZS05OWIwMTkwMzkxOTYAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaCVmyYuqytCUqgVXeunKzvsAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDowOGI1NDE5NS1lM2RmLTRiNDMtOTRmZC1lMWQ1MTYwOGU5ZGJscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoqLFiVf2ROyw3gB2LttEj7wAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgg8QAYSc/lohd5qOuiTtQv2c4sDWYqi7MHgRvPIx7XE9OkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaI47z6rBYDVZdQxbHPSrJKkAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIM6G9qbhhWoDdpeWOdji+2Pm3+q6L7m6rBTWatNUSCMvZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GQeXZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmZlNTY2NzliLTdhMzYtNGIwNi05NzJlLTk5YjAxOTAzOTE5Ni9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmMyMDdlYTRhLWZkNGMtNGRlMS1iOTAzLTliNzU1NjAyYzI1MnJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDxABhJz+WiF3mo66JO1C/ZziwNZiqLsweBG88jHtcT06JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggNPNNL7ZT1yWp+FMuA6I5J4399RBIOTwlvNhBix2TKbaiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgghy8arT9YDCxutKeqoAG+KdySavfVa+gx88EmR5tEeud0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQKz19tsmVchjN6ttmk9kUrIGyU9ggEnLARkEsxamfxXh4d6OBFd4XIBVH4q087j+8F1FWxur8lDLlt2K0JYraYs=</c2pa:manifest></metadata></svg><b>by Cesio</b><span>Nº 55</span></span>
+    <span class="sello" aria-label="by Cesio"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g transform="translate(0 0) scale(1)"><rect width="100" height="100" fill="#C8321E"></rect><path fill="#F2B705" d="M41.38 53.14L54.48 53.14Q53.81 58.74 50.59 62.99Q47.37 67.25 42.08 69.60Q36.78 71.95 29.95 71.95L29.95 71.95Q22.56 71.95 17.02 69.21Q11.47 66.46 8.39 61.54Q5.31 56.61 5.31 50L5.31 50Q5.31 43.39 8.39 38.46Q11.47 33.54 17.02 30.79Q22.56 28.05 29.95 28.05L29.95 28.05Q36.78 28.05 42.08 30.40Q47.37 32.75 50.59 36.98Q53.81 41.21 54.48 46.86L54.48 46.86L41.38 46.86Q40.82 44.46 39.33 42.75Q37.85 41.04 35.50 40.12Q33.14 39.19 29.95 39.19L29.95 39.19Q26.37 39.19 23.79 40.48Q21.22 41.77 19.82 44.20Q18.42 46.64 18.42 50L18.42 50Q18.42 53.36 19.82 55.77Q21.22 58.18 23.79 59.49Q26.37 60.81 29.95 60.81L29.95 60.81Q33.14 60.81 35.50 59.94Q37.85 59.07 39.33 57.34Q40.82 55.60 41.38 53.14L41.38 53.14ZM94.69 60.30L94.69 60.30Q94.69 64.17 92.31 66.77Q89.93 69.38 85.59 70.66Q81.25 71.95 75.31 71.95L75.31 71.95Q69.21 71.95 64.62 70.50Q60.02 69.04 57.39 66.38Q54.76 63.72 54.59 60.19L54.59 60.19L67.64 60.19Q67.98 61.31 69.04 62.12Q70.10 62.94 71.84 63.33Q73.58 63.72 75.98 63.72L75.98 63.72Q79.01 63.72 80.60 63.19Q82.20 62.66 82.20 61.59L82.20 61.59Q82.20 60.64 80.94 60.19Q79.68 59.74 76.71 59.52L76.71 59.52L71.28 59.13Q65.40 58.74 61.93 57.45Q58.46 56.16 56.94 54.03Q55.43 51.90 55.43 48.99L55.43 48.99Q55.43 45.30 57.78 42.83Q60.14 40.37 64.36 39.16Q68.59 37.96 74.19 37.96L74.19 37.96Q79.74 37.96 84.05 39.36Q88.36 40.76 90.96 43.28Q93.57 45.80 94.02 49.16L94.02 49.16L80.97 49.16Q80.69 48.15 79.79 47.40Q78.90 46.64 77.38 46.19Q75.87 45.74 73.63 45.74L73.63 45.74Q70.78 45.74 69.38 46.28Q67.98 46.81 67.98 47.82L67.98 47.82Q67.98 48.71 68.84 49.16Q69.71 49.61 72.12 49.78L72.12 49.78L79.40 50.28Q85.17 50.62 88.53 51.88Q91.89 53.14 93.29 55.24Q94.69 57.34 94.69 60.30Z"></path></g><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTpmZTU2Njc5Yi03YTM2LTRiMDYtOTcyZS05OWIwMTkwMzkxOTYAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaCVmyYuqytCUqgVXeunKzvsAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDowOGI1NDE5NS1lM2RmLTRiNDMtOTRmZC1lMWQ1MTYwOGU5ZGJscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoqLFiVf2ROyw3gB2LttEj7wAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgg8QAYSc/lohd5qOuiTtQv2c4sDWYqi7MHgRvPIx7XE9OkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaI47z6rBYDVZdQxbHPSrJKkAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIM6G9qbhhWoDdpeWOdji+2Pm3+q6L7m6rBTWatNUSCMvZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GQeXZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmZlNTY2NzliLTdhMzYtNGIwNi05NzJlLTk5YjAxOTAzOTE5Ni9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmMyMDdlYTRhLWZkNGMtNGRlMS1iOTAzLTliNzU1NjAyYzI1MnJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDxABhJz+WiF3mo66JO1C/ZziwNZiqLsweBG88jHtcT06JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggNPNNL7ZT1yWp+FMuA6I5J4399RBIOTwlvNhBix2TKbaiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgghy8arT9YDCxutKeqoAG+KdySavfVa+gx88EmR5tEeud0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQKz19tsmVchjN6ttmk9kUrIGyU9ggEnLARkEsxamfxXh4d6OBFd4XIBVH4q087j+8F1FWxur8lDLlt2K0JYraYs=</c2pa:manifest></metadata></svg><b>by Cesio</b></span>
     <span>© 2026 cesio.dev · Valencia</span>
-    <span><a href="https://github.com/Ces107">github.com/Ces107</a> · <a href="https://hq.cesio.es/hq" rel="nofollow noopener noreferrer" title="HQ">HQ</a></span>
+    <span><a href="https://github.com/Ces107">github.com/Ces107</a> · <a href="https://hq.cesio.es/hq" rel="nofollow noopener noreferrer" title="Acceso privado">Acceso privado</a></span>
   </div>
 </footer>
 
@@ -1231,7 +1195,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
       ['Cs', 55, 'cesio.dev', '#top', 'red'], ['Te', 52, 'Teselo', '#juegos', 'yel'], ['In', 49, 'riuà', '#proyectos', 'pap'],
       ['He', 2, 'Herramientas', '#herramientas', 'ink'], ['Ca', 20, 'Calendario laboral', '#calendario', 'red'], ['At', 85, 'ATC Sim', '#juegos', 'yel'],
       ['La', 57, 'Launch Check', '#proyectos', 'ink'], ['Hf', 72, 'Hilvana', '#juegos', 'pap'], ['As', 33, 'Atascazo', '#juegos', 'red'],
-      ['Ag', 47, 'Agensi · skills', '#herramientas', 'yel'], ['Pu', 94, 'plusUltra', '#lab', 'ink'], ['F', 9, 'Faro', '#proyectos', 'pap']
+      ['Ag', 47, 'Skills para Claude Code', '#herramientas', 'yel'], ['Pu', 94, 'Laboratorio', '#lab', 'ink'], ['F', 9, 'Faro', '#proyectos', 'pap']
     ];
     var EXTRA = [['Au', 79], ['Fe', 26], ['Ne', 10], ['Li', 3], ['Zn', 30], ['Si', 14], ['Ti', 22], ['Co', 27], ['Ni', 28], ['Cu', 29], ['Mg', 12], ['Na', 11], ['Ar', 18], ['Br', 35]];
     var SCH = {
@@ -1310,7 +1274,6 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
     }
 
     /* drawing */
-    function pad(n){ n = Math.round(n); return ('000' + n).slice(-4); }
     function drawTile(b){
       var c = b.cs, s = c.s, sc = SCH[c.scheme] || SCH.red, d = isDark();
       ctx.save(); ctx.translate(b.position.x + s * .075, b.position.y + s * .075); ctx.rotate(b.angle);
@@ -1338,8 +1301,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
         var d = isDark(); ctx.save(); ctx.strokeStyle = d ? 'rgba(242,183,5,.32)' : 'rgba(200,50,30,.4)'; ctx.lineWidth = 1; ctx.setLineDash([4, 7]);
         ctx.beginPath(); ctx.moveTo(0, ptr.y + .5); ctx.lineTo(W, ptr.y + .5); ctx.moveTo(ptr.x + .5, 0); ctx.lineTo(ptr.x + .5, H); ctx.stroke(); ctx.setLineDash([]);
         ctx.beginPath(); ctx.arc(ptr.x, ptr.y, 6, 0, 6.2832); ctx.stroke();
-        ctx.font = '500 11px "IBM Plex Mono",monospace'; ctx.fillStyle = d ? '#F2B705' : '#A82818'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-        ctx.fillText('X ' + pad(ptr.x) + '  Y ' + pad(ptr.y), ptr.x + 12, ptr.y - 10); ctx.restore();
+        ctx.restore();
       }
       for (var i = 0; i < tiles.length; i++) drawTile(tiles[i]);
       if (hov) drawLabel(hov);

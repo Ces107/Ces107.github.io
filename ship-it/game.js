@@ -27,9 +27,9 @@ const TIME_OVERRIDE = tp > 0 ? Math.min(600, Math.max(5, tp)) : 0;
 
 const DIFFS = [
   // balance: test_play.py `balance` plays a human-like bot (350 ms reaction, 20 % misses) and checks these
-  { id: 'intern', name: 'Intern', tag: 'chill', time: 60, spawn: 0.5, speed: 0.7, burn: 0.28, users: 0.8, color: C.feat },
-  { id: 'founder', name: 'Founder', tag: 'normal', time: 60, spawn: 1.1, speed: 1.06, burn: 0.8, users: 0.75, color: C.ping },
-  { id: '10x', name: '10x Engineer', tag: 'chaos', time: 60, spawn: 1.5, speed: 1.25, burn: 1.25, users: 1.3, color: C.bug }
+  { id: 'intern', name: 'Easy', tag: 'slow', time: 60, spawn: 0.5, speed: 0.7, burn: 0.28, users: 0.8, color: C.feat },
+  { id: 'founder', name: 'Normal', tag: 'fast', time: 60, spawn: 1.1, speed: 1.06, burn: 0.8, users: 0.75, color: C.ping },
+  { id: '10x', name: 'Hard', tag: 'very fast', time: 60, spawn: 1.5, speed: 1.25, burn: 1.25, users: 1.3, color: C.bug }
 ];
 
 // ---------- content ----------
@@ -39,10 +39,10 @@ const CREEPS = [['Add AI?', 'AI chatbot'], ['Blockchain it?', 'Blockchain'], ['D
   ['Metaverse?', 'Metaverse'], ['NFT avatars?', 'NFT avatars'], ['Gamify it?', 'Badges'], ['Voice UI?', 'Voice UI'],
   ['Smart fridge app?', 'Fridge app'], ['Make it social?', 'Feed'], ['Add a chatbot?', 'Chatbot'],
   ['Super app?', 'Super app'], ['Web3 login?', 'Web3 login'], ['Rewrite in Rust?', 'Rewrite']];
-const MEETINGS = [['Quick sync', '60 min'], ['Alignment', '90 min'], ['Brainstorm', 'all hands'],
-  ['Quick call?', '"5 min"'], ['Retro of retro', '45 min'], ['Coffee chat', 'mandatory'], ['Kickoff', 'recurring']];
-const SQUASH_LINES = ['works on my machine', 'LGTM', 'fixed in prod', 'not a bug, a feature', 'hotfix!', 'git push -f', 'TODO: test'];
-const LEAK_LINES = ['bug in prod!', 'stack overflow', 'undefined is not a function', '500!', 'it compiled though'];
+const MEETINGS = [['Team meeting', '60 min'], ['Planning meeting', '90 min'], ['Sales meeting', '30 min'],
+  ['Quick call', '15 min'], ['Review meeting', '45 min'], ['Coffee meeting', '20 min'], ['Kickoff meeting', '60 min']];
+const SQUASH_LINES = ['bug fixed'];
+const LEAK_LINES = ['a bug got in!'];
 
 // ---------- utils ----------
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -153,7 +153,7 @@ function renderBg() {
   g.save(); g.translate(W - 80, H - 80); g.rotate(0.06);
   g.fillStyle = 'rgba(255,210,63,0.08)'; g.fillRect(-46, -40, 92, 80);
   g.fillStyle = 'rgba(255,210,63,0.16)'; g.font = `700 13px ${FONT}`; g.textAlign = 'center';
-  g.fillText('TODO:', 0, -10); g.fillText('sleep?', 0, 10);
+  
   g.restore();
   const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)');
@@ -176,7 +176,7 @@ let pointer = { x: -999, y: -999 };
 function startGame(i) {
   S.mode = 'day'; S.week = null;
   beginRound(DIFFS[i], i);
-  banner('LAUNCH DAY', 'ship before the timer ends');
+  banner('LAUNCH DAY', 'drag features to the box before time runs out');
 }
 function restart() {
   if (DELUXE && S.mode !== 'day') DLX.restart(); else startGame(S.diffIdx);
@@ -202,13 +202,13 @@ function beginRound(d, idx, burnout = 0) {
   SFX.start();
 }
 function banner(text, sub) { S.banner = { text, sub, t: 0, life: 2.2 }; if (S.screen === 'play' && S.elapsed > 0.5) SFX.banner(); }
-function evFrontPage() { banner('FRONT PAGE!', 'traffic spike'); for (let i = 0; i < 8; i++) S.queue.push({ type: 'bug', at: S.elapsed + i * 0.16 }); }
+function evFrontPage() { banner('MORE VISITORS', 'more bugs are coming'); for (let i = 0; i < 8; i++) S.queue.push({ type: 'bug', at: S.elapsed + i * 0.16 }); }
 function evInvestor() {
-  banner('"JUST CHECKING IN"', 'an investor');
+  banner('INVESTOR EMAILS', 'emails and a meeting are coming');
   for (let i = 0; i < 4; i++) S.queue.push({ type: 'email', at: S.elapsed + i * 0.3 });
   S.queue.push({ type: 'meeting', at: S.elapsed + 1.4 });
 }
-function evPivot() { banner('"TINY PIVOT"', 'your cofounder'); for (let i = 0; i < 4; i++) S.queue.push({ type: 'creep', at: S.elapsed + i * 0.35 }); }
+function evPivot() { banner('EXTRA IDEAS', 'tap them to say no'); for (let i = 0; i < 4; i++) S.queue.push({ type: 'creep', at: S.elapsed + i * 0.35 }); }
 
 // ---------- spawning ----------
 function edgePoint(m = 40) {
@@ -338,10 +338,10 @@ function shipFeature(e) {
     const j = m.findIndex(i => i.junk);
     if (j < 0) {
       e.drag = false; e.vx = 60; e.x = S.mvpBox.x + S.mvpBox.w + e.w / 2 + 10;
-      text(S.mvpBox.x + S.mvpBox.w / 2, S.mvpBox.y - 14, 'MVP full. Ship it!', C.ping, 15); SFX.nope(); return;
+      text(S.mvpBox.x + S.mvpBox.w / 2, S.mvpBox.y - 14, 'The box is full', C.ping, 15); SFX.nope(); return;
     }
     m[j] = { label: e.label, junk: false, t: 0 };
-    text(S.mvpBox.x + S.mvpBox.w / 2, S.mvpBox.y - 14, 'scope cut!', C.feat, 15);
+    text(S.mvpBox.x + S.mvpBox.w / 2, S.mvpBox.y - 14, 'Extra idea removed', C.feat, 15);
   }
   e.dead = true; S.stats.shipped++; bumpCombo(); addScore(40, e.x, e.y - 24); SFX.drop();
   splat(S.mvpBox.x + S.mvpBox.w / 2, S.mvpBox.y + 20, C.feat, 16, 200);
@@ -356,12 +356,12 @@ function hitLaptop(e) {
   S.flash = 0.25; S.flashColor = e.type === 'meeting' ? C.meet : C.danger;
   switch (e.type) {
     case 'bug': e.dead = true; S.stats.leaked++; text(L.x, L.y - 70, pick(LEAK_LINES), C.bug, 16); splat(L.x, L.y, C.bug, 10); SFX.hurt(); break;
-    case 'ping': e.dead = true; S.stats.pings++; text(L.x, L.y - 70, 'distracted', C.ping, 15); SFX.hurt(); break;
-    case 'email': e.dead = true; S.stats.emails++; text(L.x, L.y - 70, pick(['replied-all', '"per my last email"', 'inbox: 4,096']), C.mail, 15); SFX.hurt(); break;
-    case 'creep': e.dead = true; S.stats.creeps++; addJunk(e.junk); text(L.x, L.y - 70, 'scope creep: ' + e.junk, C.creep, 15); SFX.hurt(); break;
+    case 'ping': e.dead = true; S.stats.pings++; text(L.x, L.y - 70, 'a notification distracted you', C.ping, 15); SFX.hurt(); break;
+    case 'email': e.dead = true; S.stats.emails++; text(L.x, L.y - 70, 'an email got in!', C.mail, 15); SFX.hurt(); break;
+    case 'creep': e.dead = true; S.stats.creeps++; addJunk(e.junk); text(L.x, L.y - 70, 'Extra idea added: ' + e.junk, C.creep, 15); SFX.hurt(); break;
     case 'meeting':
       e.hit = true; S.stuck = 1.7; S.stats.meetings++; SFX.meeting();
-      text(L.x, L.y - 76, 'this could have been an email', C.meet, 16, { life: 1.6 });
+      text(L.x, L.y - 76, 'stuck in a meeting', C.meet, 16, { life: 1.6 });
       for (const [id, dr] of drags) { if (dr.kind === 'feature') { dr.e.drag = false; dr.e.vx = dr.e.vx || 45; } drags.delete(id); }
       L.drag = false; L.tx = L.x; L.ty = L.y;
       break;
@@ -384,7 +384,7 @@ function update(dt) {
   else {
     for (const ev of S.events) if (!ev.done && k >= ev.at) { ev.done = true; ev.fn(); }
     const left = S.time - S.elapsed;
-    if (!S.final10 && left <= 10) { S.final10 = true; banner('T-10', 'final push'); }
+    if (!S.final10 && left <= 10) { S.final10 = true; banner('10 SECONDS LEFT', ''); }
     const sec = Math.ceil(left);
     if (S.final10 && sec !== S.lastSec && sec > 0) { S.lastSec = sec; SFX.tick(); }
     const grace = S.elapsed < 1.2 ? 0 : 1;
@@ -477,13 +477,13 @@ function endGame(reason) {
 
 // ---------- report ----------
 function verdictFor(users, reason) {
-  if (reason === 'burnout') return ['Burned Out', 'shipped anyway. sort of.'];
-  if (users < 60) return ['Ghost Town', 'your mom signed up. twice.'];
-  if (users < 600) return ['Side Project', 'it is on your CV now'];
-  if (users < 3000) return ['Ramen Profitable', 'if the ramen is free'];
-  if (users < 12000) return ['Trending (briefly)', 'for 40 glorious minutes'];
-  if (users < 40000) return ['Series A Material', 'the deck writes itself'];
-  return ['Unicorn (allegedly)', 'valuation: vibes'];
+  if (reason === 'burnout') return ['Burned Out', 'you took too many hits'];
+  if (users < 60) return ['Almost no users', 'ship more features next time'];
+  if (users < 600) return ['Few users', 'ship more features next time'];
+  if (users < 3000) return ['Some users', 'a decent launch'];
+  if (users < 12000) return ['Many users', 'a good launch'];
+  if (users < 40000) return ['Very many users', 'a great launch'];
+  return ['Huge success', 'the best result in the game'];
 }
 function buildReport(reason) {
   const st = S.stats, d = S.diff;
@@ -498,23 +498,23 @@ function buildReport(reason) {
 
   const cand = [];
   const add = (cond, handle, txt) => { if (cond) cand.push({ handle, text: txt }); };
-  add(!shipped.length, '@tabs_not_spaces', 'launched a landing page with zero product. bold. respect.');
-  add(junk.length >= 2, '@vc_vibes_only', `love that it has ${junk[0]} AND ${junk[1]}. what does it do though`);
-  add(junk.length === 1, '@pm_priya', `the ${junk[0]} is very 2021 of you`);
-  add(st.leaked >= 8, '@qa_quinn', `found ${st.leaked} bugs in the first minute. is this a product or performance art`);
-  add(st.meetings >= 2, '@calendar_carl', `${st.meetings} "quick syncs" on launch day. visionary leadership`);
-  add(S.burnout >= 80, '@wellness_wren', 'founder last seen whispering "just one more deploy" to a houseplant');
-  add(users >= 20000, '@early_adopter_ed', 'signed up instantly. cancelled 14 other subscriptions to afford it');
-  add(S.maxCombo >= 20, '@speedrun_sam', `${S.maxCombo}-hit combo on launch day. founder is built different`);
-  add(st.squashed >= 40, '@bugbounty_bea', `${st.squashed} bugs squashed. the exterminators are nervous`);
-  add(st.nos >= 6, '@scope_sheriff', `said NO ${st.nos} times today. a true product visionary`);
-  add(shipped.includes('Payments'), '@ramen_rick', 'it takes my money and that is all I ask');
-  add(shipped.length === 5 && !junk.length, '@minimal_mo', 'five features, zero fluff. this is the way');
+  add(!shipped.length, '@tabs_not_spaces', 'there is a web page but no product');
+  add(junk.length >= 2, '@vc_vibes_only', `it has ${junk[0]} and ${junk[1]}, and I need neither`);
+  add(junk.length === 1, '@pm_priya', `nobody asked for ${junk[0]}`);
+  add(st.leaked >= 8, '@qa_quinn', `found ${st.leaked} bugs in the first minute`);
+  add(st.meetings >= 2, '@calendar_carl', `${st.meetings} meetings on launch day is too many`);
+  add(S.burnout >= 80, '@wellness_wren', 'the team looks exhausted');
+  add(users >= 20000, '@early_adopter_ed', 'signed up right away, I love it');
+  add(S.maxCombo >= 20, '@speedrun_sam', `${S.maxCombo} hits in a row, very quick work`);
+  add(st.squashed >= 40, '@bugbounty_bea', `${st.squashed} bugs fixed, it works very well`);
+  add(st.nos >= 6, '@scope_sheriff', `they turned down ${st.nos} extra ideas and kept it simple`);
+  add(shipped.includes('Payments'), '@ramen_rick', 'paying was quick and easy');
+  add(shipped.length === 5 && !junk.length, '@minimal_mo', 'five features and nothing extra, just what I needed');
   const generic = [
-    ['@lurker_42', 'I could build this in a weekend'], ['@ux_ursula', 'why is the button that color'],
-    ['@proud_parent', 'so proud of you sweetie. what is it again?'], ['@devnull_dana', 'is it open source?'],
-    ['@growth_greg', 'have you considered a waitlist'], ['@hot_take_hal', 'this is just a spreadsheet with extra steps'],
-    ['@sysadmin_sol', 'works fine. for now.']
+    ['@lurker_42', 'I expected more features'], ['@ux_ursula', 'I do not like the color of the button'],
+    ['@proud_parent', 'congratulations on the launch!'], ['@devnull_dana', 'is it open source?'],
+    ['@growth_greg', 'I will tell my friends about it'], ['@hot_take_hal', 'I can do the same with a spreadsheet'],
+    ['@sysadmin_sol', 'it works fine so far']
   ];
   for (let i = generic.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [generic[i], generic[j]] = [generic[j], generic[i]]; }
   const tweets = cand.slice(0, 2);
@@ -737,7 +737,7 @@ function drawMVP() {
   ctx.lineWidth = dragging ? 3 : 2; ctx.strokeStyle = dragging ? C.feat : C.line;
   if (!dragging) ctx.setLineDash([6, 5]);
   ctx.stroke(); ctx.setLineDash([]);
-  txt('MVP', b.x + 12, b.y + 16, 14, C.feat, 'left', 900);
+  txt('FEATURES', b.x + 12, b.y + 16, 14, C.feat, 'left', 900);
   txt(S.mvp.length + '/5', b.x + b.w - 12, b.y + 16, 13, C.dim, 'right', 700);
   for (let i = 0; i < 5; i++) {
     const it = S.mvp[i], sy = b.y + 30 + i * 23;
@@ -798,7 +798,7 @@ function drawHUD() {
   ctx.save(); ctx.translate(W / 2, 38); ctx.scale(pulse, pulse);
   txt(tstr, 0, 0, 34, urgent ? C.danger : zen ? C.dim : C.ink, 'center', 900, MONO);
   ctx.restore();
-  txt(DELUXE && S.mode !== 'day' ? DLX.timerLabel() : 'UNTIL LAUNCH', W / 2, 64, 10, C.dim, 'center', 800);
+  txt(DELUXE && S.mode !== 'day' ? DLX.timerLabel() : 'TIME LEFT', W / 2, 64, 10, C.dim, 'center', 800);
   if (DELUXE && S.mode !== 'day') DLX.hud();
   if (zen) return;
   const bw = Math.min(150, W * 0.2), bx = W - 16 - 38 * 2 - 8 - 14 - bw, by = 30;
@@ -889,7 +889,7 @@ function drawTitle() {
     txt('DELUXE', 0, 1, 13, '#0d2a36', 'center', 900);
     ctx.restore();
   }
-  txt('launch day simulator', W / 2, ly + Math.min(70, W * 0.1), 18, C.dim, 'center', 700);
+  txt('finish your app before launch time', W / 2, ly + Math.min(70, W * 0.1), 18, C.dim, 'center', 700);
   const bw = narrow ? Math.min(300, W - 48) : 200, bh = 64, gap = 16;
   const startY = ly + Math.min(70, W * 0.1) + 44;
   DIFFS.forEach((d, i) => {
@@ -903,8 +903,8 @@ function drawTitle() {
   const hy = narrow ? startY + rows * (bh + 12) + 34 : startY + bh + 64 + (DELUXE ? bh + 14 : 0);
   const hints = [
     [(x, y) => drawBug(x, y, 12, S.clock, -Math.PI / 2), 'tap'],
-    [(x, y) => { ctx.save(); ctx.translate(x, y); ctx.scale(0.6, 0.6); drawFeature({ x: 0, y: 0, w: 60, h: 34, t: S.clock, seed: 0, label: '' }); ctx.restore(); }, 'drag → MVP'],
-    [(x, y) => { ctx.save(); ctx.translate(x, y); ctx.scale(0.3, 0.3); drawLaptop(0, -6, 10, false, 0.5, S.clock); ctx.restore(); }, 'drag = dodge'],
+    [(x, y) => { ctx.save(); ctx.translate(x, y); ctx.scale(0.6, 0.6); drawFeature({ x: 0, y: 0, w: 60, h: 34, t: S.clock, seed: 0, label: '' }); ctx.restore(); }, 'drag to the box'],
+    [(x, y) => { ctx.save(); ctx.translate(x, y); ctx.scale(0.3, 0.3); drawLaptop(0, -6, 10, false, 0.5, S.clock); ctx.restore(); }, 'drag to dodge'],
     [(x, y) => drawCoffee(x, y + 6, S.clock), 'tap']
   ];
   const hw = Math.min(150, (W - 40) / 4);
@@ -947,7 +947,7 @@ function drawReport() {
   rr(cx + pad, y - 11, chw, 22, 11); ctx.fillStyle = chipC; ctx.fill();
   txt(chip, cx + pad + chw / 2, y + 1, 12, '#14122a', 'center', 900);
   txt(R.diff.toUpperCase(), cx + pad + chw + 10, y + 1, 12, R.diffColor, 'left', 800);
-  txt('LAUNCH REPORT', cx + cw - pad, y + 1, 12, C.dim, 'right', 800);
+  txt('YOUR RESULT', cx + cw - pad, y + 1, 12, C.dim, 'right', 800);
   y += 36;
   fitTxt(R.verdict, cx + pad, y, 32, C.ink, cw - pad * 2 - 100, 'left', 900);
   const gx = cx + cw - pad - 36, gy = y + 18;
@@ -965,8 +965,8 @@ function drawReport() {
   if (R.newBest && S.reportT > 1.2) txt('NEW BEST', cx + pad + uw + 10, y - 12, 12, C.feat, 'left', 900);
   y += 40;
   const tiles = R.tiles || [
-    [R.squashed, 'bugs squashed', C.bug], [R.shipped.length + '/5', 'shipped', C.feat],
-    [R.meetings, 'meetings', C.meet], [R.maxCombo, 'max combo', C.ping]
+    [R.squashed, 'bugs squashed', C.bug], [R.shipped.length + '/5', 'features finished', C.feat],
+    [R.meetings, 'meetings', C.meet], [R.maxCombo, 'most hits in a row', C.ping]
   ];
   const tw = (cw - pad * 2 - 30) / 4;
   tiles.forEach((tl, i) => {
@@ -989,7 +989,7 @@ function drawReport() {
   ctx.restore();
   if (S.reportT > 0.6) {
     const by = cy + ch - pad - btnH - upH, gap = 10, bw = (cw - pad * 2 - gap * 2) / 3;
-    btn('again', cx + pad, by, bw, btnH, 'Ship again', restart, { solid: true });
+    btn('again', cx + pad, by, bw, btnH, 'Play again', restart, { solid: true });
     btn('save', cx + pad + bw + gap, by, bw, btnH, 'Save image', openShare, { color: C.ping });
     btn('menu', cx + pad + (bw + gap) * 2, by, bw, btnH, 'Menu', toMenu, { color: C.faint });
     // free build only, end of run only: one quiet line, never during play
@@ -1005,8 +1005,8 @@ function drawReport() {
 function upsellLinks() {
   if (DELUXE) return [];
   return [
-    { id: 'deluxe', label: 'Liked it? Deluxe adds Series A Week and Zen Mode', url: DELUXE_URL, color: C.mail },
-    { id: 'tip', label: 'Tip the dev', url: TIP_URL, color: C.coffee }
+    { id: 'deluxe', label: 'Buy Deluxe: a five-day game and a game without a timer', url: DELUXE_URL, color: C.mail },
+    { id: 'tip', label: 'Send a tip to the author', url: TIP_URL, color: C.coffee }
   ].filter(u => linkOk(u.url));
 }
 function openLink(url) {
@@ -1039,7 +1039,7 @@ function renderShare() {
     const uw = measure(fmt(R.users), `900 76px ${FONT}`);
     txt('users', 60 + uw + 14, 354, 24, C.dim, 'left', 700);
     const tiles = [[R.burnout + '%', 'burnout', R.burnout > 75 ? C.danger : C.ping], [R.squashed, 'bugs squashed', C.bug],
-      [R.shipped.length + '/5', 'shipped', C.feat], [R.meetings, 'meetings', C.meet]];
+      [R.shipped.length + '/5', 'features finished', C.feat], [R.meetings, 'meetings', C.meet]];
     tiles.forEach((t, i) => {
       const x = 60 + (i % 2) * 250, y = 410 + Math.floor(i / 2) * 84;
       rr(x, y, 236, 72, 14); g.fillStyle = C.panel; g.fill();
@@ -1047,7 +1047,7 @@ function renderShare() {
       txt(t[1], x + 20, y + 56, 15, C.dim, 'left', 700);
     });
     let y = 150;
-    txt('THE INTERNET REACTS', 620, y, 15, C.dim, 'left', 900);
+    txt('COMMENTS FROM USERS', 620, y, 15, C.dim, 'left', 900);
     y += 22;
     for (const t of R.tweets) {
       const lines = wrap(t.text, 440, 19, 500).slice(0, 3);
@@ -1061,7 +1061,7 @@ function renderShare() {
       lines.forEach((l, i) => txt(l, 680, y + 62 + i * 25, 19, C.dim, 'left', 500));
       y += th + 14;
     }
-    txt('SHIP IT!  ·  launch day simulator  ·  score ' + fmt(R.score), 60, 600, 16, C.faint, 'left', 700);
+    txt('SHIP IT!  ·  cesio.es/ship-it  ·  score ' + fmt(R.score), 60, 600, 16, C.faint, 'left', 700);
   } finally { ctx = old; }
   return c;
 }
@@ -1088,7 +1088,7 @@ shareNative.addEventListener('click', () => {
   shareCanvas.toBlob(blob => {
     if (!blob) return;
     const file = new File([blob], 'ship-it-launch-report.png', { type: 'image/png' });
-    const data = { files: [file], title: 'Ship It! launch report', text: `${S.report.verdict}: ${fmt(S.report.users)} users, ${S.report.burnout}% burnout.` };
+    const data = { files: [file], title: 'Ship It! result', text: `${S.report.verdict}: ${fmt(S.report.users)} users, ${S.report.burnout}% burnout.` };
     if (navigator.canShare && navigator.canShare(data)) navigator.share(data).catch(() => {});
   }, 'image/png');
 });
@@ -1125,7 +1125,7 @@ function playDown(p, ptype, id) {
   }
   if (Math.hypot(L.x - p.x, L.y - p.y) > L.r + 20) {
     for (const e of S.ents) if (e.type === 'meeting' && inRect(p.x, p.y, e.x - e.w / 2, e.y - e.h / 2, e.w, e.h) && !e.warned) {
-      e.warned = true; text(e.x, e.y - 44, "can't decline. dodge it!", C.meet, 14); SFX.nope(); break;
+      e.warned = true; text(e.x, e.y - 44, "you cannot tap meetings away, dodge them", C.meet, 14); SFX.nope(); break;
     }
   }
   // anywhere else: drag the laptop (relative, like a trackpad)
@@ -1196,7 +1196,7 @@ window.addEventListener('resize', resize);
 function drawCover() {
   const L = { x: W / 2, y: H * 0.6 };
   const ring = [['bug', -2.6, 150], ['bug', -0.5, 170], ['ping', -1.6, 190], ['email', 0.4, 175], ['bug', 2.4, 160], ['ping', 1.4, 150], ['bug', 3.1, 210], ['email', -3.0, 230]];
-  drawMeeting({ x: L.x + 230, y: L.y - 150, w: 168, h: 56, label: 'Quick sync', sub: '60 min' });
+  drawMeeting({ x: L.x + 230, y: L.y - 150, w: 168, h: 56, label: 'Team meeting', sub: '60 min' });
   drawFeature({ x: L.x - 220, y: L.y + 120, w: 130, h: 34, t: 0, seed: 0, label: 'Payments', drag: true });
   drawCreep({ x: L.x + 210, y: L.y + 120, w: 130, h: 32, t: 0.3, seed: 0, label: 'Add AI?' });
   ring.forEach(([t, a, d], i) => {
@@ -1205,7 +1205,7 @@ function drawCover() {
   });
   drawLaptop(L.x, L.y, 70, false, 0.8, 2);
   drawLogo(W / 2, H * 0.2, Math.min(120, W * 0.17));
-  txt('launch day simulator', W / 2, H * 0.2 + 64, 22, C.ink, 'center', 800);
+  txt('finish your app before launch time', W / 2, H * 0.2 + 64, 22, C.ink, 'center', 800);
 }
 
 // ---------- Deluxe: Series A Week + Zen Mode ----------

@@ -29,7 +29,7 @@
   const link = readLink();
   // ?city=<id> alone (a city's share page without a block, a search result): the sample duel in that city
   const cityOnly = !link && /^[a-z0-9_-]{2,32}$/i.test(qs.get('city') || '') ? String(qs.get('city')).toLowerCase() : '';
-  const S = { pub: false, duels: 0, wins: 0, last: null, ready: false, M: null, k: null, city: link ? link.city : '', owner: null, web: null, shown: '' };
+  const S = { pub: false, duels: 0, wins: 0, last: null, ready: false, M: null, k: null, city: link ? link.city : '', owner: null, shown: '' };
 
   // ---------------- counters (no ids, no cookies: city_public.py) ----------------
   function count(ev, extra) {
@@ -56,8 +56,8 @@
   }
   function share() {
     count('share');
-    const text = T('¿Me ganas esta manzana de ' + cityName() + ' en Teselo?', 'Can you win this block of ' + cityName() + ' in Teselo?',
-      'Consegue tomar este quarteirão de ' + cityName() + ' no Teselo?');
+    const text = T('Juega contra mí en Teselo, un puzle de bloques gratis. La partida es en ' + cityName() + '.', 'Play against me in Teselo, a free block puzzle game. The match is in ' + cityName() + '.',
+      'Jogue contra mim no Teselo, um quebra-cabeça de blocos grátis. A partida é em ' + cityName() + '.');
     const url = shareUrl();
     if (navigator.share) { navigator.share({ title: 'Teselo', text, url }).catch(() => null); return; }
     const done = () => toast(T('Enlace copiado', 'Link copied', 'Link copiado'));
@@ -123,40 +123,32 @@
   function blockName(k) {
     if (k && k.names && k.names[0]) return k.names[0];
     if (S.owner && S.owner.name) return S.owner.name;
-    return T('Manzana ', 'Block ', 'Quarteirão ') + ((k ? k.i : (link ? link.block : 0)) + 1);
+    return T('Zona ', 'Area ', 'Zona ') + ((k ? k.i : (link ? link.block : 0)) + 1);
   }
   function ownerLine() {
     const o = S.owner;
     if (!o && !S.pub && !S.ready) return '';   // not known yet: never say «nobody» before the server answered
-    if (!o) return T('Nadie la tiene todavía. La defiende la máquina.', 'Nobody holds it yet. The machine defends it.', 'Ainda não tem dono. A máquina o defende.');
+    if (!o) return T('Juegas contra el ordenador.', 'You play against the computer.', 'Você joga contra o computador.');
     const fl = o.floors ? T(' · ' + o.floors + (o.floors === 1 ? ' planta' : ' plantas'), ' · ' + o.floors + (o.floors === 1 ? ' floor' : ' floors'), ' · ' + o.floors + (o.floors === 1 ? ' andar' : ' andares')) : '';
-    if (o.kind === 'guardian') return T('La defiende el guardián de la ciudad', 'The city guardian defends it', 'Defendido pelo guardião da cidade') + fl;
-    return T('La defiende el robot de ', 'Defended by the robot of ', 'Defendido pelo robô de ') + '<b style="color:' + esc(o.color || '#333') + '">' + esc(o.nick) + '</b>' + fl;
-  }
-  function webLine() {
-    const w = S.web;
-    if (!w || !(w.plays > 0)) return '';
-    const best = w.best > 0 ? T(' · récord de hoy: ', ' · today\'s best: ', ' · recorde de hoje: ') + w.best : '';
-    return '<p class="h-mini">' + T(w.plays + (w.plays === 1 ? ' duelo hoy en ' : ' duelos hoy en ') + esc(cityName()) + ' desde la web',
-      w.plays + (w.plays === 1 ? ' duel today in ' : ' duels today in ') + esc(cityName()) + ' from the web',
-      w.plays + (w.plays === 1 ? ' duelo hoje em ' : ' duelos hoje em ') + esc(cityName()) + ' pela web') + best + '</p>';
+    if (o.kind === 'guardian') return T('Juegas contra el ordenador', 'You play against the computer', 'Você joga contra o computador') + fl;
+    return T('Juegas contra el robot de ', 'You play against the robot of ', 'Você joga contra o robô de ') + '<b style="color:' + esc(o.color || '#333') + '">' + esc(o.nick) + '</b>' + fl;
   }
   function introLink() {
-    const html = emblem(S.city) + '<h1>' + T('Te han retado', 'You have been challenged', 'Você foi desafiado') + '</h1>' +
+    const html = emblem(S.city) + '<h1>' + T('Te han retado a Teselo', 'You have been challenged at Teselo', 'Você foi desafiado no Teselo') + '</h1>' +
       '<p class="h-big">' + esc(blockName(S.k)) + ' · ' + esc(cityName()) + '</p>' +
-      '<p>' + ownerLine() + '</p>' + webLine() +
-      '<p class="h-mini">' + T('Un duelo de 60 segundos sobre la manzana real. Coloca piezas y cubre más casillas que el rival.',
-        'A 60-second duel on the real block. Place pieces and cover more squares than your rival.',
-        'Um duelo de 60 segundos no quarteirão real. Coloque peças e cubra mais casas que o rival.') + '</p>';
-    show('intro', html, [btn(S.ready ? T('Jugar el duelo', 'Play the duel', 'Jogar o duelo') : T('Cargando la ciudad…', 'Loading the city…', 'Carregando a cidade…'), 'h-go' + (S.ready ? '' : ' h-wait'), () => go())]);
+      '<p>' + ownerLine() + '</p>' +
+      '<p class="h-mini">' + T('Partida de 60 segundos: coloca piezas y cubre más casillas que tu rival.',
+        'A 60-second match: place pieces and cover more squares than your rival.',
+        'Partida de 60 segundos: coloque peças e cubra mais casas que o rival.') + '</p>';
+    show('intro', html, [btn(S.ready ? T('Jugar', 'Play', 'Jogar') : T('Cargando el mapa…', 'Loading the map…', 'Carregando o mapa…'), 'h-go' + (S.ready ? '' : ' h-wait'), () => go())]);
   }
   function introSample() {
-    const html = emblem(S.city) + '<h1>' + T('Tu ciudad real es el tablero', 'Your real city is the board', 'Sua cidade real é o tabuleiro') + '</h1>' +
+    const html = emblem(S.city) + '<h1>' + T('Puzle de bloques en el mapa de tu ciudad', 'Block puzzle on the map of your city', 'Quebra-cabeça de blocos no mapa da sua cidade') + '</h1>' +
       '<p class="h-big">' + esc(cityName()) + '</p>' +
-      '<p>' + T('Cada manzana de la ciudad es un duelo de 60 segundos. Gánalas, construye plantas y tu robot las defiende de noche.',
-        'Every block of the city is a 60-second duel. Win them, build floors, and your robot defends them at night.',
-        'Cada quarteirão da cidade é um duelo de 60 segundos. Conquiste, construa andares e seu robô os defende à noite.') + '</p>';
-    show('intro', html, [btn(S.ready ? T('Jugar un duelo', 'Play a duel', 'Jogar um duelo') : T('Cargando la ciudad…', 'Loading the city…', 'Carregando a cidade…'), 'h-go' + (S.ready ? '' : ' h-wait'), () => go()), playBadge()]);
+      '<p>' + T('Partida de 60 segundos: coloca piezas y cubre más casillas que tu rival.',
+        'A 60-second match: place pieces and cover more squares than your rival.',
+        'Partida de 60 segundos: coloque peças e cubra mais casas que o rival.') + '</p>';
+    show('intro', html, [btn(S.ready ? T('Jugar', 'Play', 'Jogar') : T('Cargando el mapa…', 'Loading the map…', 'Carregando o mapa…'), 'h-go' + (S.ready ? '' : ' h-wait'), () => go()), playBadge()]);
   }
   function intro() { if (link && (S.k || !S.ready)) introLink(); else introSample(); }
   function otherOrMap() {
@@ -165,26 +157,25 @@
   function wonCard() {
     const l = S.last || {};
     const html = '<img class="h-hero" src="app/art/hero/trophy.webp" alt="" onerror="this.remove()">' +
-      '<h1>' + T('¡Manzana ganada!', 'Block won!', 'Quarteirão conquistado!') + '</h1>' +
+      '<h1>' + T('¡Has ganado!', 'You won!', 'Você ganhou!') + '</h1>' +
       '<p class="h-big">' + esc(blockName(l.k)) + ' · ' + esc(cityName()) + '</p>' +
       '<p class="h-score"><b>' + (l.me | 0) + '</b><span>' + T('a', 'to', 'a') + '</span><b>' + (l.rv | 0) + '</b></p>' +
-      '<p>' + T('Instala Teselo para quedarte la manzana: tu robot la defenderá esta noche.', 'Install Teselo to keep the block: your robot will defend it tonight.', 'Instale o Teselo para ficar com o quarteirão: seu robô vai defendê-lo esta noite.') + '</p>' +
-      '<p class="h-mini">' + T('Marca a batir: ', 'Score to beat: ', 'Placar a bater: ') + (l.me | 0) + '</p>';
-    show('won', html, [playBadge(), btn(T('Retar a alguien', 'Dare someone', 'Desafiar alguém'), 'h-w', share), otherOrMap(), webOnly()]);
+      '<p>' + T('Instala Teselo para jugar en todo el mapa de tu ciudad.', 'Install Teselo to play on the whole map of your city.', 'Instale o Teselo para jogar em todo o mapa da sua cidade.') + '</p>';
+    show('won', html, [playBadge(), btn(T('Retar a un amigo', 'Challenge a friend', 'Desafiar um amigo'), 'h-w', share), otherOrMap(), webOnly()]);
   }
   function lostCard() {
     const l = S.last || {};
-    const html = '<h1>' + T('Casi', 'So close', 'Quase') + '</h1>' +
+    const html = '<h1>' + T('Has perdido', 'You lost', 'Você perdeu') + '</h1>' +
       '<p class="h-score"><b>' + (l.me | 0) + '</b><span>' + T('a', 'to', 'a') + '</span><b>' + (l.rv | 0) + '</b></p>' +
-      '<p>' + T('En la app tu propio robot aprende cómo juegas y te ayuda a recuperarla.', 'In the app your own robot learns how you play and helps you win it back.', 'No app, seu próprio robô aprende como você joga e ajuda a recuperá-lo.') + '</p>';
+      '<p>' + T('Instala Teselo para jugar en todo el mapa de tu ciudad.', 'Install Teselo to play on the whole map of your city.', 'Instale o Teselo para jogar em todo o mapa da sua cidade.') + '</p>';
     show('lost', html, [S.duels < MAX_DUELS ? btn(T('Revancha', 'Rematch', 'Revanche'), 'h-go', () => { hide(); duelOn(l.k); }) : null, playBadge(), webOnly()]);
   }
   function installCard(why) {
-    const html = emblem(S.city) + '<h1>' + T('Sigue en la app', 'Keep going in the app', 'Continue no app') + '</h1>' +
-      '<p>' + (why || T('Toda la ciudad, tus manzanas, plantas y tu robot que pelea de noche, gratis en Android.',
-        'The whole city, your blocks, floors and your robot that fights at night, free on Android.',
-        'A cidade inteira, seus quarteirões, andares e seu robô que luta à noite, grátis no Android.')) + '</p>';
-    show('install', html, [playBadge(), btn(T('Seguir mirando', 'Keep looking', 'Continuar olhando'), 'h-w', hide), webOnly()]);
+    const html = emblem(S.city) + '<h1>' + T('Instala Teselo gratis', 'Install Teselo for free', 'Instale o Teselo grátis') + '</h1>' +
+      '<p>' + (why || T('En la app puedes jugar en todo el mapa de tu ciudad.',
+        'In the app you can play on the whole map of your city.',
+        'No app você pode jogar em todo o mapa da sua cidade.')) + '</p>';
+    show('install', html, [playBadge(), btn(T('Volver al mapa', 'Back to the map', 'Voltar ao mapa'), 'h-w', hide), webOnly()]);
   }
   // iPhone / desktop: no Play; the full game also runs in the browser
   function webOnly() {
@@ -217,9 +208,9 @@
     // every duel start passes here (the map's tap, «Jugar», the attack sheet): the 4th one asks for the app
     const D = M.duel, start = D.start;
     D.start = function (k, opp) {
-      if (S.duels >= MAX_DUELS) { installCard(T('Has jugado ' + MAX_DUELS + ' duelos. Instala Teselo para seguir: es gratis.',
-        'You played ' + MAX_DUELS + ' duels. Install Teselo to keep playing: it is free.',
-        'Você jogou ' + MAX_DUELS + ' duelos. Instale o Teselo para continuar: é grátis.')); return undefined; }
+      if (S.duels >= MAX_DUELS) { installCard(T('Has jugado ' + MAX_DUELS + ' partidas. Para seguir jugando, instala Teselo.',
+        'You have played ' + MAX_DUELS + ' matches. To keep playing, install Teselo.',
+        'Você jogou ' + MAX_DUELS + ' partidas. Para continuar, instale o Teselo.')); return undefined; }
       // the visitor's first duel against the grey machine is the game's own first duel (the hand, a slower rival, no genes)
       if (S.duels === 0 && opp && opp.kind === 'grey' && !opp.boss) opp.ftue = true;
       return start.call(this, k, opp);
@@ -270,7 +261,7 @@
     sfx() { /* the game's sounds live in the app */ },
     badge() { /* no Inicio here */ },
     error(where, e) { try { console.error('[city] ' + where, e); } catch (x) { /* no console */ } },
-    shop() { installCard(T('Las monedas y la tienda están en la app.', 'Coins and the shop are in the app.', 'As moedas e a loja estão no app.')); },
+    shop() { installCard(T('La tienda de Teselo solo está en la app.', 'The Teselo shop is only in the app.', 'A loja do Teselo só está no app.')); },
     share(text) { share(text); },
     open() { /* already open */ },
     close() { installCard(); },
@@ -297,7 +288,7 @@
     const e = S.k && M.world && M.world.ownerOf ? M.world.ownerOf(S.k) : null;
     if (e) S.owner = { nick: e.nick, color: e.color, floors: e.floors | 0, name: e.name, kind: e.kind, lvl: e.robot ? e.robot.lvl : 1 };
     else if (S.k && M.world && M.world.owners && Object.keys(M.world.owners).length) S.owner = null;
-    if (link && !S.k) toast(T('Esa manzana ya no existe: juega otra', 'That block is gone: play another', 'Esse quarteirão não existe mais: jogue outro'));
+    if (link && !S.k) toast(T('Ese lugar ya no está en el mapa. Juega en otro.', 'That place is no longer on the map. Play in another one.', 'Esse lugar não está mais no mapa. Jogue em outro.'));
     if (S.shown === 'intro' || !S.shown) intro();
   }
   function watch(f) {
@@ -315,7 +306,7 @@
         setTimeout(fin, link ? 2500 : 0);
       } else if (++tries > 300) {   // 30 s
         clearInterval(iv);
-        installCard(T('La ciudad no ha podido cargar aquí. En la app va mejor.', 'The city could not load here. It runs better in the app.', 'A cidade não carregou aqui. No app funciona melhor.'));
+        installCard(T('No se ha podido cargar el mapa de la ciudad. Prueba en la app.', 'The city map could not load. Try the app.', 'Não foi possível carregar o mapa da cidade. Tente no app.'));
       }
     }, 100);
   }
@@ -324,7 +315,6 @@
     get('/v1/city/public', { city: link.city, block: link.block }).then((j) => {
       S.pub = true;
       if (!S.ready || !S.owner) S.owner = j && j.owner ? j.owner : null;
-      S.web = j && j.web ? j.web : null;
       if (S.shown === 'intro') intro();
     }, () => { S.pub = true; if (S.shown === 'intro') intro(); });
   }

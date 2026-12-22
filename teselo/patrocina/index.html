@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Teselo · Tu negocio en el mapa / Your business on the map</title>
-<meta name="description" content="Pon tu negocio en la manzana donde está de verdad, en el mapa de Teselo. Desde 9 €/mes, el primer mes gratis.">
+<title>Anuncia tu negocio en el juego Teselo / Advertise your business in the Teselo game</title>
+<meta name="description" content="Anuncia tu negocio en el mapa de Teselo, un juego gratis para el móvil. Desde 9 €/mes, el primer mes gratis.">
 <link rel="canonical" href="https://cesio.es/teselo/patrocina/">
 <style>
 :root { --bg: #f3efe7; --card: #fbf8f2; --ink: #2f3437; --mute: #6b6b66; --line: #ddd6c8; --acc: #3d7f6c; --gold: #c87d0e; --sand: #f0e4cc; --block: #d9d1c1; --street: #ece6da; }
@@ -90,10 +90,10 @@ a { color: var(--acc); }
     <label class="check"><input type="checkbox" id="nofind"> <span data-t="nofind"></span></label>
     <div id="streetBox" hidden><label for="street" data-t="street"></label><input id="street" type="text" maxlength="80"></div>
     <div class="row">
-      <div><label for="name"><span data-t="name"></span> <small>≤ 28</small></label><input id="name" type="text" maxlength="28" required></div>
+      <div><label for="name"><span data-t="name"></span> <small data-t="max28"></small></label><input id="name" type="text" maxlength="28" required></div>
       <div style="flex:0"><label for="color" data-t="color"></label><input id="color" type="color" value="#2a9d84"></div>
     </div>
-    <label for="offer"><span data-t="offer"></span> <small>≤ 60</small></label>
+    <label for="offer"><span data-t="offer"></span> <small data-t="max60"></small></label>
     <input id="offer" type="text" maxlength="60">
     <label for="logo"><span data-t="logo"></span> <small data-t="logoHint"></small></label>
     <input id="logo" type="file" accept="image/png,image/jpeg,image/webp">
@@ -125,37 +125,39 @@ a { color: var(--acc); }
   var API = 'https://gamekit-api.onrender.com';
   var TX = {
     es: {
-      kicker: 'Teselo · para negocios', title: 'Tu negocio, en su manzana del mapa',
-      lead: 'En Teselo el tablero es la ciudad de verdad. Pon tu bandera y tu logo en la manzana donde está tu local: la ve cada jugador de tu ciudad, con la etiqueta «Patrocinado».',
+      max28: '(máximo 28 letras)', max60: '(máximo 60 letras)',
+      kicker: 'Teselo · para negocios', title: 'Anuncia tu negocio en el juego Teselo',
+      lead: 'Teselo es un juego gratis para el móvil que se juega sobre el mapa de tu ciudad. Tu nombre y tu logo salen en el lugar del mapa donde está tu local, con la etiqueta «Patrocinado».',
       price: 'Desde 9 €/mes · el primer mes gratis', pay: 'Aquí no se paga nada. Revisamos tu solicitud y te escribimos con la factura si la aprobamos.',
-      howT: 'Cómo funciona', how1: 'Eliges tu manzana y escribes una oferta corta, por ejemplo «Enséñalo: café gratis».',
-      how2: 'Tu bandera sale en el mapa. Al tocarla, el jugador ve tu oferta. No cambia la dificultad del juego.',
-      how3: 'Quien gana el duelo en tu manzana ve «Tu negocio te invita: tu oferta» y un código del día.',
-      how4: 'Te enseña el móvil en el local y compruebas el código abajo, en esta misma página.',
-      formT: 'Solicitar', city: 'Ciudad', block: 'Tu manzana', blockHint: '(busca tu edificio o tu calle)', blockN: 'Manzana',
-      nofind: 'No encuentro mi manzana', street: 'Dirección del local', name: 'Nombre del negocio', color: 'Color', offer: 'Oferta para quien gane',
-      logo: 'Logo', logoHint: '(opcional, PNG o JPG; lo reducimos a 128 px)', sponsored: 'Patrocinado', email: 'Email de contacto',
+      howT: 'Cómo funciona', how1: 'Eliges en el mapa la manzana de edificios donde está tu local y escribes una oferta corta, por ejemplo «Café gratis».',
+      how2: 'Tu negocio sale en el mapa del juego. Al tocarlo, el jugador ve tu oferta.',
+      how3: 'Quien gana una partida en ese lugar recibe un código para usar tu oferta ese día.',
+      how4: 'El jugador te enseña el código en tu local y tú lo compruebas al final de esta página.',
+      formT: 'Solicitar el anuncio', city: 'Ciudad', block: 'Manzana de edificios de tu local', blockHint: '(busca tu edificio o tu calle)', blockN: 'Manzana de edificios',
+      nofind: 'Mi local no está en la lista', street: 'Dirección del local', name: 'Nombre del negocio', color: 'Color', offer: 'Oferta para el jugador que gane',
+      logo: 'Logo', logoHint: '(opcional, PNG o JPG)', sponsored: 'Patrocinado', email: 'Email de contacto',
       consent: 'Guardamos este email solo para contestarte y facturar. No sale en el juego.', send: 'Enviar solicitud',
-      sent: 'Recibido. Te escribimos en unos días.', bad: 'Revisa: ciudad, manzana (o dirección), nombre, email y la casilla.',
-      fail: 'No se pudo enviar. Prueba en un rato.', big: 'El logo pesa demasiado: prueba con uno más simple.', none: 'Ninguna manzana con ese nombre.',
-      codeT: 'Para el local: el código de hoy', codeHelp: 'El jugador te enseña un código de 4 letras. Tiene que ser este. Cambia cada día (hora UTC).',
+      sent: 'Solicitud recibida. Te escribiremos en unos días.', bad: 'Falta algún dato: ciudad, manzana de edificios o dirección, nombre, email o la casilla del final.',
+      fail: 'No se ha podido enviar la solicitud. Inténtalo más tarde.', big: 'El archivo del logo es demasiado grande. Prueba con otro.', none: 'No hay ningún edificio ni calle con ese nombre.',
+      codeT: 'Comprobar el código de un jugador', codeHelp: 'El código del jugador tiene que ser igual que este. Cambia cada día.',
       yourBiz: 'Tu negocio', today: 'Hoy, '
     },
     en: {
-      kicker: 'Teselo · for businesses', title: 'Your business, on its own block of the map',
-      lead: 'In Teselo the board is the real city. Put your flag and logo on the block where your place really is: every player in your city sees it, labelled «Sponsored».',
+      max28: '(28 letters at most)', max60: '(60 letters at most)',
+      kicker: 'Teselo · for businesses', title: 'Advertise your business in the Teselo game',
+      lead: 'Teselo is a free mobile game played on the map of your city. Your name and logo appear on the map where your shop is, labelled «Sponsored».',
       price: 'From €9/month · first month free', pay: 'Nothing is paid here. We review your request and email you the invoice if we approve it.',
-      howT: 'How it works', how1: 'Pick your block and write a short offer, for example «Show this: free coffee».',
-      how2: 'Your flag shows on the map. A tap shows your offer. It never changes how hard the game is.',
-      how3: 'Whoever wins the duel on your block sees «Your business treats you: your offer» and a code of the day.',
-      how4: 'They show you the phone at your place and you check the code below, on this page.',
-      formT: 'Request', city: 'City', block: 'Your block', blockHint: '(search your building or street)', blockN: 'Block',
-      nofind: 'I cannot find my block', street: 'Address of the place', name: 'Business name', color: 'Colour', offer: 'Offer for the winner',
-      logo: 'Logo', logoHint: '(optional, PNG or JPG; we shrink it to 128 px)', sponsored: 'Sponsored', email: 'Contact email',
+      howT: 'How it works', how1: 'Choose the city block where your shop is and write a short offer, for example «Free coffee».',
+      how2: 'Your business appears on the game map. Players tap it to see your offer.',
+      how3: 'A player who wins a match there gets a code to use your offer that day.',
+      how4: 'The player shows you the code in your shop and you check it at the end of this page.',
+      formT: 'Request the ad', city: 'City', block: 'City block of your shop', blockHint: '(search your building or street)', blockN: 'City block',
+      nofind: 'My shop is not in the list', street: 'Address of the shop', name: 'Business name', color: 'Colour', offer: 'Offer for the player who wins',
+      logo: 'Logo', logoHint: '(optional, PNG or JPG)', sponsored: 'Sponsored', email: 'Contact email',
       consent: 'We keep this email only to answer you and invoice. It never shows in the game.', send: 'Send request',
-      sent: 'Received. We will email you within a few days.', bad: 'Check: city, block (or address), name, email and the box.',
-      fail: 'Could not send. Try again later.', big: 'The logo is too heavy: try a simpler one.', none: 'No block with that name.',
-      codeT: 'For the place: today\'s code', codeHelp: 'The player shows you a 4-letter code. It must be this one. It changes every day (UTC).',
+      sent: 'Request received. We will email you within a few days.', bad: 'Something is missing: city, city block or address, name, email or the box at the end.',
+      fail: 'The request could not be sent. Try again later.', big: 'The logo file is too big. Try another one.', none: 'No building or street with that name.',
+      codeT: 'Check a player\'s code', codeHelp: 'The player\'s code must be the same as this one. It changes every day.',
       yourBiz: 'Your business', today: 'Today, '
     }
   };

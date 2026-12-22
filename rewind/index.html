@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rewind</title>
+<title>Rewind · Daily pattern puzzle</title>
 <meta name="claude:search" content="A daily logic puzzle played on two small grids. The right grid shows a cellular-automaton pattern after a few generations; the player taps cells on the left grid to rebuild the starting pattern, then presses play to check it. Buttons rewind the target one generation or reveal a cell; a pencil mode turns a drawn pattern into a challenge code a friend can paste and solve. Similar to Wordle-style daily puzzles and Conway's Game of Life.">
 <meta name="color-scheme" content="dark">
 <style>
@@ -33,19 +33,19 @@
 <body>
 <div class="meta"><span id="day"></span><span id="cnt"></span></div>
 <div class="boards">
-  <div><div class="lbl">t = 0</div><canvas id="you"></canvas></div>
+  <div><div class="lbl">Your pattern</div><canvas id="you"></canvas></div>
   <div><div class="lbl" id="tl"></div><canvas id="tgt"></canvas></div>
 </div>
-<div class="legend"><span><i class="dot" style="background:var(--gold)"></i>t</span><span><i class="dot" style="background:var(--ghost)"></i>t − 1</span></div>
+<div class="legend"><span><i class="dot" style="background:var(--gold)"></i>now</span><span><i class="dot" style="background:var(--ghost)"></i>one step before</span></div>
 <div class="bar">
-  <button class="main" id="play">▶</button>
-  <button id="rew">⟲ <span id="rc">0</span></button>
-  <button id="hint">✦ <span id="hc">0</span></button>
-  <button id="clr">✕</button>
-  <button id="next">⏭</button>
-  <button id="make">✎</button>
+  <button class="main" id="play">▶ Play</button>
+  <button id="rew">Step back<span id="rc" hidden>0</span></button>
+  <button id="hint">Hint<span id="hc" hidden>0</span></button>
+  <button id="clr">Clear</button>
+  <button id="next">Next puzzle</button>
+  <button id="make">Make a puzzle</button>
 </div>
-<input id="code" placeholder="p4…" spellcheck="false" autocomplete="off" aria-label="Challenge code">
+<input id="code" placeholder="Paste a puzzle code" spellcheck="false" autocomplete="off" aria-label="Puzzle code from a friend">
 
 <div id="msg"></div>
 <script>
@@ -123,9 +123,9 @@ function draw(cv, cur, prev, marks) {
 function render() {
   draw(cy, you, null, hinted);
   draw(ct, view[0], view[1]);
-  $('tl').textContent = 't = ' + viewT;
-  $('day').textContent = '#' + num;
-  $('cnt').textContent = creating ? pop(you) : pop(you) + ' / ' + P.cells;
+  $('tl').textContent = 'Goal after ' + viewT + ' steps';
+  $('day').textContent = typeof num === 'number' ? 'Puzzle ' + num : 'Puzzle from a player';
+  $('cnt').textContent = creating ? pop(you) + ' squares' : pop(you) + ' of ' + P.cells + ' squares';
   $('rc').textContent = rewinds; $('hc').textContent = hints;
   $('rew').disabled = viewT <= 2 || busy || won || creating;
   $('hint').disabled = busy || won || creating;
@@ -147,7 +147,7 @@ function fromCode(code) {
 let creating = false;
 function start(p, label) {
   num = label; P = p; you = empty(); hinted = empty(); creating = false;
-  view = P.target; viewT = P.gens; rewinds = 0; hints = 0; won = false; $('msg').textContent = '';
+  view = P.target; viewT = P.gens; rewinds = 0; hints = 0; won = false; $('msg').textContent = 'Tap squares on your pattern so that it turns into the goal, then press Play.';
   render();
 }
 function load(n) { start(makePuzzle(n), n); }
@@ -165,12 +165,12 @@ $('play').onclick = async () => {
   if (creating) {
     let st = [you.slice(), empty()], ok = pop(you) > 0;
     for (let g = 0; g < 4 && ok; g++) { st = fwd(st); ok = edgeFree(st[0]) && edgeFree(st[1]) && pop(st[0]) > 0; }
-    if (!ok) { $('msg').textContent = '✗'; return; }
+    if (!ok) { $('msg').textContent = 'This pattern does not work. Draw another one.'; return; }
     const code = 'p4' + hex(st[0]) + hex(st[1]);
     try { location.hash = code; } catch (e) {}
     try { await navigator.clipboard.writeText(code); } catch (e) {}
     start(fromCode(code), '✎');
-    $('code').value = code; $('msg').textContent = '⧉ ' + code.slice(0, 10) + '…';
+    $('code').value = code; $('msg').textContent = 'Your puzzle code is in the box below the buttons. Send it to a friend.';
     return;
   }
   busy = true; view = P.target; viewT = P.gens; render();
@@ -178,16 +178,16 @@ $('play').onclick = async () => {
   for (let g = 1; g <= P.gens; g++) {
     await new Promise(r => setTimeout(r, 260));
     st = fwd(st); draw(cy, st[0], st[1]);
-    cy.previousElementSibling.textContent = 't = ' + g;
+    cy.previousElementSibling.textContent = 'Your pattern after ' + g + (g === 1 ? ' step' : ' steps');
   }
   await new Promise(r => setTimeout(r, 380));
   const ok = same(st[0], P.target[0]) && same(st[1], P.target[1]);
-  cy.previousElementSibling.textContent = 't = 0';
+  cy.previousElementSibling.textContent = 'Your pattern';
   busy = false;
-  if (ok) { won = true; const share = `Rewind #${num} · ${P.gens}⟲ · ${rewinds ? '⟲' + rewinds : '—'} · ${hints ? '✦' + hints : '—'}`;
-    $('msg').textContent = '✓  ' + share; navigator.clipboard && navigator.clipboard.writeText(share).catch(() => {}); draw(cy, st[0], st[1]); }
-  else { $('msg').textContent = '✗'; setTimeout(() => { if (!won) $('msg').textContent = ''; }, 900); render(); }
-  if (ok) { $('tl').textContent = 't = ' + P.gens; $('rew').disabled = $('hint').disabled = true; }
+  if (ok) { won = true; const share = (typeof num === 'number' ? 'I solved Rewind puzzle ' + num : 'I solved a Rewind puzzle') + ' · cesio.es/rewind';
+    $('msg').textContent = 'Solved!'; navigator.clipboard && navigator.clipboard.writeText(share).catch(() => {}); draw(cy, st[0], st[1]); }
+  else { $('msg').textContent = 'Your pattern did not turn into the goal. Try again.'; render(); }
+  if (ok) { $('tl').textContent = 'Goal after ' + P.gens + ' steps'; $('rew').disabled = $('hint').disabled = true; }
 };
 
 $('rew').onclick = () => { if (viewT > 2) { view = bwd(view); viewT--; rewinds++; render(); } };
@@ -205,10 +205,10 @@ $('next').onclick = () => { if (!busy) load(num + 1); };
 $('make').onclick = () => {
   if (busy) return;
   creating = true; won = false; you = empty(); hinted = empty(); num = '✎';
-  view = [empty(), empty()]; viewT = 4; $('msg').textContent = '✎ → ▶'; render();
+  view = [empty(), empty()]; viewT = 4; $('msg').textContent = 'Draw a pattern, then press Play.'; render();
   $('rew').disabled = $('hint').disabled = true;
 };
-$('code').addEventListener('change', () => { const p = fromCode($('code').value); if (p) start(p, '✎'); else $('msg').textContent = '✗'; });
+$('code').addEventListener('change', () => { const p = fromCode($('code').value); if (p) start(p, '✎'); else $('msg').textContent = 'This puzzle code is not valid.'; });
 
 addEventListener('resize', () => { sizeCanvases(); render(); if (creating) $('rew').disabled = $('hint').disabled = true; });
 sizeCanvases();
