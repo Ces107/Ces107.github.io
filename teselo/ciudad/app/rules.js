@@ -49,6 +49,7 @@
   }
   const saved = sv.rules.rule;
   const R = { rule: saved && saved.day === M.today() ? clean(saved) : localRule() };
+  const THE = new Set(['US', 'GB', 'DO', 'PH', 'NL', 'AE']);   // English: «Today in the United States»
   const cname = () => { try { return new Intl.DisplayNames([M.EN ? 'en' : 'es'], { type: 'region' }).of(M.cc); } catch (e) { return M.cc; } };   // eslint-disable-line compat/compat -- guarded: old WebViews show the code
   let top = sv.rules.top || {}, asked = 0;
   function fetchRules() {
@@ -62,6 +63,7 @@
       M.cc = d.cc || M.cc;
       const r = clean(d.rule);
       r.wx = wxOf(d.rule.wx || d.wx);
+      leanWx(r);
       R.rule = r; sv.rules.rule = r; top = d.top || {}; sv.rules.top = top;
       M.save(); M.hud();
       M.emit('rules', { rule: r, top });
@@ -71,6 +73,15 @@
   function wxOf(w) {
     if (!w || typeof w !== 'object' || typeof w.kind !== 'string') return null;
     return { kind: w.kind, gene: GENES[w.gene] ? w.gene : '', temp: Number(w.temp) || 0, wind: Number(w.wind) || 0, city: String(w.city || '') };
+  }
+  // the day's rule leans to the weather's gene, as the server's city_wx.lean: it replaces the last gene when the rule has 2+
+  // (the server already did it when it knew the city; this keeps an older answer or a saved rule right)
+  function leanWx(r) {
+    const g = r.wx && r.wx.gene;
+    if (!g || r.on.includes(g)) return r;
+    if (r.on.length >= 2) r.on[r.on.length - 1] = g;
+    else r.on.push(g);
+    return r;
   }
   const WXT = {
     rain: ['Llueve en la ciudad', 'It is raining in the city'], storm: ['Tormenta en la ciudad', 'A storm over the city'],
@@ -111,10 +122,10 @@
     const el = M.$('rules');
     if (!el) return;
     // eslint-disable-next-line no-unsanitized/property -- gene names and file names from the table above
-    el.innerHTML = '<i>' + T('Hoy en', 'Today in') + ' ' + M.esc(cname()) + '</i>' + rule().on.map((x) => '<i class="du-chip">' + imgTag(x, 'du-gi') + GENES[x][0] + '</i>').join('');
+    el.innerHTML = '<i>' + T('Hoy en', THE.has(M.cc) ? 'Today in the' : 'Today in') + ' ' + M.esc(cname()) + '</i>' + rule().on.map((x) => '<i class="du-chip">' + imgTag(x, 'du-gi') + GENES[x][0] + '</i>').join('');
   }
   function explain() {
-    M.sheet('<h2>' + T('Hoy en', 'Today in') + ' ' + M.esc(cname()) + '</h2>' + rule().on.map((x) => '<p class="du-rule">' + imgTag(x, 'du-gb') + '<b>' + GENES[x][0] + '</b>' + (wxWord(x) ? ' <small>' + M.esc(wxWord(x)) + '</small>' : '') + '<br>' + GENES[x][1] + '</p>').join('') +
+    M.sheet('<h2>' + T('Hoy en', THE.has(M.cc) ? 'Today in the' : 'Today in') + ' ' + M.esc(cname()) + '</h2>' + rule().on.map((x) => '<p class="du-rule">' + imgTag(x, 'du-gb') + '<b>' + GENES[x][0] + '</b>' + (wxWord(x) ? ' <small>' + M.esc(wxWord(x)) + '</small>' : '') + '<br>' + GENES[x][1] + '</p>').join('') +
       '<p>' + T('Mañana cambian. Cada país se queda con las reglas a las que más se juega.', 'They change tomorrow. Each country keeps the rules people play most.') + '</p>', [[T('Vale', 'OK'), '']]);
   }
   // a landmark block plays with one rule more: the first of this list (from a seed) that is not on already

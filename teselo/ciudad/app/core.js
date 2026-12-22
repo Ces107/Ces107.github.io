@@ -8,8 +8,27 @@
     try { return (window.parent !== window && window.parent.TzCity) || null; } catch (e) { return null; }
   }
   const B = findBridge();
-  const EN = B ? B.lang !== 'es' : !(navigator.language || 'es').startsWith('es');
-  const T = (es, en) => (EN ? en : es);
+  // 1.5.0 S17: Portuguese. The bridge decides ('es' | 'en' | 'pt', the player's choice in Ajustes); a plain browser: its own
+  // language. A string with no pt falls back to the game's pt dictionary (lang/pt-city.js, keyed by the exact Spanish), then
+  // to the SPANISH text on purpose (closer to a Portuguese reader than English)
+  function langOf() {
+    if (B) return B.lang === 'pt' || B.lang === 'es' ? B.lang : 'en';
+    const l = navigator.language || 'es';
+    if (/^pt/i.test(l)) return 'pt';
+    return l.startsWith('es') ? 'es' : 'en';
+  }
+  const LANG = langOf(), PT = LANG === 'pt', EN = LANG === 'en';
+  function ptDict() {
+    let L = null;
+    try { L = PT && window.parent !== window ? window.parent.GamekitLang : null; } catch (e) { L = null; }   // another origin: no dictionary
+    return L && L.tr ? L : null;
+  }
+  const PTD = ptDict();
+  const ptOf = (es) => (PTD ? PTD.tr(es) : es);
+  const T = (es, en, pt) => {
+    if (PT) return pt === undefined || pt === null ? ptOf(es) : pt;
+    return EN ? en : es;
+  };
 
   // ---------------- crash-proof: an error anywhere in the frame goes to the game's bug log with its file and line ----------------
   function asError(v) {
@@ -61,11 +80,38 @@
     try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) { /* old WebView */ }
     return String(Math.random()).slice(2) + Date.now().toString(36);
   }
+  // the 7 cities of 1.4.0 were cut again for 1.5.0, so a saved block number means another place now: 'old:new' for every
+  // block 1.4.0 could be won on (made by coord/v140/tools/remap-140.js: the same place, else the nearest one still free)
+  const REMAP = {
+    valencia: '0:0 1:1 3:3 4:6 5:7 12:16 13:17 20:24 21:65 22:26 23:27 32:37 35:39 36:42 37:43 42:47 47:52 48:53 54:61 56:62 57:59 58:60 63:72 65:75 72:101',
+    madrid: '0:28 1:29 2:27 3:32 4:26 5:25 7:36 8:37 9:38 10:39 11:40 16:59 17:60 18:61 20:65 21:57 22:58 28:78 29:79 30:73 40:89 41:90',
+    barcelona: '0:2 2:12 3:8 19:42 23:40 24:41 29:90 41:72 43:62 44:85 45:83 47:67 48:66 53:78 54:79 55:80 56:81 58:82 59:86 60:87 61:88 62:95',
+    bilbao: '2:10 3:14 4:13 5:15 7:21 8:23 11:25 13:27 14:29 17:34 24:20 32:56 33:57 42:66 45:67 52:79 57:88 62:103 64:106',
+    mexico: '2:15 4:17 9:23 10:27 22:38 23:39 24:40 25:41 27:44 30:25 31:46 34:49 35:50 36:51 37:52 39:7 41:42 42:57 44:58 47:43 49:70 50:64 57:26 60:69 64:77',
+    buenosaires: '40:33 41:19 48:51 51:59 56:67 58:66 65:71 69:84',
+    santiago: '5:7 6:11 7:8 8:9 10:4 12:21 15:16 16:17 18:20 23:26 24:27 25:28 26:29 27:34 28:32 29:52 31:36 35:47 39:48 40:50 41:53 45:58 46:62 47:59 50:74 51:68 52:75',
+  };
+  function remapOwn(own) {
+    const out = {};
+    for (const id of Object.keys(own || {})) {
+      if (!REMAP[id]) { out[id] = own[id]; continue; }
+      const to = {}, o = {};
+      for (const p of REMAP[id].split(' ')) { const x = p.split(':'); to[x[0]] = x[1]; }
+      // m: won in 1.4.0, the server has not heard of it yet (world.js asks for it, and no guardian takes it meanwhile).
+      // Its clock starts now, so the update itself never turns a block grey
+      for (const i of Object.keys(own[id] || {})) {
+        const b = own[id][i];
+        if (to[i] && b && typeof b === 'object') o[to[i]] = b.on ? { ...b, t: Date.now(), m: 1 } : b;
+      }
+      out[id] = o;
+    }
+    return out;
+  }
   // 1.4.0 kept one flat object; the robot's and the duel's numbers move under their modules' keys
   function migrate(o) {
     const played = (o.n || 0) + (o.win || 0) + (o.lose || 0) > 0;
     return {
-      pid: o.pid, city: o.city, own: o.own || {}, seen: o.seen || Date.now(),
+      pid: o.pid, city: o.city, own: remapOwn(o.own), seen: o.seen || Date.now(),
       ftue: { step: played ? 'done' : 'fly' },
       robot: { w: o.w, n: o.n || 0, acc: o.acc || 0, pace: o.pace || 620, demos: o.demos || [] },
       duel: { dir: o.dir || 1.3, win: o.win || 0, lose: o.lose || 0 },
@@ -77,12 +123,36 @@
     for (const k of Object.keys(def)) if (s[k] === undefined || s[k] === null) s[k] = def[k];
     return s;
   }
+  // the city travels inside the game's own save (a new phone, a reinstall, Google or a move code): B.keep(copy) puts it there,
+  // B.kept() is the one that came with the save. Never in it: the robot's recorded moves (they stay on this phone), the
+  // maps and the waiting writes (the server has them), what this phone measured of itself (gl)
+  const KEEP_WORLD = ['seenId', 'paid', 'mig', 'synced', 'askedPush', 'full'];
+  function copyOf(s) {
+    const c = JSON.parse(JSON.stringify(s)), w = c.world || {};
+    if (c.robot) delete c.robot.demos;
+    delete c.gl;
+    if (c.team) { delete c.team.views; delete c.team.geo; }
+    c.world = {};
+    for (const k of KEEP_WORLD) if (w[k] !== undefined) c.world[k] = w[k];
+    return c;
+  }
+  const isObj = (o) => !!o && typeof o === 'object';
+  function playerId() { const p = B && B.me ? safe(() => B.me(), null) : null; return (p && p.id) || ''; }
+  // which city this player opens: the phone's, unless the game's save says it is another player's (another account came to
+  // this phone, «Empezar de nuevo»): then the one in the save, or a new one
+  function pick(here, kept, id) {
+    if (isObj(kept) && kept.pid) return isObj(here) && here.pid === kept.pid ? here : copyOf(kept);
+    if (isObj(here) && here.who && id && here.who !== id) return {};
+    return isObj(here) ? here : null;
+  }
   function loadSave() {
-    let s = readJSON(KEY);
-    if (!s || typeof s !== 'object') {
+    const id = playerId();
+    let s = pick(readJSON(KEY), B && B.kept ? safe(() => B.kept(), null) : null, id);
+    if (!s) {
       const o = readJSON(OLD);
-      s = o && typeof o === 'object' ? migrate(o) : {};
+      s = isObj(o) ? migrate(o) : {};
     }
+    if (id) s.who = id;
     return fill(s, { v: 2, pid: newPid(), city: null, own: {}, seen: Date.now(), ftue: { step: 'fly' }, robot: {}, duel: {}, rules: {},
       meta: {}, world: {}, look: {}, cities: {}, dev: { coins: 300 } });
   }
@@ -106,6 +176,7 @@
     emit('save:full', sv);   // quota: modules drop what they can (the robot its oldest demonstrations), then once more
     return trySave();
   }
+  function keep() { if (B && B.keep) safe(() => B.keep(copyOf(sv))); }
   let saveT = 0;
   function saveSoon() { if (!saveT) saveT = setTimeout(() => { saveT = 0; save(); }, 400); }
 
@@ -163,18 +234,33 @@
   let dpr = 1, raf = 0, flight = null, rise = null;
   const DUR = 700;
   const mid = (k) => [(k.x0 + k.x1) / 2, (k.y0 + k.y1) / 2];
-  function home() { return { x: M.ctr[0], y: M.ctr[1], z: Math.max(M.W / 900, M.H / 800), r: 0.62, t: 0.92, cy: 0.5 }; }
+  // the whole city; while I hold few blocks, turned towards them (they sat behind the rail or under «Jugar»): all the way
+  // with one, not at all from 12 on. cy: the middle of the map that no button covers
+  function home() {
+    const h = { x: M.ctr[0], y: M.ctr[1], z: Math.max(M.W / 900, M.H / 800), r: 0.62, t: 0.92, cy: 0.45 };
+    const l = M.C && sv.city ? M.play.filter(own) : [];
+    if (!l.length || l.length >= 12) return h;
+    const u = 1 - (l.length - 1) / 11;
+    let x = 0, y = 0;
+    for (const k of l) { const m = mid(k); x += m[0] / l.length; y += m[1] / l.length; }
+    h.x += (x - h.x) * u; h.y += (y - h.y) * u;
+    return h;
+  }
   function boardCam(k) {
     const m = mid(k);
     return { x: m[0], y: m[1], z: Math.min((M.W - 32) / (k.x1 - k.x0), M.H * 0.5 / (k.y1 - k.y0)), r: 0, t: 0, cy: 0.43 };
   }
   // world (metres, h = height) -> screen px
+  // a module may own the projection (gl.js sets M.proj = {P, Pin, inv} while the 3D view is on, null otherwise): every
+  // screen <-> world conversion in core goes through these three, so taps, pans and the 2D layers follow it
   function P(x, y, h) {
+    if (M.proj) return M.proj.P(x, y, h);
     const a = x - cam.x, b = y - cam.y, c = Math.cos(cam.r), s = Math.sin(cam.r);
     return [M.W / 2 + (a * c - b * s) * cam.z, M.H * cam.cy + ((a * s + b * c) * Math.cos(cam.t) - h * Math.sin(cam.t)) * cam.z];
   }
   // the same into out[0], out[1] (no allocation: the map's hot loop)
   function Pin(x, y, h, out) {
+    if (M.proj) return M.proj.Pin(x, y, h, out);
     const a = x - cam.x, b = y - cam.y, c = Math.cos(cam.r), s = Math.sin(cam.r);
     out[0] = M.W / 2 + (a * c - b * s) * cam.z;
     out[1] = M.H * cam.cy + ((a * s + b * c) * Math.cos(cam.t) - h * Math.sin(cam.t)) * cam.z;
@@ -182,6 +268,7 @@
   }
   // screen px -> world on the ground
   function inv(X, Y) {
+    if (M.proj) return M.proj.inv(X, Y);
     const u = (X - M.W / 2) / cam.z, v = (Y - M.H * cam.cy) / cam.z / Math.cos(cam.t), c = Math.cos(cam.r), s = Math.sin(cam.r);
     return [cam.x + u * c + v * s, cam.y - u * s + v * c];
   }
@@ -206,6 +293,20 @@
     kick();
   }
   function kick() { if (!raf) raf = requestAnimationFrame(tick); }
+  // f() now, or once no duel and no result sheet is up (a link or a push must not change the city under a running duel).
+  // Only the last one asked waits, 10 minutes at most
+  let whenT = 0;
+  function duelUp() { return !!(M.duel && M.duel.G) || M.scene === 'duel' || (M.scene === 'sheet' && M.under === 'duel'); }
+  function whenMap(f) {
+    clearInterval(whenT);
+    if (!duelUp()) { f(); return; }
+    const t0 = Date.now();
+    whenT = setInterval(() => {
+      if (duelUp() && Date.now() - t0 < 6e5) return;
+      clearInterval(whenT);
+      if (!duelUp()) f();
+    }, 400);
+  }
   function size() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
     M.W = window.innerWidth; M.H = window.innerHeight;
@@ -266,6 +367,7 @@
       r = prep(C);
     } catch (e) { report('city ' + id, e); cityFail(id); return false; }
     M.C = C; M.cur = null; rise = null; styles.length = 0;
+    flight = null; waiting.length = 0;   // a flight on its way was to a place of the city before
     M.play = r.play; M.order = r.order; M.ctr = r.ctr;
     if (failMsg) { failMsg = false; msg(''); }
     sv.city = id;
@@ -309,13 +411,15 @@
   function decayLocal() {
     if (!M.opts.localDecay) return;
     const o = mineAll(), now = Date.now(), rb = robotMe();
-    let lost = 0, kept = 0;
+    let lost = 0, kept = 0, on = Object.keys(o).filter((i) => o[i].on).length;
     for (const i of Object.keys(o)) {
       const b = o[i];
       if (!b.on || now - b.t <= (b.s || 1) * 20 * 36e5) continue;
-      if (rb.n >= 30 && Math.random() < rb.acc * 0.8) { b.t = now; kept++; } else { b.on = 0; lost++; }
+      // grey never takes the last three, nor more than two in one absence: somebody back after three days still has a city
+      if (on <= 3 || lost >= 2) { b.t = now; continue; }
+      if (rb.n >= 30 && Math.random() < rb.acc * 0.8) { b.t = now; kept++; } else { b.on = 0; lost++; on--; }
     }
-    if (lost || kept) msg(T('El gris ha recuperado ' + lost, 'Grey took back ' + lost) + (kept ? T(' · tu robot salvó ' + kept, ' · your robot saved ' + kept) : ''));
+    if (lost) msg(T('El gris ha recuperado ' + lost, 'Grey took back ' + lost) + (kept ? T(' · tu robot salvó ' + kept, ' · your robot saved ' + kept) : ''));
   }
   function robotMe() { return (M.robot && M.robot.me && safe(() => M.robot.me(), null)) || { n: 0, acc: 0 }; }
 
@@ -412,7 +516,15 @@
   }
   function stepRise(now) {
     rise.u = (now - rise.t) / 1500;
-    if (rise.u >= 1) { const d = rise.done; rise = null; if (d) d(); }
+    if (rise.u < 1) return;
+    const d = rise.done;
+    rise = null;
+    if (d) { try { d(); } catch (x) { report('rise done', x); } }
+  }
+  // gl.js draws the buildings itself (M.opts.drawBuildings false): the style hooks still run for every block each frame
+  function mapPass() {
+    if (M.opts.drawBuildings !== false) { drawMap(); return; }
+    for (const k of M.C.K) blockStyle(k);
   }
   function background() {
     try { return M.bg || '#1c2627'; } catch (e) { report('bg', e); return '#1c2627'; }   // look.js may make M.bg a getter (the sky)
@@ -447,7 +559,7 @@
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = background(); g.fillRect(0, 0, M.W, M.H);
     const under = M.C ? runLayer(M.layers.under, now) : false;   // look.js: shadows, ground marks (below the buildings)
-    if (M.C) { try { drawMap(); } catch (e) { report('map', e); } }
+    if (M.C) { try { mapPass(); } catch (e) { report('map', e); } }
     const lay = M.C ? runLayer(M.layers.map, now) : false;
     const drew = sceneCall(sc, 'draw', g, now);
     const over = runLayer(M.layers.over, now), ui = runLayer(M.layers.ui, now);
@@ -481,7 +593,7 @@
     return best;
   }
   function tapAt(X, Y) {
-    const [x, y] = inv(X, Y + 4), k = nearestBlock(x, y, M.play);
+    const [x, y] = M.inv(X, Y + 4), k = (M.gl && M.gl.pick && M.gl.pick(X, Y)) || nearestBlock(x, y, M.play);
     if (k) tapBlock(k);
     else emit('map:tap', { x, y, X, Y });
   }
@@ -515,7 +627,7 @@
       if (pan.pinch) { zoomTo(pan.z * pinchDist() / (pan.pinch || 1)); return; }
       pan.m = Math.max(pan.m, Math.hypot(e.clientX - pan.X, e.clientY - pan.Y));
       if (pan.m > 8) {
-        const a = inv(pan.X, pan.Y), b = inv(e.clientX, e.clientY);
+        const a = M.inv(pan.X, pan.Y), b = M.inv(e.clientX, e.clientY);
         cam.x = pan.x + a[0] - b[0]; cam.y = pan.y + a[1] - b[1];
         clampCam();
         track(pan);
@@ -624,13 +736,35 @@
     emit('sheet:close', {});
     if (sheetQ.length) { const n = sheetQ.shift(); setTimeout(() => sheet(n[0], n[1], n[2]), 160); }
   }
-  let toastT = 0;
+  // on the map a toast waits for the one before it (each keeps at least 1.5 s; three wait at most, the same words once);
+  // in a duel the newest replaces the old one at once
+  let toastT = 0, toastAt = 0;
+  const toastQ = [];
   function toast(text, ms) {
+    const t = $('toast'), left = toastAt + 1500 - performance.now();
+    if (M.scene === 'duel') toastQ.length = 0;
+    else if (t.classList.contains('mu-open') && (left > 0 || toastQ.length)) {
+      if (t.textContent === text || toastQ.some((q) => q[0] === text)) return;
+      toastQ.push([text, ms]);
+      if (toastQ.length > 3) toastQ.shift();
+      clearTimeout(toastT);
+      toastT = setTimeout(toastNext, Math.max(0, left));
+      return;
+    }
+    toastShow(text, ms);
+  }
+  function toastShow(text, ms) {
     const t = $('toast');
     t.textContent = text;
     t.classList.add('mu-open');
+    toastAt = performance.now();
     clearTimeout(toastT);
-    toastT = setTimeout(() => t.classList.remove('mu-open'), ms || 2400);
+    toastT = setTimeout(toastNext, toastQ.length ? 1500 : ms || 2400);
+  }
+  function toastNext() {
+    const q = toastQ.shift();
+    if (q) toastShow(q[0], q[1]);
+    else $('toast').classList.remove('mu-open');
   }
   function msg(text) { $('msg').textContent = text || ''; }
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -683,8 +817,9 @@
     return { kind: 'grey', nick: T('Gris', 'Grey'), color: '#8d887a', w: [0.5, 0.5, 0.1, 0.9, 0.1, 0.1], pace: null, lvl: 1, boss: !ftue && !!(k && k.lm), ftue };
   }
   function freeBlocks() { return M.play.filter((k) => !own(k) && !blockStyle(k).owner); }
+  // the nearest one nobody holds, else the nearest that is not mine; null = the whole city is mine
   function nearestFree(x, y) {
-    const f = freeBlocks(), l = f.length ? f : M.play;
+    const f = freeBlocks(), l = f.length ? f : M.play.filter((k) => !own(k) && !blockStyle(k).mine);
     let best = null, bd = 1e18;
     for (const k of l) { const m = mid(k), d = Math.hypot(m[0] - x, m[1] - y); if (d < bd) { bd = d; best = k; } }
     return best;
@@ -702,6 +837,7 @@
     } catch (x) { /* offline-first: nothing waits on this */ }
   }
   on('duel:end', (e) => {
+    lateOwner(e);
     if (e.won) { claim(e.k, e); emit('block:won', { k: e.k }); }
     if (e.won && !M.meta) grant(night() ? 40 : 20, 'duel');   // S3's meta.js pays instead once it defines M.meta
     sendResult(e);
@@ -721,15 +857,34 @@
       if (sv.ftue.step === 'map') ftueMap();
     },
   };
+  // the server's map came while the tour's duel ran and somebody holds this block: the win is told as a win against them,
+  // or the server would refuse it («Alguien llegó antes» on the very first block)
+  function lateOwner(e) {
+    if (sv.ftue.step !== 'duel' || !e.won || (e.opp && e.opp.o)) return;
+    const o = M.opp(e.k);
+    if (o && o.o) e.opp = o;
+  }
+  const high = () => { const h = home(); Object.assign(cam, { ...h, z: h.z * 0.35, t: 0.2, r: 0.1 }); return h; };
+  // first.js asks which city is theirs (over the default one, seen from high up), then the tour starts there
+  function ftueStart() {
+    high();
+    kick();
+    if (!(M.first && M.first.where && safe(() => M.first.where(ftueFly), false))) ftueFly();
+  }
+  function tourWords(k) {
+    const o = M.opp(k);
+    if (o.guard) return T('La guarda un guardián. Gánasela.', 'A guardian holds this block. Win it.', 'Um guardião cuida deste quarteirão. Ganhe dele.');
+    if (o.kind === 'robot') return T('Es de ' + o.nick + '. Quítasela.', 'It belongs to ' + o.nick + '. Take it.', 'É de ' + o.nick + '. Tome dele.');
+    return T('Esta manzana es de nadie. Gánala.', 'Nobody owns this block. Win it.');
+  }
   function ftueFly() {
-    const h = home();
-    Object.assign(cam, { ...h, z: h.z * 0.35, t: 0.2, r: 0.1 });
+    const h = high();
     msg(M.cities.name(sv.city));
     fly(h, () => {
-      const k = nearestFree(M.ctr[0], M.ctr[1]);
+      const k = (M.first && safe(() => M.first.first(), null)) || nearestFree(M.ctr[0], M.ctr[1]);
       if (!k) { ftue.done('all'); return; }
       ftue.done('fly');
-      toast(T('Esta manzana es de nadie. Gánala.', 'Nobody owns this block. Win it.'), 2600);
+      toast(tourWords(k), 2600);
       setTimeout(() => duel(k), 900);
     }, 2200);
   }
@@ -742,7 +897,7 @@
   // the build step waits for the end of the capture (duel.js emits 'duel:done' once the camera is back over the city);
   // S3 calls M.ftue.done('build') once a floor is up or its sheet closed
   on('duel:done', (e) => {
-    if (sv.ftue.step === 'duel' && !e.won) { toast(T('Toca una manzana gris', 'Tap a grey block'), 2600); return; }   // lost the first one: try again
+    // the first one lost or left: first.js's line over «Jugar» offers the same block again
     if (sv.ftue.step !== 'build' || !ftueBuildK) return;
     const k = ftueBuildK;
     ftueBuildK = null;
@@ -752,8 +907,8 @@
     }, 400);
   });
   function ftueMap() {
-    toast(T('Toca una manzana gris para ganar otra', 'Tap a grey block to win another'), 3200);
-    ftue.done('map');
+    msg('');
+    ftue.done('map');   // first.js shows the next step over «Jugar»
   }
 
   // ---------------- back, away, minutes, the badge on Inicio ----------------
@@ -769,6 +924,7 @@
     const sc = M.scenes[M.scene];
     if (sc && sc.back && sc.back()) return true;
     if (M.scene !== 'map' && M.scene !== 'sheet') { go('map'); return true; }
+    if (M.first && safe(() => M.first.bye(leave), false)) return true;   // the first week, once a day: what will be waiting
     leave();
     return false;
   }
@@ -776,6 +932,7 @@
     sv.seen = Date.now();
     emit('close', {});
     save();
+    keep();
     if (B && B.close) safe(() => B.close());
   }
   window.goBack = goBack;
@@ -789,7 +946,7 @@
   }
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { hiddenAt = Date.now(); sv.seen = hiddenAt; emit('hide', {}); save(); return; }
+    if (document.hidden) { hiddenAt = Date.now(); sv.seen = hiddenAt; emit('hide', {}); save(); keep(); return; }
     const away = hiddenAt ? Date.now() - hiddenAt : 0;
     hiddenAt = 0;
     emit('resume', { awayMs: away, boot: false });
@@ -820,24 +977,25 @@
 
   // ---------------- the namespace ----------------
   const M = window.M = {
-    T, EN, B, sv, save, saveSoon, on, emit, report, esc, today, night, cc: 'ES',
+    T, EN, PT, lang: LANG, B, sv, save, saveSoon, on, emit, report, esc, today, night, cc: 'ES',
     coins, spend, grant, me, call, after, sfx,
     C: null, play: [], order: [], ctr: [0, 0], cur: null, W: 0, H: 0, bg: '#1c2627', COL,
-    cam, P, Pin, inv, fly, home, boardCam, mid, kick, shade, ease, g, cv,
+    cam, P, Pin, inv, fly, whenMap, home, boardCam, mid, kick, shade, ease, g, cv,
     layers: { under: [], map: [], over: [], ui: [] },
     styleHooks: [], blockStyle, own, claim, unclaim, mine: mineAll, freeBlocks, nearestFree, riseBlock,
     scene: 'map', under: 'map', scenes: { map: mapScene, sheet: {} }, go, tapBlock, duelAt: duel, opp,
     sheet, closeSheet, sheetOpen: () => !!sheetOpt, toast, msg, hud, badge,
     ftue, goBack, leave, setCity,
     cities: defaultCities,
-    opts: { localDecay: true, sendResult: true },
+    opts: { localDecay: true, sendResult: true, drawBuildings: true },
+    proj: null,
     loaded: [],   // the module files that ran, in order (each pushes its name)
     $,
   };
   M.cc = guessCc();
 
   // ---------------- boot: after every module script ran (they are plain scripts after this one) ----------------
-  const MODS = ['rules', 'duel', 'robot', 'world', 'meta', 'look', 'cities', 'money'];
+  const MODS = ['rules', 'duel', 'robot', 'team', 'world', 'meta', 'look', 'first', 'cities', 'towns', 'money', 'calendar', 'share', 'sounds', 'music', 'gl', 'fx', 'props'];
   let booted = false;
   function cityId() {
     try { return sv.city && M.cities.has(sv.city) ? sv.city : M.cities.def(M.cc); } catch (e) { report('cities', e); M.cities = defaultCities; }
@@ -858,10 +1016,9 @@
     sv.seen = Date.now();
     const link = B && B.takeLink ? safe(() => B.takeLink(), null) : null;
     if (link) emit('link', link);   // opened from a push: {kind: 'city_lost' | 'city_night', ...the push data}
-    if (first) ftueFly();
+    if (first) ftueStart();
     else if (sv.ftue.step === 'build') ftue.done('build');
     else if (sv.ftue.step === 'map') ftueMap();
-    else if (sv.ftue.step === 'duel') setTimeout(() => toast(T('Toca una manzana gris', 'Tap a grey block'), 2600), 600);   // left during the first duel
   }
   function boot() {
     $('x').addEventListener('click', () => goBack());
@@ -870,8 +1027,11 @@
     $('top').addEventListener('click', () => M.cities.picker());
     $('go').addEventListener('click', () => {
       if (rise || flight || !M.C) return;
-      const k = nearestFree(cam.x, cam.y);
+      // the first duels, and while the whole city is in view: the block that suits (first.js); else the one looked at
+      const hm = home(), near = Math.hypot(cam.x - hm.x, cam.y - hm.y) < 40, F = M.first;
+      const k = (F && (near || F.wins() < 5) && safe(() => F.pick(), null)) || nearestFree(cam.x, cam.y);
       if (k) duel(k);
+      else M.cities.picker();   // the whole city is mine: another one
     });
     size();
     for (const m of MODS) if (!M.loaded.includes(m) && !M[m]) report('module ' + m + ' did not load', new Error(m));

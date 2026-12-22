@@ -5,6 +5,40 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Teselo</title>
 <link rel="stylesheet" href="mundo.css">
+<style>
+/* first.js: the next step over «Jugar», and the parts of the map a new player has not reached yet */
+.fi-nx { left: 12px; right: 12px; bottom: calc(92px + env(safe-area-inset-bottom)); max-width: 440px; margin: 0 auto; height: 46px; display: none; align-items: center; gap: 8px; padding: 0 14px 3px 8px; text-align: left;
+  border-radius: var(--mu-pill); font-family: var(--mu-fd); font-size: var(--mu-f-s); line-height: 1.1; color: var(--mu-ink);
+  background: linear-gradient(var(--mu-cream-l), var(--mu-cream-m) 85%); box-shadow: inset 0 0 0 2px var(--mu-gold), inset 0 -4px 0 var(--mu-gold), 0 8px 14px -8px rgba(0, 0, 0, .6); }
+.fi-on.mu-s-map .fi-nx { display: flex; }
+.fi-nx:active { transform: translateY(3px); }
+.fi-im { flex: none; width: 34px; height: 34px; object-fit: contain; }
+.fi-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.fi-n { flex: none; font-weight: 400; color: var(--mu-title); }
+.fi-c { flex: none; display: flex; align-items: center; gap: 4px; font-style: normal; color: var(--mu-gold-d); }
+.fi-c:empty, .fi-n:empty { display: none; }
+.fi-c::after { content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--mu-coin); box-shadow: inset 0 0 0 1.5px var(--mu-gold-d); }
+.fi-on .mu-rules { bottom: calc(146px + env(safe-area-inset-bottom)); }
+.fi-on .mu-ui .gl-tog { bottom: calc(190px + env(safe-area-inset-bottom)); }
+.me-week .me-gf, .me-week .me-sw { width: 26px; height: 26px; margin: 3px 0 0; object-fit: contain; border-radius: 6px; }
+.me-stats { grid-template-columns: repeat(2, 1fr) !important; }
+.me-to { font-style: normal; color: var(--mu-green); }
+.me-to::before { content: " \2192 "; opacity: .6; }
+.me-fc:empty { display: none; }
+.fi-cy { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 4px; }
+.fi-cy .fi-ct { flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 104px; margin: 0; padding: 8px 4px; font-size: var(--mu-f-s); line-height: 1.1; text-align: center; color: var(--mu-ink);
+  background: linear-gradient(var(--mu-cream-l), var(--mu-cream-m) 85%); box-shadow: inset 0 0 0 2px var(--mu-gold), inset 0 -4px 0 var(--mu-gold); }
+.fi-cy img { width: 64px; height: 64px; object-fit: contain; }
+.fi-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+.fi-row img { flex: none; width: 48px; height: 48px; object-fit: contain; }
+.fi-row div { display: flex; flex-direction: column; }
+.fi-row b { font-family: var(--mu-fd); font-weight: 400; font-size: var(--mu-f); line-height: 1.2; color: var(--mu-title); }
+.fi-row small { font-size: var(--mu-f-s); opacity: .75; }
+.fi-no-album .mu-rb-album, .fi-no-missions .mu-rb-missions, .fi-no-robot .mu-rb-robot, .fi-no-pass .mu-rb-pass, .fi-no-shop .mu-rb-shop,
+.fi-no-season .mu-rb-season, .fi-no-bell .mu-rb-bell, .fi-no-team .mu-rb-team, .fi-no-rules .mu-rules, .fi-no-gl .gl-tog:not(.gl-now), .fi-no-event .mo-ev,
+.fi-more .mu-rb-robot, .fi-more .mu-rb-album, .fi-more .mu-rb-missions, .fi-more .mu-rb-pass, .fi-more .mu-rb-shop,
+.fi-fold .mu-rb-bell, .fi-fold .mu-rb-season, .fi-fold .mu-rb-team, .fi-no-feed .wo-feed, .fi-no-season .wo-lg { display: none !important; }
+</style>
 </head>
 <body class="mu-s-map">
 <canvas id="v"></canvas>
@@ -25,10 +59,20 @@
 <script src="rules.js"></script>
 <script src="duel.js"></script>
 <script src="robot.js"></script>
+<script src="team.js"></script>
 <script src="world.js"></script>
 <script src="meta.js"></script>
 <script src="look.js"></script>
+<script src="first.js"></script>
 <script src="cities.js"></script>
+<script src="towns.js"></script>
 <script src="money.js"></script>
+<script src="calendar.js"></script>
+<script src="share.js"></script>
+<script src="sounds.js"></script>
+<script src="music.js"></script>
+<script src="gl.js"></script>
+<script src="fx.js"></script>
+<script src="props.js"></script>
 </body>
 </html>

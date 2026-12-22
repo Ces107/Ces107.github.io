@@ -1,8 +1,8 @@
 // Teselo 1.5.0 «Ciudad», S8 money + live ops: the city's HQ config, its ad moments (interstitial cadence, rewarded
 // placements), the city offer sheet, the funnel analytics and the weekend «Asalto» (server: gamekit-api app/city_events.py).
 // Journal and numbers: coord/v140/S8-money.md.
-// Retention first: no interstitial on the player's first city day, never in the FTUE, never inside a duel, 90 s apart and
-// only from the 2nd duel of a session. Nothing here is read by the duel: paying never changes an opponent. The base game's
+// Retention first: on the player's first city day only from the 5th duel (none on the install day), never in the FTUE,
+// never inside a duel, never for a duel nobody played, and only from the 2nd duel of a session. Nothing here is read by the duel: paying never changes an opponent. The base game's
 // rules stay in force through the bridge: «Sin anuncios» = no interstitial and every ▶ paid at once with no video
 // (ads.js instant mode), the game's own caps and gaps; a player without ad consent gets the city offer sheet in the
 // interstitial's slot (the base game's house card), with the same caps.
@@ -11,15 +11,27 @@
   const M = window.M;
   if (!M) return;
   if (M.loaded) M.loaded.push('money');
-  const T = (es, en) => M.T(es, en);
+  const T = (es, en, pt) => M.T(es, en, pt);
   const GAME = 'teselo';
 
   // ---------- the numbers (every one is an HQ key: city.money.<path>, see the journal's key list) ----------
   const cfg = {
-    inter: { on: true, from: 2, gap: 90, firstDay: false },   // from = duels of this session before one; gap s; firstDay true = day 1 too
-    rw: { floor: 1, floorTop: 3, boost: 1, coins: 2, coinsN: 60 },   // a day: free floors by ▶ (up to floor floorTop), night boosts, coin ▶ of +coinsN
-    offer: { on: true, perDay: 2, gapMin: 10, first: true },   // the city offer sheet: a day, minutes apart; first = the first «no coins» always
-    boost: { on: true, tries: 2, from: 18, to: 3 },   // the night boost: +tries attacks tonight, offered from:00 to to:00 local
+    // from = duels of this session before one; gap s; perDay = the most a day; day1From = from which duel of the first city day
+    // (0 = none that day). The game's floors stay on top (ads.js: 3 games and 4 min between two, 60 s after a ▶, 90 s after
+    // launch) and HQ's ads.intensity scales gap and perDay (retain.js cityWhy): at 0.5 = 180 s and 4 a day.
+    // day0From = from which duel of the INSTALL day (0 = none that day, as shipped: an HQ experiment, not a default);
+    // inRun = inside a street run, from which of its blocks on the green button may open one (0 = only when the run ends);
+    // noAdsAfter = after the nth interstitial of a day the next slot is the «Sin anuncios» card (0 = never), every noAdsDays;
+    // noAdsRw = or after the nth ▶ video of the day (the same product pays every ▶ at once)
+    inter: { on: true, from: 2, gap: 90, perDay: 8, day1From: 5, day0From: 0, inRun: 2, noAdsAfter: 2, noAdsRw: 4, noAdsDays: 3 },
+    // a day: free floors by ▶ (up to floor floorTop), night boosts, coin ▶ of +coinsN. rescues = «15 s más» in one duel;
+    // rescuesFree = a day for a player whose ▶ has no video (else «Sin esperas» would win any block by tapping)
+    rw: { floor: 1, floorTop: 3, boost: 1, coins: 2, coinsN: 60, rescues: 1, rescuesFree: 5 },
+    // the city offer sheet: a day, minutes apart. Out of coins is the answer to the player's own tap: no daily count, only
+    // shortGap s apart (first = the first one always); passAt = the pass tier whose reach
+    // offers the premium row once that week (0 = never), and once more in the pass's last passLastH hours (0 = never)
+    offer: { on: true, perDay: 3, gapMin: 8, first: true, shortGap: 45, passAt: 5, passLastH: 30 },
+    boost: { on: true, tries: 2, hours: 8 },   // the night boost: +tries attacks in the next war, offered in the last `hours` before it
     ev: { on: true, pollMin: 5, rent: 2 },   // the weekend «Asalto»: live refresh, rent multiplier while it runs
     session: { gapMin: 5 },   // minutes away that start a new session
   };
@@ -167,7 +179,8 @@
   }
   function get(key, def) {   // any module: M.money.get('city.x.y', 3) = HQ's value of a key nobody declared, else def
     const v = flatAll()[key];
-    return v !== undefined && typeof v === typeof def ? v : def;
+    if (v === undefined) return def;
+    return def === null || def === undefined || typeof v === typeof def ? v : def;   // no default: whatever HQ set (city.pass.price.<cc>)
   }
 
   // ---------- the bridge's ads (S1's ui.js; each piece optional: an older bridge keeps 1.4.0's behaviour) ----------
@@ -181,6 +194,14 @@
     if (!B || !B.rewarded) return false;
     if (!B.rewardedState) return true;
     return safe(() => B.rewardedState('city_' + place), 'ready') !== 'off';
+  }
+  // « ▶» after a button's words, only for a player who will see a video («Sin esperas», the starter's days and the Club pay at once)
+  const play = () => (adsInfo().instant ? '' : ' ▶');
+  // «15 s más» on a lost duel that was already carried on `cont` times
+  function canRescue(cont) {
+    const B = M.B;
+    if (!B || !B.rewarded || (Number(cont) || 0) >= cfg.rw.rescues) return false;
+    return !adsInfo().instant || dayN('rescue') < cfg.rw.rescuesFree;
   }
   function rewarded(place, cb) {
     const B = M.B;
@@ -207,8 +228,13 @@
       if (typeof f === 'function') Object.defineProperty(w, k, { value: f.bind(raw), enumerable: true, writable: true });
       else Object.defineProperty(w, k, { get: () => raw[k], enumerable: true });
     }
-    w.rewarded = (cb, place) => raw.rewarded((ok) => {
-      if (ok) M.emit('city:ad', { kind: 'r' });
+    w.rewarded = (cb, place) => raw.rewarded((ok, why) => {
+      if (ok) {
+        M.emit('city:ad', { kind: 'r' });
+        if (!place || place === 'city_rescue') dayBump('rescue');
+        if (!adsInfo().instant) dayBump('video');
+      }
+      else if (why === 'nofill' || why === 'timeout') M.toast(T('Ahora no hay anuncios', 'No ads right now', 'Sem anúncios agora'), 2200);   // the game's own toast is under this frame
       if (typeof cb === 'function') cb(ok);
     }, place);
     M.B = w;
@@ -216,54 +242,115 @@
 
   // ---------- interstitial cadence ----------
   let sess = { duels: 0, t0: Date.now() }, lastSlot = 0;
-  function interWhy() {
+  // the duel just finished: an interstitial only after a duel that was played (duel:end with moves; quitting with back
+  // before a move sends no duel:end) and never after a run of 3+ lost duels in a row
+  let lastEnd = null, lossRun = 0;
+  const END_MS = 600000, LOSS_RUN = 3;
+  function interWhy(atResult) {
     const s = S();
     if (!cfg.inter.on) return 'off';
     if (!ftueDone()) return 'ftue';
-    if (!cfg.inter.firstDay && s.d0 === M.today()) return 'day1';
+    if (s.d0 === M.today() && (cfg.inter.day1From <= 0 || (s.d0n || 0) < cfg.inter.day1From)) return 'day1';
     if (sess.duels < cfg.inter.from) return 'early';
+    if (!lastEnd || Date.now() - lastEnd.t > END_MS || lastEnd.moves <= 0) return 'noplay';
+    if (lossRun >= LOSS_RUN) return 'losses';
     if (Date.now() - s.ia < cfg.inter.gap * 1000) return 'gap';
-    if (M.scene === 'duel' || M.cur) return 'duel';
+    if (!atResult && (M.scene === 'duel' || M.cur)) return 'duel';
     return '';
   }
-  // -> Promise<shown> | null (API.md M.after)
-  function interSlot() {
+  // day0: the install day's slot is free for who has played day0From duels (the game's own gate, retain.js, holds that day)
+  const interRules = () => ({ perDay: cfg.inter.perDay, gapMs: cfg.inter.gap * 1000, day0: cfg.inter.day0From > 0 && (S().d0n || 0) >= cfg.inter.day0From });
+  // the first-party card in an interstitial's place (bridge houseCard: «Sin anuncios», the starter pack, the Club): for a
+  // player who gave no ad consent, and once in a while «Sin anuncios» right after the ads it removes. -> Promise<shown>
+  function houseCard(kind) {
+    const B = M.B;
+    if (!B || !B.houseCard) return kind ? Promise.resolve(false) : Promise.resolve(offer('slot'));   // an older bridge: the city's own sheet
+    return Promise.resolve(safe(() => B.houseCard({ ...interRules(), kind: kind || '' }), false)).then((ok) => {
+      if (ok) track('inter', { k: kind || 'card' });
+      return !!ok;
+    }, () => false);
+  }
+  function noAdsDue() {
+    const n = cfg.inter.noAdsAfter, v = cfg.inter.noAdsRw, s = S(), B = M.B;
+    return ((n > 0 && (day().inter || 0) >= n) || (v > 0 && dayN('video') >= v)) && !!(B && B.houseCard) && Date.now() - (s.na || 0) > cfg.inter.noAdsDays * 864e5;
+  }
+  // a break the player's own tap opens (a result's «Seguir», «Siguiente manzana», «Otra vez»): fn runs when the ad has
+  // closed, or at once without one. run = blocks played in the street run that goes on (none: no run, or it ends here)
+  function breakThen(fn, run) {
+    let went = false;
+    const go = () => { if (!went) { went = true; fn(); } };
+    const held = run > 0 && (cfg.inter.inRun <= 0 || run < cfg.inter.inRun);
+    const p = held ? null : safe(() => interSlot(true), null);
+    lastEnd = null;   // this duel's break is over: nothing opens later over the map
+    if (p) p.then(go, go);
+    else go();
+  }
+  // -> Promise<shown> | null (API.md M.after). atResult = asked from a result's button, before the map is back
+  function interSlot(atResult) {
     const now = Date.now();
     if (now - lastSlot < 3000) return null;   // duel.js calls M.after right after 'duel:done': one slot
     lastSlot = now;
-    if (interWhy()) return null;
+    if (interWhy(atResult === true)) return null;
+    lastEnd = null;   // one slot per played duel
     const a = adsInfo(), B = M.B;
     if (a.noAds || a.instant || !B) return null;   // «Sin anuncios», the starter's days, the Club: no interstitial, no card
-    S().ia = now;
-    M.saveSoon();
-    if (a.noConsent) {
-      track('inter', { k: 'card' });
-      return Promise.resolve(offer('slot'));
+    if (a.noConsent && !a.formDue) return houseCard('').then(book);
+    if (noAdsDue()) {
+      return houseCard('noads').then((ok) => {
+        if (!ok) return askInter(B);   // nothing to sell here, or the slot is not due yet
+        S().na = Date.now();
+        return book(true);
+      });
     }
+    return askInter(B);
+  }
+  const book = (shown) => { if (shown) { S().ia = Date.now(); M.saveSoon(); } return !!shown; };   // the gap counts from a shown one
+  function askInter(B) {
     track('inter', { k: 'ask' });
     const fn = B.interstitial || B.after;
-    const r = fn ? safe(() => fn.call(B), null) : null;
+    const r = fn ? safe(() => fn.call(B, interRules()), null) : null;
     if (!r || typeof r.then !== 'function') return null;
     return r.then((shown) => {
-      if (shown) { track('inter', { k: 'shown' }); M.emit('city:ad', { kind: 'i' }); }
-      return !!shown;
+      if (shown) { day().inter = (day().inter || 0) + 1; track('inter', { k: 'shown' }); M.emit('city:ad', { kind: 'i' }); }
+      return book(shown);
     }, () => false);
   }
-  // a city duel is a game for the ads layer's «games between interstitials» floor (ads.js levelEnded), as a level is
-  // the game's own per-game hooks (S1's bridge): the ads floor, and a won duel grows the Hucha like a won level
+  // the game's own per-game hooks (S1's bridge): a city duel is a game for the ads layer's «games between interstitials»
+  // floor (ads.js levelEnded), as a level is, and a won one grows the Hucha like a won level
   function duelEnded(won) { const B = M.B; if (B && B.duelEnded) safe(() => B.duelEnded({ won: !!won })); }
 
   // ---------- the city offer sheet: the game's shop (coins, «Sin anuncios», the starter pack) + a coin ▶ ----------
   const WHY = {
-    short: (o) => [T('Te faltan ' + fmt(o.need) + ' monedas', fmt(o.need) + ' coins short'), T('Hay monedas en la Tienda, o mira un anuncio corto.', 'Get coins in the Shop, or watch a short ad.')],
-    lost: (o) => [T('Te han quitado ' + o.name, o.name + ' was taken'), T('Gana el duelo y vuelve a ser tuya. Las plantas se pagan con monedas.', 'Win the duel and it is yours again. Floors are paid in coins.')],
-    album: () => [T('Ciudad completa', 'City complete'), T('En la próxima ciudad, las plantas también se pagan con monedas.', 'In the next city, floors cost coins too.')],
+    short: (o) => [T('Te faltan ' + fmt(o.need) + ' monedas', fmt(o.need) + ' coins short'), ''],
+    lost: (o) => [T('Te han quitado ' + o.name, o.name + ' was taken', 'Tomaram ' + o.name + ' de você'), T('Gana el duelo y vuelve a ser tuya.', 'Win the duel and it is yours again.', 'Vença o duelo e ela volta a ser sua.') +
+      (insurable() ? ' ' + T('Con el seguro, una manzana que te quitan conserva sus plantas.', 'With the insurance, a block you lose keeps its floors.', 'Com o seguro, um quarteirão perdido mantém os andares.') : '')],
+    album: () => [T('Ciudad completa', 'City complete', 'Cidade completa'), T('Hay más ciudades por conquistar.', 'There are more cities to win.', 'Há mais cidades para conquistar.')],
+    pass: (o) => [T('Nivel ' + o.tier + ' del pase', 'Pass tier ' + o.tier, 'Nível ' + o.tier + ' do passe'), passPrizes() || T('Con el premium cobras ahora los ' + o.tier + ' premios de abajo, y los siguientes hasta el lunes.',
+      'Premium pays the ' + o.tier + ' prizes of the bottom row now, and the next ones until Monday.', 'Com o premium você recebe agora os ' + o.tier + ' prêmios de baixo, e os próximos até segunda-feira.')],
     slot: () => [T('Tienda', 'Shop'), T('Packs de monedas y «Sin anuncios».', 'Coin packs and «No ads».')],
   };
+  // what the premium row pays at once for the tiers already reached: «3 plantas gratis, 1 tejado y 171 monedas» (meta.js
+  // premium().now = {voucher, roof, face, flag, slot, title: how many, coins: the sum}); '' without it
+  const PRIZE = [['roof', 'tejado', 'tejados', 'roof', 'roofs', 'telhado', 'telhados'], ['face', 'cara de robot', 'caras de robot', 'robot face', 'robot faces', 'rosto de robô', 'rostos de robô'],
+    ['voucher', 'planta gratis', 'plantas gratis', 'free floor', 'free floors', 'andar grátis', 'andares grátis'], ['flag', 'bandera', 'banderas', 'flag', 'flags', 'bandeira', 'bandeiras'],
+    ['coins', 'moneda', 'monedas', 'coin', 'coins', 'moeda', 'moedas']];
+  function passPrizes() {
+    const p = M.meta && M.meta.premium ? safe(() => M.meta.premium(), null) : null, now = p && p.now, out = [];
+    if (!now) return '';
+    for (const x of PRIZE) {
+      const n = Number(now[x[0]]) || 0, w = n === 1 ? 1 : 2;
+      if (n > 0) out.push(fmt(n) + ' ' + T(x[w], x[w + 2], x[w + 4]));
+    }
+    if (!out.length) return '';
+    const last = out.pop(), list = out.length ? out.join(', ') + T(' y ', ' and ', ' e ') + last : last;
+    return T('El premium te da ahora ' + list + '. Y un premio más por nivel hasta el lunes.', 'Premium gives you ' + list + ' now. And one more prize a tier until Monday.',
+      'O premium te dá agora ' + list + '. E mais um prêmio por nível até segunda-feira.');
+  }
   function offerOk(why) {
     const s = S(), D = day();
     if (!cfg.offer.on || !ftueDone() || M.scene === 'duel' || M.cur) return false;
-    if (why === 'short' && cfg.offer.first && !s.short1) return true;   // the first time out of coins: always
+    if (why === 'lost' && M.first && M.first.days() < 4) return false;   // R3 first: the first days the war report's «Venganza» is enough
+    if (why === 'short') return (cfg.offer.first && !s.short1) || Date.now() - (s.sa || 0) >= cfg.offer.shortGap * 1000;
     return D.offers < cfg.offer.perDay && Date.now() - s.oa >= cfg.offer.gapMin * 60000;
   }
   function coinAdOk() { return cfg.rw.coinsN > 0 && dayN('coins') < cfg.rw.coins && rwOk('coins'); }
@@ -279,38 +366,69 @@
     });
   }
   // the game's own «Te faltan monedas» sheet when there is a shortfall (its top row = the starter pack while that window is
-  // live: the first-purchase moment), else its shop
+  // live: the first-purchase moment), else its shop. The sheet reads «have / price»: it gets the price, not the shortfall
   function toShop(why, o) {
     const B = M.B, need = o && o.need;
-    if (need > 0 && B && B.needCoins && safe(() => B.needCoins(need, 'city_' + why), false)) return;
-    if (B && B.shop) B.shop();
+    if (need > 0 && B && B.needCoins && safe(() => B.needCoins(M.coins() + need, 'city_' + why), false)) return true;
+    // no shortfall (the shop's own «Comprar monedas»): the packs too, over the city; the game's shop closes the city
+    if (B && B.needCoins && safe(() => B.needCoins(M.coins() + 1, 'city_' + why), false)) return true;
+    if (!B || !B.shop) return false;
+    B.shop();
+    return true;
+  }
+  // any module, a tap on something it cannot pay: straight to the packs (price = what it costs, 0 = nothing in particular)
+  function buy(price, why) {
+    const need = Math.max(1, Math.ceil(price - M.coins()));
+    track('click', { k: String(why || 'buy').slice(0, 9) + ':buy' });
+    return toShop(why || 'buy', { need });
+  }
+  // meta.js «Seguro»: a taken block keeps its floors for some days
+  function insurable() { return !!(M.meta && M.meta.upgrade && M.meta.openShop && safe(() => M.meta.upgrade('ins'), 1) <= 0); }
+  // «▶» and the video only for a player who will see one («Sin esperas», the starter's days and the Club are paid at once)
+  const adWord = () => (adsInfo().instant ? T('Gratis', 'Free', 'Grátis') : T('Ver anuncio', 'Watch an ad', 'Ver anúncio') + ' ▶');
+  const btn = (a, b) => '<span>' + a + '</span>' + (b ? '<span>' + b + '</span>' : '');
+  // the buttons of each moment, best first: what the player wanted, then coins, then the way out
+  const click = (why, k) => track('click', { k: why + ':' + k });
+  const goBtn = (why, text, api, fn) => (api ? [[text, 'g', () => { click(why, 'go'); fn(); }]] : []);
+  function lostButtons(o) {
+    const out = goBtn('lost', T('Recuperarla', 'Take it back', 'Recuperar'), o.k && M.duelAt, () => M.duelAt(o.k));
+    if (insurable()) out.push([T('Ver el seguro', 'See the insurance', 'Ver o seguro'), '', () => { click('lost', 'ins'); M.meta.openShop(); }]);
+    return out;
+  }
+  function coinButtons(why, o) {
+    const fa = o.floor ? floorButton(o.floor) : null, out = fa ? [fa] : [];
+    if (coinAdOk()) out.push([btn(adWord(), '+' + fmt(cfg.rw.coinsN) + ' ' + COIN), fa ? '' : 'g', () => coinAd(why)]);
+    if (M.B && M.B.shop) out.push([why === 'short' ? T('Comprar monedas', 'Buy coins', 'Comprar moedas') : T('Tienda', 'Shop', 'Loja'), out.length ? '' : 'g', () => { click(why, 'shop'); toShop(why, o); }]);
+    return out;
+  }
+  function offerButtons(why, o) {
+    if (why === 'pass') return goBtn(why, T('Ver el pase', 'See the pass', 'Ver o passe'), M.meta && M.meta.openPass, () => M.meta.openPass());
+    if (why === 'album') return goBtn(why, T('Elegir ciudad', 'Choose a city', 'Escolher cidade'), M.cities && M.cities.picker, () => M.cities.picker());
+    return why === 'lost' ? lostButtons(o) : coinButtons(why, o);
   }
   function offer(why, o) {
     if (!offerOk(why)) return false;
-    const B = M.B, shop = !!(B && B.shop), ad = coinAdOk(), s = S(), D = day();
-    if (!shop && !ad) return false;
-    const t = WHY[why](o || {});
-    const buttons = [
-      shop ? ['<span>' + T('Tienda', 'Shop') + '</span>', '', () => { track('click', { k: why + ':shop' }); toShop(why, o); }] : null,
-      ad ? ['<span>' + T('Ver anuncio', 'Watch an ad') + ' ▶</span><span>+' + fmt(cfg.rw.coinsN) + ' ' + COIN + '</span>', 'g', () => coinAd(why)] : null,
-      [T('Ahora no', 'Not now'), 'w', () => track('click', { k: why + ':no' })],
-    ];
-    M.sheet('<div class="mo"><h2>' + M.esc(t[0]) + '</h2><p>' + M.esc(t[1]) + '</p></div>', buttons, { queue: true, cls: 'mo-sheet' });
-    if (why === 'short') s.short1 = s.short1 || Date.now();
-    D.offers++;
-    s.oa = Date.now();
+    const q = o || {}, s = S(), D = day(), buttons = offerButtons(why, q);
+    if (!buttons.length) return false;
+    const t = WHY[why](q);
+    buttons.push([T('Ahora no', 'Not now', 'Agora não'), 'w', () => track('click', { k: why + ':no' })]);
+    M.sheet('<div class="mo"><h2>' + M.esc(t[0]) + '</h2>' + (t[1] ? '<p>' + M.esc(t[1]) + '</p>' : '') + '</div>', buttons, { queue: true, cls: 'mo-sheet' });
+    if (why === 'short') { s.sa = Date.now(); s.short1 = s.short1 || s.sa; }
+    else { D.offers++; s.oa = Date.now(); }
     M.saveSoon();
     track('offer', { k: why, n: o && o.need });
     return true;
   }
   // out of coins: core's M.spend said no (a floor, a robot chip ...)
+  let lastTap = null;   // the block whose sheet is open: a floor that cannot be paid offers today's free one on it
   const baseSpend = M.spend;
   M.spend = function (n, why) {
     const ok = baseSpend(n, why);
     if (!ok && n > 0) {
       const need = Math.max(1, Math.round(n - M.coins()));
       track('short', { k: String(why || '').slice(0, 10), n: need });
-      setTimeout(() => offer('short', { need }), 0);
+      const floor = why === 'floor' ? lastTap : null;
+      setTimeout(() => offer('short', { need, floor }), 0);
     }
     return ok;
   };
@@ -341,24 +459,31 @@
   function floorButton(k, after) {
     const kk = kOf(k);
     if (!canFloorAd(kk)) return null;
-    return ['<span>' + T('Planta gratis', 'Free floor') + ' ▶</span><span>' + T('1 al día', '1 a day') + '</span>', 'g', () => floorAd(kk, (ok) => {
+    return [btn(T('Planta gratis', 'Free floor', 'Andar grátis') + play(), T(cfg.rw.floor + ' al día', cfg.rw.floor + ' a day', cfg.rw.floor + ' por dia')), 'g', () => floorAd(kk, (ok) => {
       if (ok) M.toast(T('Planta construida', 'Floor built'));
       if (after) after(ok);
     })];
   }
-  // the same for S7's robot page: tonight's +N attacks
-  function boostButton(after) {
-    if (!canBoost()) return null;
-    return ['<span>' + T('Esta noche', 'Tonight') + ' ▶</span><span>+' + cfg.boost.tries + ' ' + T('ataques', 'attacks') + '</span>', 'g', () => boost((ok) => { if (after) after(ok); })];
+  // the next robot war, ms: one moment for the whole world (city_world.py WAR_HOUR, 03:00 UTC): 04:00 in Spain, 21:00 the
+  // evening before in Mexico. The server says it (boost.at); an older server: the next 03:00 UTC
+  const WAR_UTC = 3 * 36e5, DAY_MS = 864e5;
+  function warAt() {
+    const now = Date.now(), at = Number(S().srv.at) || 0;
+    if (at > now && at - now <= DAY_MS) return at;
+    return (Math.floor((now - WAR_UTC) / DAY_MS) + 1) * DAY_MS + WAR_UTC;
   }
-  const boostHours = () => {
-    const h = new Date().getHours();
-    return cfg.boost.from <= cfg.boost.to ? h >= cfg.boost.from && h < cfg.boost.to : h >= cfg.boost.from || h < cfg.boost.to;
-  };
+  const warTime = () => new Date(warAt()).toLocaleTimeString(M.EN ? 'en' : 'es', { hour: '2-digit', minute: '2-digit' });
+  // the boost is for the next war only: offered in its last hours, never a day ahead
+  const boostHours = () => { const left = warAt() - Date.now(); return left > 6e4 && left <= cfg.boost.hours * 36e5; };
+  // the same for S7's robot page: the next war's +N attacks
+  function boostButton(after) {
+    if (!canBoost() || !boostHours()) return null;
+    return ['<span>' + T('A las ', 'At ', 'Às ') + warTime() + play() + '</span><span>+' + cfg.boost.tries + ' ' + T('ataques', 'attacks') + '</span>', 'g', () => boost((ok) => { if (after) after(ok); })];
+  }
   function ownsAny() { const m = M.mine ? M.mine() : null; return !!m && Object.keys(m).some((i) => m[i] && m[i].on); }
   function canBoost() {
     const s = S();
-    return cfg.boost.on && !!s.srv.boost && ownsAny() && dayN('boost') < cfg.rw.boost && s.srv.night !== true && rwOk('boost');
+    return cfg.boost.on && !!s.srv.boost && ownsAny() && dayN('boost') < cfg.rw.boost && s.srv.night !== warAt() && rwOk('boost');
   }
   function sendBoost() {
     const q = S().bq;
@@ -366,7 +491,7 @@
     M.call('POST', '/v1/city/event/boost', { city: q.city }).then((j) => {
       const s = S();
       s.bq = null;
-      if (j && j.ok) s.srv.night = true;
+      if (j && j.ok) s.srv.night = warAt();   // boosted: which war
       M.saveSoon();
     }, () => { /* offline: kept in bq, sent with the next live refresh */ });
   }
@@ -376,22 +501,24 @@
         dayBump('boost');
         S().bq = { city: cityId(), t: Date.now() };
         sendBoost();
-        M.toast(T('Esta noche tu robot ataca ' + cfg.boost.tries + ' veces más', 'Tonight your robot attacks ' + cfg.boost.tries + ' more times'), 3000);
+        M.toast(T('A las ' + warTime() + ' tu robot ataca ' + cfg.boost.tries + ' veces más', 'At ' + warTime() + ' your robot attacks ' + cfg.boost.tries + ' more times', 'Às ' + warTime() + ' seu robô ataca mais ' + cfg.boost.tries + ' vezes'), 3000);
       }
       if (done) done(ok);
     });
   }
   function boostHtml() {
     const base = S().srv.base || 3;
-    return '<div class="mo"><h2>' + T('Tu robot esta noche', 'Your robot tonight') + '</h2><p>' +
-      T('Cada noche ataca hasta ' + base + ' manzanas. Con un anuncio, ' + cfg.boost.tries + ' más.', 'Each night it attacks up to ' + base + ' blocks. With an ad, ' + cfg.boost.tries + ' more.') + '</p></div>';
+    const free = adsInfo().instant, n = base + cfg.boost.tries, at = warTime();
+    return '<div class="mo"><h2>' + T('Tu robot ataca a las ' + at, 'Your robot attacks at ' + at, 'Seu robô ataca às ' + at) + '</h2><p>' +
+      T('Va a por ' + base + ' manzanas. ' + (free ? 'Puede ir a por ' : 'Con un anuncio, a por ') + n + '.', 'It goes for ' + base + ' blocks. ' + (free ? 'It can go for ' : 'With an ad, for ') + n + '.',
+        'Vai atrás de ' + base + ' quarteirões. ' + (free ? 'Pode ir atrás de ' : 'Com um anúncio, de ') + n + '.') + '</p></div>';
   }
   function offerBoost() {
-    if (!canBoost() || !boostHours() || !ftueDone() || M.sheetOpen() || S().al.boost === M.today()) return;
+    if (!canBoost() || !boostHours() || !ftueDone() || M.scene !== 'map' || M.sheetOpen() || S().al.boost === M.today()) return;
     S().al.boost = M.today();
     track('offer', { k: 'boost' });
     M.sheet(boostHtml(), [
-      [T('Ver anuncio', 'Watch an ad') + ' ▶', 'g', () => boost()],
+      [adWord(), 'g', () => boost()],
       [T('Ahora no', 'Not now'), 'w', () => track('click', { k: 'boost:no' })],
     ], { queue: true, cls: 'mo-sheet' });
   }
@@ -418,8 +545,10 @@
     let h = Math.max(0, t1 - t0) / 36e5;
     const x = evX();
     if (x <= 1) return h;
+    const seen = new Set();
     for (const e of [S().ev, S().last]) {
-      if (!e || e.city !== cityId() || !Number.isFinite(e.starts) || !Number.isFinite(e.ends)) continue;
+      if (!e || seen.has(e.id) || e.city !== cityId() || !Number.isFinite(e.starts) || !Number.isFinite(e.ends)) continue;
+      seen.add(e.id);   // the running one and the last one can be the same event (a phone offline since it ended)
       const a = Math.max(t0, e.starts), b = Math.min(t1, e.ends);
       if (b > a) h += ((b - a) / 36e5) * (x - 1);
     }
@@ -458,6 +587,12 @@
     return '<ol class="mo-top">' + top.map((x, i) => '<li' + (x.me ? ' class="mo-me"' : '') + '><span>' + fmt(x.rank || i + 1) + '</span><b>' +
       M.esc(topName(x)) + '</b><i>' + fmt(Number(x.wins) || 0) + '</i></li>').join('') + '</ol>';
   }
+  function rentWord() {   // from the number in force (HQ city.money.ev.rent), never a fixed «doble»
+    const x = evX(), n = String(Math.round(x * 100) / 100);
+    if (x <= 1) return '.';
+    if (x === 2) return T(': el alquiler vale el doble.', ': rent counts double.', ': o aluguel vale o dobro.');
+    return T(': el alquiler vale ×' + n + '.', ': rent counts ×' + n + '.', ': o aluguel vale ×' + n + '.');
+  }
   function evSheet() {
     const e = evNow();
     if (!e) return;
@@ -468,7 +603,8 @@
       : T('Meta conseguida. El premio llega al terminar.', 'Goal reached. The prize comes when it ends.');
     const when = e.theme ? T('Estos días', 'These days') : T('Fin de semana', 'Weekend');
     M.sheet('<div class="mo">' + evArt(e) + '<h2>' + M.esc(evName(e)) + '</h2><p>' +
-      when + T(': el alquiler vale el doble. Cada duelo ganado aquí, de cualquier jugador, suma.', ': rent counts double. Every duel won here, by any player, counts.') + '</p><p>' +
+      when + rentWord() + T(' Cada duelo ganado aquí, de cualquier jugador, suma.', ' Every duel won here, by any player, counts.', ' Cada duelo vencido aqui, de qualquer jogador, conta.') + '</p>' +
+      (e.theme && e.theme.gene && M.rules && M.rules.name ? '<p>' + M.esc(M.rules.name(e.theme.gene) + T(' en cada duelo de esta ciudad.', ' in every duel of this city.', ' em cada duelo desta cidade.')) + '</p>' : '') + '<p>' +
       goal + '</p><p>' + T('Si se llega, ' + fmt(e.prize) + ' monedas para cada jugador que haya ganado un duelo.', 'If it is reached, ' + fmt(e.prize) + ' coins for each player who won a duel.') + '</p><p class="mo-sub">' +
       T('Tus duelos: ', 'Your duels: ') + fmt(e.mine || 0) + ' · ' + T('termina el ', 'ends ') + M.esc(evEnds(e)) + '</p>' + evTop(e) + '</div>',
     [[T('Vale', 'OK'), 'w']], { cls: 'mo-sheet' });
@@ -515,9 +651,12 @@
     if (!j || typeof j !== 'object') return;
     const s = S();
     if (j.cfg && typeof j.cfg === 'object') { s.cfg = cityKeys(j.cfg, {}); applyCfg(); }
+    // the last event's hours leave this phone (a newer one takes its place): the rent they made is banked first
+    if (s.last && (!j.last || j.last.id !== s.last.id)) M.emit('money:rent', { from: rx, to: rx });
     s.ev = j.event && j.event.ends > Date.now() ? j.event : null;
     s.last = j.last || null;
-    s.srv = { boost: !!(j.boost && j.boost.on), night: !!(j.boost && j.boost.tonight), base: (j.boost && j.boost.base) || 3 };
+    s.srv = { boost: !!(j.boost && j.boost.on), at: Number(j.boost && j.boost.at) || 0, night: 0, base: (j.boost && j.boost.base) || 3 };
+    if (j.boost && j.boost.tonight) s.srv.night = warAt();
     if (j.boost && j.boost.tries > 0) cfg.boost.tries = j.boost.tries;
     M.saveSoon();
     rentCheck();
@@ -565,13 +704,26 @@
   }
   function onDuelStart(d) {
     const o = d && d.opp;
+    lastEnd = null;
+    if (ftueDone() && M.B && M.B.nearAd) safe(() => M.B.nearAd(interRules()));   // ads load on demand: this duel's end may want one
     albumAt = albumHave();
     track('duel', { k: OPP(o), n: d && d.k && d.k.cells ? d.k.cells.length : 0, lvl: o && o.lvl, gene: genes(M.rules && M.rules.R) });
     if (o && o.revenge) track('revenge', { k: OPP(o) });
   }
   function onDuelEnd(d) {
     if (!d) return;
-    if (!d.cont) { sess.duels++; duelEnded(d.won); }
+    if (!d.cont) {
+      const s = S();
+      sess.duels++;
+      if (s.d0 === M.today()) s.d0n = (s.d0n || 0) + 1;
+      duelEnded(d.won);
+    }
+    // moves: the pieces the player placed (the rival's points are no play); without duel.js's state, his own points
+    const g = M.duel && M.duel.G;
+    const moves = g && g.k === d.k && Number.isFinite(g.placed) ? g.placed : Number(d.me) || 0;
+    lastEnd = { t: Date.now(), moves };
+    if (d.won) lossRun = 0;
+    else if (!d.cont) lossRun++;
     track(d.won ? 'win' : 'lose', { k: OPP(d.opp) + (d.cont ? 'c' : ''), n: d.secs, me: d.me, rv: d.rv, gene: genes(d.rule), lvl: d.opp && d.opp.lvl });
     if (d.won) evWin();
   }
@@ -579,11 +731,18 @@
     const a = albumHave();
     if (albumAt >= 0 && a > albumAt) track('card', { n: a - albumAt });
     albumAt = -1;
-    interSlot();
+    // no interstitial from here: duel.js asks M.after itself, only after a duel that was played (homeDone's `ad`)
     if (d && d.won) setTimeout(offerBoost, 600);
   }
+  // the shop's «Monedas ×2» (double_2h, eco.doubleHours) doubles the coins of games: a won city duel is one, so its pay
+  // doubles too while it runs (S1's bridge doubleActive(); an older bridge: no change). Gives that product a job here
+  const dblOn = () => { const B = M.B; return !!(B && B.doubleActive && safe(() => B.doubleActive(), false)); };
   function onCoins(d) {
     if (!d) return;
+    if ((d.why === 'duel' || d.why === 'duel_close') && d.n > 0 && dblOn()) {
+      M.grant(d.n, 'duel_dx');
+      M.toast(T('Monedas ×2: +', 'Coins ×2: +') + fmt(d.n), 2200);
+    }
     if (d.why === 'floor' && d.n < 0) floorCost = -d.n;
     else if (d.why === 'rent' || d.why === 'rent_x2') track('rent', { k: d.why === 'rent_x2' ? 'x2' : 'x1', n: d.n });
   }
@@ -595,14 +754,33 @@
   function onLost(d) {
     const k = d && d.k;
     track('lost', { k: d && d.by ? 'p' : 'g' });
-    if (k && ftueDone()) lost = { name: (k.names && k.names[0]) || T('tu manzana', 'your block'), t: Date.now() };
+    if (k && ftueDone()) lost = { k, name: (k.names && k.names[0]) || T('tu manzana', 'your block', 'seu quarteirão'), t: Date.now() };
   }
   // the offer after a lost block waits for the report sheet (S2) to close, or a quiet minute on the map
   function lostOffer() {
     if (!lost || M.sheetOpen() || M.scene !== 'map') return;
     const o = lost;
     lost = null;
-    if (Date.now() - o.t < 30 * 60000) offer('lost', { name: o.name });
+    if (Date.now() - o.t < 30 * 60000 && !(M.own && M.own(o.k))) offer('lost', { name: o.name, k: o.k });
+  }
+  // the premium row at the tier that makes it worth it: once a week, on a quiet map
+  let passTier = 0;
+  function onPass(d) { if (d && cfg.offer.passAt > 0 && d.tier >= cfg.offer.passAt) passTier = d.tier; }
+  // its last hours: the prizes of the bottom row go on Monday for whoever has earned them and not bought it
+  function passLast() {
+    if (passTier || cfg.offer.passLastH <= 0 || cfg.offer.passAt <= 0 || !M.meta || !M.meta.pass || !M.meta.premium) return;
+    const p = M.meta.pass(), left = p.end - Date.now();
+    if (left > 0 && left <= cfg.offer.passLastH * 36e5 && p.tier >= cfg.offer.passAt && S().al.passLast !== p.end) passTier = p.tier;
+  }
+  function passOffer() {
+    passLast();
+    if (!passTier || M.sheetOpen() || M.scene !== 'map' || Date.now() - lastSlot < 5000 || !M.meta || !M.meta.premium || !M.meta.pass) return;
+    const p = M.meta.pass(), s = S();
+    const last = p.end - Date.now() <= cfg.offer.passLastH * 36e5, key = last ? 'passLast' : 'pass';
+    if (M.meta.premium().on || s.al[key] === p.end) { passTier = 0; return; }
+    if (!offer('pass', { tier: p.tier })) return;
+    s.al[key] = p.end;
+    passTier = 0;
   }
   function onSheetOpen(d) {
     lastCls = (d && d.opt && d.opt.cls) || '';
@@ -610,14 +788,18 @@
   }
   function onSheetClose() {
     if (lastCls === 'wo-sheet' && lost) setTimeout(lostOffer, 500);
+    else if (passTier) setTimeout(passOffer, 700);
     lastCls = '';
   }
 
-  M.on('boot', () => { S(); applyCfg(); evMake(); });
+  // S4's in-duel tools (hammer / freeze) read M.duel.cfg.boost.<id>: the object exists so HQ city.duel.boost.* applies
+  function duelNums() { if (M.duel && M.duel.cfg && !M.duel.cfg.boost) M.duel.cfg.boost = { hammer: 40, freeze: 30 }; }
+  M.on('boot', () => { S(); duelNums(); applyCfg(); evMake(); });
+  M.on('duel:boost', (d) => track('tool', { k: d && d.id }));
   M.on('rules', () => applyCfg());   // a new rule may bring a new tune
   M.on('city:loaded', onLoaded);
   M.on('resume', onResume);
-  M.on('tick:minute', () => { live(false); rentCheck(); evShow(); lostOffer(); });
+  M.on('tick:minute', () => { live(false); rentCheck(); evShow(); lostOffer(); passOffer(); });
   M.on('ftue', (d) => track('ftue', { k: d && d.step }));
   M.on('duel:start', onDuelStart);
   M.on('duel:end', onDuelEnd);
@@ -626,15 +808,17 @@
   M.on('meta:floor', onFloor);
   M.on('meta:album', () => { track('album', { k: 'done' }); setTimeout(() => offer('album'), 0); });
   M.on('block:lost', onLost);
+  M.on('block:tap', (e) => { lastTap = (e && e.k) || null; });
+  M.on('meta:pass', onPass);
   M.on('sheet:open', onSheetOpen);
   M.on('sheet:close', onSheetClose);
   M.on('hud', evShow);
   // core's interstitial moment (duel.js calls it after the capture flight): the cadence above decides
-  M.after = interSlot;
+  M.after = () => interSlot();
 
   M.money = {
     cfg, get, track, rentX, live: () => live(true), event: evNow,
     rentHours, canFloorAd, floorAd, canBoost, boost, offer: (why, o) => offer(why || 'slot', o),
-    floorButton, boostButton, interWhy, applied: () => applied, adsInfo,
+    floorButton, boostButton, interWhy, breakThen, buy, applied: () => applied, adsInfo, play, canRescue, warAt,
   };
 })();

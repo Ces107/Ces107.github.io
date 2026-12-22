@@ -6,7 +6,9 @@
 //   M.world.top           [{pk, nick, color, blocks, floors, score, rank}] this city's season ranking (10)
 //   M.world.crown(pk)     1-3 for the season's top 3, else 0 (S5's crowns); entry.pk groups one owner's blocks
 //   M.world.ownerOf(k)    the entry of block k, or null (grey)
-//   M.world.build(k, n)   tell the server block k has n floors now (S3 calls it after a paid floor; queued offline)
+//   M.world.build(k, n, paid)   tell the server block k has n floors now (S3 calls it after a floor; queued offline). The server
+//                         takes one floor a call, so every floor it does not know yet goes first, in order
+//   M.world.raise(k, n)   the same without a payment: floors only this phone knows (1.4.0's, an insured block's)
 //   M.world.openReport() / openSeason() / sync() / unseen()
 // events: 'world:sync' {city} after a fresh map, 'world:claim' {k, owner} after the server answered a claim,
 // 'world:report' {fresh} after new report events arrived
@@ -23,7 +25,7 @@
   const MAP_MS = 60000, ROBOT_MS = 60000, Q_MAX = 40, Q_TTL = 2 * 864e5, INBOX_MAX = 60, SHOW_GAP = 5 * 60000;
   const PALETTE = ['#2f6f9f', '#b8452f', '#4c9a83', '#8e5aa8', '#d9a441', '#3f8fc9', '#c8613a', '#5d8f3a', '#a8476d', '#2a9d84'];
   let owners = {}, top = [], robots = {}, lastMap = 0, lastRobot = 0, lastRep = 0, shownAt = 0;
-  let mapBusy = false, repBusy = false, flushing = false, afterSync = null, lostClaim = null;
+  let mapBusy = false, repBusy = false, flushing = false, afterSync = null, lostClaim = null, claimN = 0;
 
   // ---------------- small helpers ----------------
   function crc(s) {
@@ -44,15 +46,24 @@
     if (o && o[key] === ANON) o[key] = T('Anónimo', 'Anonymous');
     return o;
   }
+  // a guardian is called after a landmark: whole words, never a hotel or a bank
+  function guardWord(cut, i) {
+    const n = M.look && M.look.fullName ? M.look.fullName(cut) : String(cut || ''), k = n ? null : blockAt(i);
+    return n || (k ? blockName(k) : T('esta ciudad', 'this city', 'esta cidade'));
+  }
+  // towns this phone never opened: the server says their names (cn)
+  function learn(list) { for (const x of list || []) if (x && x.cn && M.towns && M.towns.learn) M.towns.learn(x.city, x.cn); }
   function unanonMap(j) {
+    if (j.league) learn(j.league.cities);
     for (const k of Object.keys(j.owners || {})) unanon(j.owners[k], 'nick');
     for (const x of [...(j.top || []), ...(j.recent || []), ...(j.world || [])]) unanon(x, 'nick');
     for (const x of j.news || []) { unanon(x, 'nick'); unanon(x, 'by'); }
     return j;
   }
+  const isBrand = (n) => !!(M.cities && M.cities.brand && M.cities.brand(n));
   function evName(e) {
     const k = e.city === sv.city ? blockAt(e.block) : null;
-    return e.name || (k ? blockName(k) : T('Manzana ', 'Block ') + (e.block + 1));
+    return (isBrand(e.name) ? '' : e.name) || (k ? blockName(k) : T('Manzana ', 'Block ') + (e.block + 1));
   }
   function cityName(id) { return M.cities && M.cities.name ? M.cities.name(id) : id; }
   function blockAt(i) { const k = M.C && M.C.K[i]; return k && k.pc ? k : null; }
@@ -92,19 +103,11 @@
   }
   // a city nobody opened yet has no guardians: this phone tells the server which blocks are its landmarks (the K with lm,
   // else the playable blocks with the most building names), once; the server seeds them and ~15 % of the others
-  function shortName(v, n) {
-    let out = '';
-    for (const w of String(v).split(' ')) {
-      if ((out + ' ' + w).trim().length > n) break;
-      out = (out + ' ' + w).trim();
-    }
-    return out || String(v).slice(0, n);
-  }
   function landmarks() {
     const named = M.play.filter((k) => k.names && k.names[0]);
     const lm = named.filter((k) => k.lm);
     const pool = lm.length ? lm : named.sort((a, b) => b.names.length - a.names.length || a.i - b.i).slice(0, 4);
-    return pool.slice(0, 5).map((k) => [k.i, shortName(k.names[0], 24)]);
+    return pool.slice(0, 5).map((k) => [k.i, M.look && M.look.shortName ? M.look.shortName(k.names[0]) : k.names[0].slice(0, 24)]);
   }
   function seedGuards(city) {
     W.seeded = W.seeded || {};
@@ -117,11 +120,24 @@
   function pending(i) { return W.q.some((x) => x.kind === 'claim' && x.b.city === sv.city && x.b.block === i); }
   // a block won on this phone the server never heard of (1.4.0 kept them on the phone only, or a claim that gave up):
   // asked for once a day; the server gives it only while it is still free
-  function askOnce(k, day) {
-    const key = sv.city + ':' + k.i;
-    if (W.mig[key] === day) return;
+  // guard: a guardian moved into a block won in 1.4.0 (they are seeded after those wins): the winner keeps it
+  function askOnce(k, day, guard) {
+    const key = sv.city + ':' + k.i + (guard ? ':' + guard.o : '');
+    if (W.mig[key] === day || W.q.length >= Q_MAX / 2) return;   // the rest at the next map
     W.mig[key] = day;
-    enqueue('claim', '/v1/city/claim', claimBody(k, { won: 1, me: 1, rv: 0, secs: 30 }, ''));
+    const at = lastRobot, b = claimBody(k, { won: 1, me: 1, rv: 0, secs: 30 }, guard ? guard.o : '');
+    b.mig = 1;
+    if (Date.now() - at < ROBOT_MS) { delete b.robot; lastRobot = at; }   // 25 claims in a row carry the robot once
+    enqueue('claim', '/v1/city/claim', b);
+  }
+  // a block of mine here (local) that the server gives to o (null = to nobody) -> true when somebody took it
+  function settle(k, o, local, day) {
+    if (o && o.mine) { delete local.m; return false; }   // the server knows it now
+    if (pending(k.i)) return false;
+    if (!o || (local.m && isGuard(o))) { askOnce(k, day, o); return false; }
+    delete local.m;
+    M.unclaim(k, o.nick);
+    return true;
   }
   // the server's map is the truth: mine there = mine here; another player's there = not mine here (unless my claim waits)
   function reconcile() {
@@ -129,9 +145,8 @@
     let took = null;
     for (const k of M.play) {
       const o = owners[k.i], local = M.own(k);
-      if (o && o.mine && !local) M.mine()[k.i] = { on: 1, t: Date.now(), l: 1, s: 1 };
-      else if (o && !o.mine && local && !pending(k.i)) { M.unclaim(k, o.nick); took = took || [o, k]; }
-      else if (!o && local && !pending(k.i)) askOnce(k, day);
+      if (local) { if (settle(k, o, local, day)) took = took || [o, k]; }
+      else if (o && o.mine) M.mine()[k.i] = { on: 1, t: Date.now(), l: 1, s: 1 };
     }
     if (took) M.toast(took[0].nick + T(' te ha quitado ', ' took ') + blockName(took[1]), 3000);
     for (const key of Object.keys(W.mig)) if (W.mig[key] !== day) delete W.mig[key];
@@ -141,38 +156,62 @@
     const city = sv.city;
     if (!city || mapBusy || !online()) return;
     if (!force && Date.now() - lastMap < MAP_MS - 2000) return;
+    const n = claimN;
     mapBusy = true;
     lastMap = Date.now();
     M.call('GET', '/v1/city/map', { city }).then((j) => {
       mapBusy = false;
+      if (claimN !== n) { syncMap(true); return; }   // this map may be older than a claim answered meanwhile
       if (j && j.owners) applyMap(city, j);
-    }, () => { mapBusy = false; });
+      if (city !== sv.city) syncMap(true);   // the city changed while this one was on its way
+    }, () => { mapBusy = false; if (city !== sv.city) syncMap(true); });
   }
 
   // ---------------- the write queue (claims, floors, robot), one call at a time, in order ----------------
-  function enqueue(kind, path, body) {
-    W.q.push({ kind, path, b: body, t: Date.now() });
-    if (W.q.length > Q_MAX) W.q.splice(0, W.q.length - Q_MAX);
+  function enqueue(kind, path, body, paid) {
+    const x = { kind, path, b: body, t: Date.now() };
+    if (paid) x.paid = paid;
+    W.q.push(x);
+    // too long: a floor or a robot goes first (the next map asks for them again), a won block last
+    while (W.q.length > Q_MAX) W.q.splice(Math.max(0, W.q.findIndex((y) => y.kind !== 'claim' && !y.paid)), 1);
     M.saveSoon();
     flush();
+  }
+  // a block won now goes before the 1.4.0 blocks and the floors still on their way (the server takes 20-30 a minute); floors
+  // keep their order among themselves, after the claim of their block
+  function nextWrite() {
+    const of = (f) => W.q.find((x) => x.kind === 'claim' && f(x.b));
+    return W.q.find((x) => x.kind === 'seed') || of((b) => !b.mig) || of(() => true) || W.q[0];
+  }
+  // 1.4.0's blocks and floors go one every 3.5 s: faster, the server answers 429 (20 claims a minute) and online.js then
+  // holds every signed call of the game for 30 s or more
+  const OLD_MS = 3500;
+  let oldAt = 0, oldT = 0;
+  function tooSoon(x) {
+    if (!x.b.mig && !x.b.quiet) return false;
+    const now = Date.now(), wait = oldAt + OLD_MS - now;
+    if (wait <= 0 || wait > OLD_MS) { oldAt = now; return false; }   // wait > OLD_MS: the clock went back
+    if (!oldT) oldT = setTimeout(() => { oldT = 0; flush(); }, wait);
+    return true;
   }
   function flush() {
     if (flushing || !online()) return;
     const now = Date.now();
     W.q = W.q.filter((x) => now - x.t < Q_TTL);
-    const x = W.q[0];
-    if (!x) return;
+    const x = nextWrite();
+    if (!x || tooSoon(x)) return;
     flushing = true;
     M.call('POST', x.path, x.b).then((j) => {
       flushing = false;
-      W.q.shift();
+      W.q = W.q.filter((y) => y !== x);
+      if (x.kind === 'claim') claimN++;
       answered(x, j, null);
       M.saveSoon();
       flush();
     }, (e) => {
       flushing = false;
       if (!e || !e.status || e.status === 401 || e.status === 429 || e.status >= 500) return;   // offline, re-registering, slowed down, server down: later
-      W.q.shift();   // any other 4xx: this write can never pass (409: the block changed hands meanwhile)
+      W.q = W.q.filter((y) => y !== x);   // any other 4xx: this write can never pass (409: the block changed hands meanwhile)
       answered(x, null, e);
       M.saveSoon();
       flush();
@@ -180,31 +219,54 @@
   }
   function refused(err, b, here) {
     if (err.status !== 409 || !here) return;
-    if (b.won) M.toast(T('Alguien llegó antes', 'Someone got there first'), 2400);
+    if (b.won && !b.mig) M.toast(T('Alguien llegó antes', 'Someone got there first'), 2400);
     syncMap(true);
   }
-  function mineNow(block, j) {
+  function mineNow(block, j, mig) {
     owners[block] = j.owner;
     M.kick();
-    if (!j.owner.mine) return;
+    if (!j.owner.mine || mig) return;
     askPush();
-    if (j.guard) M.toast(T('Has vencido al Guardián de ' + j.guard, 'You beat the ' + j.guard + ' guardian'), 3000);
+    if (!j.guard) return;
+    const g = guardWord(j.guard, block);
+    M.toast(T('Has vencido al Guardián de ' + g, 'You beat the ' + g + ' guardian'), 3000);
+  }
+  // the answer to a floor. Full for today: the rest goes tomorrow. Not my block any more: the coins come back
+  // (meta.js 'world:nofloor'). Out of step: a fresh map says how many floors it has, and raise() goes on from there
+  function builtAnswer(x, j, err) {
+    const b = x.b, o = b.city === sv.city ? owners[b.block] : null, same = (y) => y.kind === 'build' && y.b.city === b.city && y.b.block === b.block;
+    if (!err) {
+      if (!j || !j.cap) return;
+      W.full = M.today();
+      W.q = W.q.filter((y) => y.kind !== 'build');
+      if (o && o.mine) o.floors = int(j.floors);
+      return;
+    }
+    const all = [x, ...W.q.filter(same)], paid = all.filter((y) => y.paid);
+    W.q = W.q.filter((y) => !same(y));
+    const key = b.city + ':' + b.block;
+    nope[key] = (nope[key] || 0) + 1;
+    if (err.status === 403 && paid.length) M.emit('world:nofloor', { city: b.city, block: b.block, n: paid.length, coins: paid.reduce((t, y) => t + y.paid, 0) });
+    if (o) syncMap(true);
   }
   function answered(x, j, err) {
     if (x.kind === 'seed' && j && j.owners) applyMap(x.b.city, j);
+    if (x.kind === 'build') builtAnswer(x, j, err);
     if (x.kind !== 'claim') return;
     const b = x.b, here = b.city === sv.city, k = here ? blockAt(b.block) : null;
     if (err) { refused(err, b, here); return; }
+    if (j && j.cap && b.mig) return;   // a 1.4.0 block: asked for again tomorrow
     if (j && j.cap && k && b.won) {
       M.unclaim(k, null);
       M.toast(T('Por hoy no puedes ganar más manzanas', 'No more blocks for you today'), 2600);
       return;
     }
-    if (j && j.owner && here) mineNow(b.block, j);
+    if (j && j.owner && here) mineNow(b.block, j, b.mig);
     if (k) M.emit('world:claim', { k, owner: (j && j.owner) || null });
   }
   // the notification ask, once, right after the server gave me my first block (the push city_lost says who took one)
   function askPush() {
+    if (M.first && (M.first.wins() < 6 || (sv.first && sv.first.ask))) return;   // R3 first: the first day it is asked on leaving, with tomorrow's chest as the reason
     if (W.askedPush || !M.B || !M.B.notifyOptIn || (M.ftue && M.ftue.step !== 'done')) return;
     W.askedPush = Date.now();
     M.saveSoon();
@@ -237,10 +299,14 @@
   }
   // a city guardian (city_live.py): the landmark's boss, nobody's robot. Its nick is the landmark's name
   function isGuard(o) { return !!o && o.kind === 'guardian'; }
-  function guardName(o) { return T('Guardián de ' + o.nick, o.nick + ' guardian'); }
+  // the server keeps a landmark's name cut at 24 letters («Mercado de»): the block's own name when this phone has it
+  function guardName(o, k) {
+    const n = (k && k.names && k.names[0]) || guardWord(o.nick, k ? k.i : -1);
+    return T('Guardián de ' + n, n + ' guardian');
+  }
   function guardOpp(k, o, rb) {
     const w = Array.isArray(rb.w) && rb.w.length >= 6 ? rb.w : baseOpp(k).w;
-    return { kind: 'guardian', guard: true, boss: true, nick: guardName(o), color: o.color, w, pace: rb.pace || 560, lvl: rb.lvl || 8, chips: [],
+    return { kind: 'guardian', guard: true, boss: true, nick: guardName(o, k), color: o.color, w, pace: rb.pace || 560, lvl: rb.lvl || 8, chips: [],
       floors: int(o.floors), def: defOf(o.floors), o: o.o, pk: o.pk, revenge: false };
   }
   M.opp = function (k) {
@@ -264,10 +330,8 @@
     attackSheet(e.k, o);
   });
   function guardSheet(k, o) {
-    const html = '<div class="wo-head"><i class="wo-dot wo-gd" style="background:' + esc(o.color) + '"></i><h2>' + esc(guardName(o)) + '</h2></div>' +
-      '<p>' + esc(blockName(k)) + '</p>' +
-      '<p class="wo-sub">' + T('Defiende la ciudad desde el primer día · más rápido y con una regla más · paga ×1,5',
-      'It has held the city since day one · faster, one more rule · pays ×1.5') + '</p>';
+    const html = '<div class="wo-head"><i class="wo-dot wo-gd" style="background:' + esc(o.color) + '"></i><h2>' + esc(guardName(o, k)) + '</h2></div>' +
+      '<p class="wo-sub">' + T('Más rápido y con una regla más. Paga ×1,5', 'Faster, with one more rule. Pays ×1.5', 'Mais rápido e com uma regra a mais. Paga ×1,5') + '</p>';
     M.sheet(html, [[T('Atacar', 'Attack'), 'g', () => M.duelAt(k)], [T('Mapa', 'Map'), 'w']]);
   }
   function attackSheet(k, o) {
@@ -298,10 +362,12 @@
     } else if (o && !o.mine) lostClaim = claimBody(k, e, against);
     else sendRobot();
   });
-  M.on('duel:done', () => {
+  function sendLost() {
     if (lostClaim) enqueue('claim', '/v1/city/claim', lostClaim);
     lostClaim = null;
-  });
+  }
+  M.on('duel:done', sendLost);
+  M.on('duel:start', sendLost);   // «Otra vez» goes to the next duel with no 'duel:done'
 
   // ---------------- the map: other players' colours (style hooks run every frame: no allocation here) ----------------
   M.styleHooks.push((k, st) => {
@@ -321,15 +387,29 @@
   }
 
   // ---------------- floors (S3 calls M.world.build after a paid floor) ----------------
-  function build(k, floors) {
-    if (!k || !sv.city) return;
-    const o = owners[k.i];
-    if (o && o.mine) o.floors = floors;
-    enqueue('build', '/v1/city/build', { city: sv.city, block: k.i, floors: int(floors) });
+  const nope = {};   // 'city:block' -> floors refused since the city opened: after 3 it waits for the next opening
+  // the floors of my block i the server has or is about to get
+  function sentFloors(city, i) {
+    const o = owners[i];
+    return W.q.reduce((n, x) => (x.kind === 'build' && x.b.city === city && x.b.block === i ? Math.max(n, x.b.floors) : n), o && o.mine ? int(o.floors) : 0);
   }
+  function raise(k, floors, paid) {
+    if (!k || !sv.city || W.full === M.today()) return;   // 40 floors today already: the next day's map asks for the rest
+    const city = sv.city, o = owners[k.i], want = int(floors);
+    if (nope[city + ':' + k.i] > 2 || (!paid && W.q.length >= Q_MAX / 2)) return;
+    const have = sentFloors(city, k.i);
+    for (let f = have + 1; f <= want; f++) {
+      const last = !!paid && f === want, b = { city, block: k.i, floors: f };
+      if (!last) b.quiet = 1;   // no line in the city's news: it was built long ago
+      enqueue('build', '/v1/city/build', b, last ? paid : 0);
+    }
+    if (o && o.mine) o.floors = Math.max(have, want);
+  }
+  function build(k, floors, paid) { raise(k, floors, int(paid)); }
 
   // ---------------- the war report ----------------
   function mergeEvents(list) {
+    learn(list);
     const have = new Set(W.inbox.map((x) => x.id));
     let fresh = 0;
     for (const e of list) {
@@ -416,19 +496,25 @@
     const seen = new Set(), out = [];
     for (const e of list) {
       const key = e.city + ':' + e.block, o = e.city === sv.city ? owners[e.block] : null;
-      if (e.kind !== 'lost' || seen.has(key) || (o && o.mine)) continue;
+      // a map older than the loss still says «mine»
+      if (e.kind !== 'lost' || seen.has(key) || (o && o.mine && (W.maps[sv.city] || {}).at > e.at)) continue;
       seen.add(key);
       out.push(e);
       if (out.length >= 3) break;
     }
     return out;
   }
+  function duelOn() { return !!(M.duel && M.duel.active && M.duel.active()); }
+  // another city: the duel once its map is fresh; offline after 3 s with the last map (as dareSync); never over a running
+  // duel, and a sync that comes later starts nothing
+  function revengeAway(e) {
+    const f = () => { if (sv.city === e.city && !duelOn()) revenge(e); };
+    afterSync = f;
+    M.cities.load(e.city);
+    setTimeout(() => { if (afterSync === f) { afterSync = null; f(); } }, 3000);
+  }
   function revenge(e) {
-    if (e.city !== sv.city) {
-      afterSync = () => revenge(e);
-      M.cities.load(e.city);
-      return;
-    }
+    if (e.city !== sv.city) { revengeAway(e); return; }
     const k = blockAt(e.block), o = owners[e.block];
     if (!k) return;
     if (o && o.mine) { M.toast(T('Ya vuelve a ser tuya', 'It is yours again'), 2200); return; }
@@ -458,9 +544,9 @@
     const fresh = list.filter((e) => e.id > W.seenId);
     const none = '<p>' + T('Esta noche no ha pasado nada. Gana manzanas: tu robot las defenderá.', 'Nothing happened tonight. Win blocks: your robot will defend them.') + '</p>';
     const rows = list.length ? '<ul class="wo-list">' + list.map(evRow).join('') + '</ul>' : none;
-    const html = '<h2>' + T('Parte de guerra', 'War report') + '</h2>' + (fresh.length ? tally(fresh) : '') + nemesis() + rows + warAt();
+    const html = '<h2>' + T('Parte de guerra', 'War report') + '</h2>' + (fresh.length ? tally(fresh) : '') + nemesis() + (M.team && M.team.reportLine ? M.team.reportLine() : '') + rows + warAt();
     const buttons = revengeList(fresh.length ? fresh : list).map((e) => [
-      '<span>' + T('Venganza', 'Revenge') + '</span><span>' + esc(e.nick) + ' · ' + esc(evName(e)) + '</span>', 'g', () => revenge(e)]);
+      '<span>' + T('Venganza', 'Revenge') + '</span><span>' + esc(e.nick) + ' · ' + esc(M.look && M.look.shortName ? M.look.shortName(evName(e)) : evName(e)) + '</span>', 'g', () => revenge(e)]);
     buttons.push([T('Vale', 'OK'), 'w']);
     for (const e of list) if (e.id > W.seenId) W.seenId = e.id;
     M.badge({ report: 0 });
@@ -487,14 +573,16 @@
     const h = Math.max(0, Math.round((ms - Date.now()) / 36e5));
     return h >= 24 ? Math.floor(h / 24) + ' d ' + (h % 24) + ' h' : h + ' h';
   }
+  // the points (blocks + floors), one number: the line under the list says what they are
+  function points(r) { return r.score == null ? int(r.blocks) + int(r.floors) : int(r.score); }
   function rankRow(r) {
-    const cls = r.rank <= 3 ? ' wo-top' + r.rank : '';
+    const cls = (r.rank <= 3 ? ' wo-top' + r.rank : '') + (r.mine || (r.pk && r.pk === me().id) ? ' wo-me' : '');
     return '<li class="wo-rank' + cls + '"><i>' + r.rank + '</i><i class="wo-dot" style="background:' + esc(r.color) + '"></i><span>' + esc(r.nick) +
-      '</span><b>' + r.blocks + ' · ' + r.floors + '</b></li>';
+      '</span><b>' + points(r) + '</b></li>';
   }
   function worldHtml(list) {
     if (!list || !list.length) return '';
-    const rows = list.slice(0, 5).map((r) => rankRow(r).replace('</b></li>', ' · ' + r.cities + '</b></li>')).join('');
+    const rows = list.slice(0, 5).map(rankRow).join('');
     return '<h3 class="wo-h3">' + T('Todas las ciudades', 'All cities') + '</h3><ol class="wo-list">' + rows + '</ol>';
   }
   // ---------------- the league of countries (city_live.py): every block a player holds counts for his country ----------------
@@ -513,14 +601,14 @@
     const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
     return n + s;
   }
-  function barRow(name, score, max, mine) {
+  function barRow(name, score, max, mine, cc) {
     const pc = Math.max(4, Math.round((100 * score) / Math.max(1, max)));
-    return '<li class="wo-bar' + (mine ? ' wo-mine' : '') + '"><span>' + esc(name) + '</span><b>' + score + '</b><i style="width:' + pc + '%"></i></li>';
+    return '<li class="wo-bar' + (mine ? ' wo-mine' : '') + '"><span>' + (cc && M.cities.flag ? M.cities.flag(cc) : '') + esc(name) + '</span><b>' + score + '</b><i style="width:' + pc + '%"></i></li>';
   }
   function leagueHtml(lg) {
     if (!lg || !lg.countries || !lg.countries.length) return '';
     const max = lg.countries[0].score;
-    const rows = lg.countries.map((x) => barRow(ordinal(x.rank) + ' ' + country(x.cc), x.score, max, x.cc === lg.mine)).join('');
+    const rows = lg.countries.map((x) => barRow(ordinal(x.rank) + ' ' + country(x.cc), x.score, max, x.cc === lg.mine, x.cc)).join('');
     const cs = lg.cities || [], cmax = cs.length ? cs[0].score : 1;
     const cities = cs.length > 1 ? '<h3 class="wo-h3">' + esc(country(lg.mine)) + '</h3><ol class="wo-bars">' +
       cs.map((x) => barRow(cityName(x.city), x.score, cmax, x.city === sv.city)).join('') + '</ol>' : '';
@@ -530,7 +618,7 @@
   function seasonHtml(s) {
     const rows = (s.top || []).map(rankRow).join('');
     const mine = s.me && s.me.rank ? '<p class="wo-sub">' + T('Tú: puesto ', 'You: place ') + s.me.rank + ' · ' + s.me.blocks + T(' manzanas', ' blocks') + '</p>' : '';
-    const prizes = (s.prizes || []).map((p, i) => '<span class="wo-top' + (i + 1) + '">' + (i + 1) + '.º +' + p + '</span>').join('');
+    const prizes = (s.prizes || []).map((p, i) => '<span class="wo-top' + (i + 1) + '"><i>' + (i + 1) + '</i>+' + p + '</span>').join('');
     const empty = '<p>' + T('Nadie tiene manzanas aquí todavía.', 'Nobody holds a block here yet.') + '</p>';
     return '<h2>' + T('Temporada', 'Season') + ' · ' + esc(cityName(sv.city)) + '</h2>' +
       (s.ends ? '<p class="wo-sub">' + T('Acaba en ', 'Ends in ') + left(s.ends) + '</p>' : '') +
@@ -541,12 +629,12 @@
   function openSeason() {
     const m = W.maps[sv.city] || {};
     const local = { top: m.top || [], me: m.me, ...m.season };
-    const d = M.sheet(seasonHtml(local), [[T('Vale', 'OK'), 'w'], sponsorLink()], { cls: 'wo-sheet' });
+    const d = M.sheet(seasonHtml(local), [[T('Vale', 'OK'), 'w'], M.share && M.share.posterButton ? M.share.posterButton() : null, sponsorLink()], { cls: 'wo-sheet wo-season' });   // its own class: the report's extras (team line, lost offer) stay out
     if (!online() || !d) return;
     const city = sv.city;
     M.call('GET', '/v1/city/season', { city }).then((j) => {
       if (!j || city !== sv.city || !M.sheetOpen() || !d.querySelector('.wo-prizes')) return;
-      const btns = [...d.querySelectorAll('button')];
+      const btns = [...d.children].filter((b) => b.tagName === 'BUTTON');
       // eslint-disable-next-line no-unsanitized/property -- built here; nicknames go through M.esc
       d.innerHTML = seasonHtml({ ...local, ...unanonMap(j) });
       btns.forEach((b) => d.appendChild(b));
@@ -607,37 +695,67 @@
     return T('hace ' + Math.round(m / 60) + ' h', Math.round(m / 60) + ' h ago');
   }
   function newsText(e) {
-    const k = blockAt(e.block), what = e.name || (k ? blockName(k) : T('una manzana', 'a block'));
+    const k = blockAt(e.block), what = (isBrand(e.name) ? '' : e.name) || (k ? blockName(k) : T('una manzana', 'a block'));
     switch (e.kind) {
       case 'take': return T(e.nick + ' le quitó ' + what + ' a ' + e.by, e.nick + ' took ' + what + ' from ' + e.by);
-      case 'guard': return T(e.nick + ' venció al Guardián de ' + e.by, e.nick + ' beat the ' + e.by + ' guardian');
+      case 'guard': { const g = guardWord(e.by, e.block); return T(e.nick + ' venció al Guardián de ' + g, e.nick + ' beat the ' + g + ' guardian'); }
       case 'floor': return T(e.nick + ' subió ' + what + ' a ' + e.n + ' plantas', e.nick + ' raised ' + what + ' to ' + e.n + ' floors');
-      case 'retake': return T('El Guardián de ' + e.nick + ' ocupó ' + what, 'The ' + e.nick + ' guardian took ' + what);
+      case 'retake': { const g = guardWord(e.nick, -1); return T('El Guardián de ' + g + ' ocupó ' + what, 'The ' + g + ' guardian took ' + what); }
       case 'war': return T('Guerra de la noche: ' + e.n + ' combates, ' + e.m + ' manzanas cambiaron de manos',
         "Last night's war: " + e.n + ' fights, ' + e.m + ' blocks changed hands');
       default: return e.nick + T(' ganó ', ' won ') + what;
     }
   }
+  // two lines hold ~56 letters: a longer story keeps its last name and goes without its age
+  const withAge = (t, at) => (t.length > 46 ? t : t + ' · ' + ago(at));
   function feedShow() {
     if (!feedEl) return;
     const e = feedList.length ? feedList[feedI % feedList.length] : null;
     feedEl.classList.toggle('wo-off', !e);
     if (!e) return;
+    feedEl.classList.toggle('wo-gold', e.kind === 'league');
     feedEl.firstChild.style.background = e.color || 'var(--wo-feed-dot)';
-    feedEl.lastChild.textContent = newsText(e) + ' · ' + ago(e.at);
-    feedEl.dataset.block = String(e.block);
+    feedEl.lastChild.textContent = e.text || withAge(newsText(e), e.at);
+    feedEl.dataset.block = String(e.block == null ? -1 : e.block);
+    feedEl.dataset.kind = e.kind;
+    M.emit('world:line', {});   // look.js measures the band the flags keep clear of
   }
   function feedNext() {
     if (document.hidden || M.scene !== 'map' || feedList.length < 2) return;
     feedI++;
-    feedShow();
+    feedEl.classList.add('wo-swap');   // the old words fade, then the new ones come
+    setTimeout(() => { feedShow(); feedEl.classList.remove('wo-swap'); }, 170);
+  }
+  // the message core and the calendar write (M.msg): it speaks first in this line; the city's own name is on the plate already
+  function msgLine() {
+    const m = M.$('msg'), t = m ? m.textContent.trim() : '';
+    return t && t !== cityName(sv.city) ? [{ kind: 'msg', text: t }] : [];
+  }
+  // «España 2º esta semana» (tap = the ranking)
+  function leagueLine() {
+    const lg = (W.maps[sv.city] || {}).league;
+    if (!lg || !lg.cc || int(lg.n) < 2) return [];
+    const at = country(lg.cc) + ' ' + ordinal(lg.rank);
+    return [{ kind: 'league', text: T(at + ' esta semana', at + ' this week'), color: 'var(--mu-gold-d)' }];
   }
   function feedUse() {
     const m = W.maps[sv.city] || {}, mine = me().nick;
     const news = (m.news || []).filter((e) => Date.now() - e.at < 2 * 864e5);
-    feedList = news.length ? news : (m.recent || []).filter((e) => e.nick !== mine && Date.now() - e.at < 2 * 864e5);
+    feedList = [...msgLine(), ...leagueLine(), ...(news.length ? news : (m.recent || []).filter((e) => e.nick !== mine && Date.now() - e.at < 2 * 864e5))];
     feedI = 0;
     feedShow();
+  }
+  // a tap: the league opens the ranking, the message of the day its rules, a capture flies to its block
+  function feedTap(ev) {
+    ev.stopPropagation();
+    M.sfx('tap');
+    const kind = feedEl.dataset.kind;
+    if (kind === 'league') openSeason();
+    else if (kind === 'msg') M.rules.explain();
+    else {
+      const k = blockAt(int(feedEl.dataset.block));
+      if (k) M.fly({ x: M.mid(k)[0], y: M.mid(k)[1] });
+    }
   }
   M.on('boot', () => {
     feedEl = document.createElement('button');
@@ -645,35 +763,14 @@
     feedEl.className = 'mu-p mu-onmap wo-feed wo-off';
     feedEl.appendChild(document.createElement('i'));
     feedEl.appendChild(document.createElement('span'));
-    feedEl.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      const k = blockAt(int(feedEl.dataset.block));
-      if (k) M.fly({ x: M.mid(k)[0], y: M.mid(k)[1] });
-    });
+    feedEl.addEventListener('click', feedTap);
     const ui = M.$('ui');
-    if (ui) ui.appendChild(feedEl);
+    if (ui) { ui.appendChild(feedEl); ui.classList.add('wo-tick'); }
+    try { new MutationObserver(feedUse).observe(M.$('msg'), { childList: true, characterData: true, subtree: true }); } catch (e) { M.report('world:msg', e); }
+    feedUse();
     setInterval(feedNext, 8000);   // slow: one line every 8 s
   });
   M.on('world:sync', feedUse);
-  // the map's league line: «España 2º esta semana» (tap = the season sheet, its league at the bottom)
-  let lgEl = null;
-  function lgShow() {
-    if (!lgEl) return;
-    const lg = (W.maps[sv.city] || {}).league;
-    lgEl.classList.toggle('wo-off', !(lg && lg.cc && lg.n > 1));
-    if (!lg || !lg.cc) return;
-    lgEl.textContent = T(country(lg.cc) + ' ' + ordinal(lg.rank) + ' esta semana', country(lg.cc) + ' ' + ordinal(lg.rank) + ' this week');
-  }
-  M.on('boot', () => {
-    lgEl = document.createElement('button');
-    lgEl.type = 'button';
-    lgEl.className = 'mu-p mu-onmap wo-lg wo-off';
-    lgEl.addEventListener('click', (ev) => { ev.stopPropagation(); M.sfx('tap'); openSeason(); });
-    const ui = M.$('ui');
-    if (ui) ui.appendChild(lgEl);
-  });
-  M.on('world:sync', lgShow);
-  M.on('city:loaded', lgShow);
   M.on('ftue', (e) => { if (e.step === 'done') setTimeout(autoShow, 1500); });
   M.on('save:full', () => { W.inbox.length = Math.min(W.inbox.length, 20); keepMaps(); });
   // opened from a push (S1: the parent hands the push data over): the report first, it has the «Venganza» buttons
@@ -686,12 +783,16 @@
   // ---------------- the challenge link: share a block I hold; the link opens the game on that block's duel ----------------
   // https://cesio.es/teselo/?city=<id>&block=<n> is a verified App Link (the manifest's /teselo/ path, like ?nivel=);
   // S1 reads city + block off the launch URL and hands {kind: 'duel', city, block} to the frame as a 'link'
-  const WEB = 'https://cesio.es/teselo/';
+  const WEB = 'https://cesio.es/teselo/r/';
   function shareApi() {
     if (M.B && M.B.share) return { share: (o) => M.B.share(o.text) };
     try { return window.parent && window.parent !== window ? window.parent.GamekitShare || null : window.GamekitShare || null; } catch (e) { return null; }
   }
-  function dareUrl(k) { return WEB + '?city=' + encodeURIComponent(sv.city) + '&block=' + k.i; }
+  // the static cities have their own share page (r/<id>/: a preview with the city's monument); server-made towns use r/
+  function dareUrl(k) {
+    const c = encodeURIComponent(sv.city);
+    return WEB + (/^[a-z]+$/.test(sv.city) ? c + '/' : '') + '?city=' + c + '&block=' + k.i;
+  }
   function dare(k) {
     const S = shareApi(), o = owners[k.i];
     if (!S || !o || !o.mine) return;
@@ -721,12 +822,14 @@
     const city = String(d.city || ''), b = int(d.block);
     if (!M.cities.has(city) || b < 0) return;
     if (sv.ftue && sv.ftue.step && sv.ftue.step !== 'done') { W.dare = { city, block: b }; return; }   // after the first duel
-    if (city === sv.city) dareSync(b);
-    else M.cities.load(city, () => dareSync(b));
+    M.whenMap(() => {
+      if (city === sv.city) dareSync(b);
+      else M.cities.load(city, () => dareSync(b));
+    });
   }
   // the duel once the city's map is fresh (who holds the block now); offline after 3 s with the last map
   function dareSync(b) {
-    const f = () => dareGo(b);
+    const f = () => { if (!(M.duel && M.duel.G)) dareGo(b); };   // a finished duel with its result up counts too
     afterSync = f;
     syncMap(true);
     setTimeout(() => { if (afterSync === f) { afterSync = null; f(); } }, 3000);
@@ -781,12 +884,14 @@
       '<p class="wo-sub">' + T('Enséñalo en el local hoy. El código cambia cada día.', 'Show it at the place today. The code changes every day.') + '</p>';
     M.sheet(html, [[T('Vale', 'OK'), 'g']], { queue: true, cls: 'wo-sheet' });
   }
-  let spWon = null;
-  M.on('duel:end', (e) => { spWon = e && e.won && e.k ? e.k : null; });
+  const spWon = [];   // «Siguiente manzana» wins several blocks before the map is back
+  M.on('duel:end', (e) => {
+    const k = e && e.won ? e.k : null, sp = sponsorOf(k);
+    if (sp && !spWon.some((x) => x[0] === k)) spWon.push([k, sp]);
+  });
   M.on('duel:done', () => {
-    const k = spWon, sp = sponsorOf(k);
-    spWon = null;
-    if (sp) setTimeout(() => sponsorWin(k, sp), 700);   // after the result sheet closed
+    const L = spWon.splice(0, 3);
+    if (L.length) setTimeout(() => L.forEach((x) => sponsorWin(x[0], x[1])), 700);   // after the result sheet closed
   });
   // a sponsored block: S5 draws st.sponsor (flag + logo + «Patrocinado»); a free one flies the business's name meanwhile
   M.styleHooks.push((k, st) => {
@@ -840,7 +945,7 @@
   M.on('robot:chip', () => { lastRobot = 0; sendRobot(); });
   M.on('robot:level', () => { lastRobot = 0; sendRobot(); });
 
-  M.world = { owners, top, me: null, season: null, crown, ownerOf: (k) => owners[k.i] || null, build, unseen, color: myColor,
+  M.world = { owners, top, me: null, season: null, crown, ownerOf: (k) => owners[k.i] || null, known: () => !!W.maps[sv.city], build, raise, unseen, color: myColor,
     sync: () => { syncMap(true); syncReport(); flush(); }, openReport, openSeason, dare, dareButton, dareOpen,
     isGuard: (k) => isGuard(owners[k.i]), sponsorOf, sponsorLink, openSponsorPage, sponsorCode };
 })();

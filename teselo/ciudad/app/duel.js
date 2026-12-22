@@ -10,20 +10,38 @@
   const M = window.M;
   if (!M) { return; }
   const T = M.T, TAU = Math.PI * 2, NB = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  const rnd = (n) => Math.floor(Math.random() * n);
+  // random numbers: Math.random, or during the seeded parts of the boss of the day one of its streams (same board, same
+  // gold / ice / wind, same piece shapes for everybody that day)
+  let RAND = Math.random;
+  const rnd = (n) => Math.floor(RAND() * n);
+  function stream(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function seeded(s, fn) {
+    if (!G || !G.rs) { return fn(); }
+    const o = RAND;
+    RAND = G.rs[s];
+    try { return fn(); } finally { RAND = o; }
+  }
   // the game's own board (mundo.css tokens, look.js tiles): cream cells on teal-blue streets, my pieces in the mint /
   // blue / teal pastels, the rival in its owner's colour, gold coins, white words outlined in ink
-  const PC = ['#5fd0b3', '#86a8d8', '#7fb3a3'], ME_TAKE = '#e5b567', ME_GROW = '#2a9d84', ME_ARM = '#f5a01a', ME_TXT = '#c9f5e8', ME_BAR = '#5fd0b3';
+  const PC = ['#5fd0b3', '#86a8d8', '#59c3e2'], ME_TAKE = '#e5b567', ME_GROW = '#2a9d84', ME_ARM = '#f5a01a', ME_TXT = '#c9f5e8', ME_BAR = '#5fd0b3';
   const INK = '#24211d', INK_T = '#33302b', MUTE = '#5f5748', PANEL = '#fffaf0', RIM = '#d3c09a', GOLD_D = '#c87d0e', RED = '#e0533d', TEAL_D = '#17695a';
   const GREY = '#a39e90', EMPTY = '#e8dcc4', BASE = '#2a5566', CHIP = '#6a4a33', CREAM = '#fffaf0', GOLD = '#ffd257', ICE = '#bfe3f2', HOT = '#ff8a5c', BOSS = '#7b6a48', STOP = '#5a5f5c', STONE = '#cbbd9f', STONE_D = '#8f8068';
   const FONT = '"GK Fredoka",ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",Roboto,sans-serif';
-  const F14 = '600 14px ' + FONT, F16 = '600 16px ' + FONT, F18 = '600 18px ' + FONT, F22 = '600 22px ' + FONT, F30 = '600 30px ' + FONT, F40 = '600 40px ' + FONT, F56 = '600 56px ' + FONT;
+  const FBIG = '600 190px ' + FONT, F14 = '600 14px ' + FONT, F16 = '600 16px ' + FONT, F18 = '600 18px ' + FONT, F22 = '600 22px ' + FONT, F30 = '600 30px ' + FONT, F40 = '600 40px ' + FONT, F56 = '600 56px ' + FONT;
   const BOMB = [[0, 0], [1, 0], [0, 1], [1, 1]];
-  const DUR = 60, GROW_MS = 7000, GUST_MS = 8000, CLOUD_MS = 1600, GOLDEN_S = 10, INTRO_MS = 2600;
-  // the director (grey only): sv.duel.d2 multiplies grey's pace, 0.6-3.0, ×0.95 after a win and ×1.08 after a loss, so it
+  const DUR = 60, GROW_MS = 7000, GUST_MS = 8000, CLOUD_MS = 1600, GOLDEN_S = 10, FLY_MS = 480, WIN_MS = 1000, LOSS_MS = 650;
+  // the director (grey only): sv.duel.d2 multiplies grey's pace, 0.6-4.5, ×0.95 after a win and ×1.08 after a loss, so it
   // settles where p·ln 0.95 + (1 - p)·ln 1.08 = 0: p = 0.60 won. 1.5.0 duels last the whole minute (lines clear), so 1.4.0's
   // sv.duel.dir (tuned for boards full in 15 s) is not carried over: everybody starts at 2.0
-  const sv = M.sv, DMIN = 0.6, DMAX = 3;
+  const sv = M.sv, DMIN = 0.6, DMAX = 4.5;
   if (!sv.duel) { sv.duel = {}; }
   const SD = sv.duel;
   if (typeof SD.d2 !== 'number' || Number.isNaN(SD.d2) || SD.d2 <= 0) { SD.d2 = 2; }
@@ -38,6 +56,13 @@
     if (!B || !B.sfx) { return; }
     try { B.sfx(n, a, b); } catch (e) { M.report('sfx', e); }
   }
+  // a short buzz through the game's haptics (its own mute and quality rules); ms or a pattern [on, off, on ...]
+  function buzz(p) {
+    const B = M.B;
+    if (!B || !B.haptic) { return; }
+    try { B.haptic(p); } catch (e) { M.report('haptic', e); }
+  }
+  const BUZZ_LINE = [14, 40, 22], BUZZ_WIN = [18, 45, 18, 45, 26, 70, 60];
   const DK = {}, LT = {};
   const dk = (c) => DK[c] || (DK[c] = M.shade(c, 0.62));
   const lt = (c) => LT[c] || (LT[c] = M.shade(c, 1.25));
@@ -98,14 +123,14 @@
     return nf;
   }
   // a connected shape grown square by square from a free square (so it fits somewhere today)
-  function grow(st, n) {
+  function grow(st, n, any) {
     const p = [[st[0], st[1]]];
     while (p.length < n) {
       const f = [];
       for (const q of p) {
         for (const d of NB) {
           const x = q[0] + d[0], y = q[1] + d[1], z = at(x, y);
-          if (z >= 0 && !G.s[z] && !p.some((u) => u[0] === x && u[1] === y)) { f.push([x, y]); }
+          if (z >= 0 && (any || !G.s[z]) && !p.some((u) => u[0] === x && u[1] === y)) { f.push([x, y]); }
         }
       }
       if (!f.length) { break; }
@@ -113,14 +138,15 @@
     }
     return p;
   }
-  function deal(who) {
+  function dealRaw(who) {
     G.dealt[who]++;
     if (has('bomb') && G.dealt[who] % 5 === 0) { return mk(BOMB, who === 1 ? '#f0ead8' : '#111', true); }
     const nf = freeCount();
     if (!nf) { return null; }
-    const R = G.R, st = G.cells[G.tmp[rnd(nf)]];
-    return mk(norm(grow(st, R.min + rnd(R.max - R.min + 1))), who === 1 ? PC[rnd(PC.length)] : rivalCol());
+    const R = G.R, any = !!G.rs, st = G.cells[any ? rnd(G.n) : G.tmp[rnd(nf)]];   // seeded: the shape never depends on the board
+    return mk(norm(grow(st, R.min + rnd(R.max - R.min + 1), any)), who === 1 ? PC[rnd(PC.length)] : rivalCol());
   }
+  const deal = (who) => seeded(who, () => dealRaw(who));
   // can piece p go with its corner at (i, j) for side who? A scratch record, nothing allocated
   const FIT = { st: 0, n: 0, steal: false };
   function fitCell(p, x, y, who) {
@@ -220,11 +246,11 @@
     }
     return m;
   }
-  function closes(q, who) {
+  function closes(q, who, mark) {
     if (q.p.bomb) { return 0; }
     const m = pieceIn(q, who);
     let n = 0;
-    for (const c of q.p.c) { n += markLine(c[0] + q.i, c[1] + q.j, false); }
+    for (const c of q.p.c) { n += markLine(c[0] + q.i, c[1] + q.j, !!mark); }
     for (const c of q.p.c) { unmark(c[0] + q.i, c[1] + q.j); }
     for (let k = 0; k < m; k++) { G.s[G.xs[k]] = G.ys[k]; }
     return n;
@@ -261,6 +287,15 @@
     G.a = a;
     G.b = b;
     G.e = e;
+    if (a !== b) { leadCue(a > b ? 1 : 2); }
+  }
+  // the lead changes hands: a word over the block, at most one every 6 s, not in the opening
+  function leadCue(who) {
+    const was = G.lead, now = performance.now();
+    G.lead = who;
+    if (!was || was === who || G.over || G.T0 - G.time < 12 || now - G.leadAt < 6000) { return; }
+    G.leadAt = now;
+    if (who === 1) { float(T('¡Vas por delante!', 'You take the lead!', 'Você está na frente!'), M.W / 2, G.Z.y + 6, ME_TXT, true); } else { float(T('Te adelanta por ' + (G.b - G.a), 'Behind by ' + (G.b - G.a), 'Atrás por ' + (G.b - G.a)), M.W / 2, G.Z.y + 6, HOT); }
   }
 
   // ---------------- juice: floating words and flying squares, fixed pools ----------------
@@ -275,10 +310,17 @@
     return f;
   }
   function float(s, x, y, col, big) {
-    const f = oldest(FL);
-    f.t = performance.now();
+    const f = oldest(FL), now = performance.now();
+    let yy = y;   // two words at once never sit on each other: the new one goes under
+    for (let t = 0; t < FL.length; t++) {
+      for (const o of FL) {
+        const oy = o.y - (now - o.t) * 0.044;
+        if (o !== f && o.t > 0 && now - o.t < 900 && Math.abs(oy - yy) < 32) { yy = oy + 34; }
+      }
+    }
+    f.t = now;
     f.x = x;
-    f.y = y;
+    f.y = yy;
     f.s = s;
     f.col = col || CREAM;
     f.big = !!big;
@@ -349,13 +391,16 @@
     G.x2[z] = dbl(who, now);
   }
   // every flagged square banks its points for its owner (gene lines: all for the closer) and empties
+  const WAVE_MS = 260, WAVE_STEP = 26;
   function bankMarked(who, now) {
     const all = has('lines');
     let n = 0;
     for (let z = 0; z < G.n; z++) {
       if (!G.clr[z]) { continue; }
       G.clr[z] = 0;
-      const o = all ? who : G.s[z];
+      const o = all ? who : G.s[z], far = Math.abs(G.cells[z][0] - G.xs[0]) + Math.abs(G.cells[z][1] - G.ys[0]);
+      G.wv[z] = now + far * WAVE_STEP;
+      G.wc[z] = G.col[z];
       if (o) {
         G.bank[o] += value(z);
         flyer(z, o, now, n++);
@@ -374,8 +419,22 @@
     return lines;
   }
 
+  // a rule just did something: its picture under the clock swells for a moment, so the eye learns which picture does what
+  const FIRE = {}, FIRE_MS = 500;
+  function fire(id, now) { if (has(id)) { FIRE[id] = now; } }
+  function swell(id, now) {
+    const u = (now - (FIRE[id] || -1e9)) / FIRE_MS;
+    return u >= 0 && u < 1 ? 1 + 0.55 * Math.sin(u * Math.PI) : 1;
+  }
+  // the first times it happens in a duel, a word on the board too
+  function ruleWord(id, text, xy, who) {
+    if (has(id) && (G.said[id] || 0) < 2) {
+      G.said[id] = (G.said[id] || 0) + 1;
+      float(text, xy[0], xy[1] + 18, who === 1 ? GOLD : lt(rivalCol()));
+    }
+  }
   // ---------------- a placement ----------------
-  const PUT = { cracked: 0, cleared: 0, stole: 0, m: 0, tower: 0 };
+  const PUT = { took: 0, gold: 0, cracked: 0, cleared: 0, stole: 0, m: 0, tower: 0 };
   function placeCell(p, x, y, who, now) {
     const z = at(x, y);
     if (z < 0) { return; }
@@ -392,6 +451,7 @@
       return;
     }
     if (G.s[z] === 3 - who) { PUT.stole++; }
+    PUT.gold += G.gold[z];
     G.s[z] = who;
     G.col[z] = p.col;
     G.pop[z] = now;
@@ -418,6 +478,7 @@
     for (let z = 0; z < G.n; z++) {
       if (G.s[z] === 3 - who && surrounded(z, who)) {
         take(z, who, now + 90, tc);
+        PUT.took++;
         if (PUT.m < G.xs.length) { G.xs[PUT.m] = G.cells[z][0]; G.ys[PUT.m] = G.cells[z][1]; PUT.m++; }
       }
     }
@@ -435,6 +496,7 @@
     G.bank[who] += bonus;
     float(lineWord(lines, cb, bonus), xy[0], xy[1] - 10, who === 1 ? GOLD : lt(rivalCol()), cb >= 2 || lines > 1);
     sfx('clear', lines, cb);
+    if (who === 1) { buzz(cb >= 2 || lines > 1 ? BUZZ_LINE : 12); }
     if (who === 1 && (cb >= 3 || lines >= 2) && now > G.fever) { fever(now, xy); }
     if (has('double') && (cb >= 2 || lines >= 2)) {
       G.combo[who] = 0;
@@ -468,7 +530,16 @@
       if (PUT.cleared) { float('−' + PUT.cleared, xy[0], xy[1], HOT); }
     } else if (!lines) {
       sfx(who === 1 ? 'place' : 'snap', p.c.length);
+      if (who === 1) { buzz(8); }
     }
+  }
+  function ruleTold(p, who, lines, now, xy) {
+    if (p.bomb) { fire('bomb', now); }
+    if (PUT.gold) { fire('gold', now); }
+    if (PUT.cracked > PUT.tower) { fire('ice', now); }
+    if (lines) { fire('lines', now); }
+    if (PUT.stole) { fire('steal', now); ruleWord('steal', T('¡Robada!', 'Stolen!', 'Roubada!'), xy, who); }
+    if (PUT.took) { fire('surround', now); ruleWord('surround', T('¡Rodeada!', 'Surrounded!', 'Cercada!'), xy, who); }
   }
   function put(p, i, j, who, now) {
     G.puts++;
@@ -476,11 +547,14 @@
     PUT.tower = 0;
     PUT.cleared = 0;
     PUT.stole = 0;
+    PUT.took = 0;
+    PUT.gold = 0;
     PUT.m = 0;
     for (const c of p.c) { placeCell(p, c[0] + i, c[1] + j, who, now); }
     if (PUT.stole && who === 2 && !has('steal')) { G.rsteal = 0; }
     if (has('surround') && !p.bomb) { surround(who, now); }
     const lines = p.bomb ? 0 : clearLines(PUT.m, who, now), xy = cellXY(i + p.w / 2 - 0.5, j + p.h / 2 - 0.5);
+    ruleTold(p, who, lines, now, xy);
     if (!p.bomb) { afterLines(who, lines, now, xy); }
     putSounds(p, who, lines, xy);
     G.dirty = true;
@@ -490,6 +564,7 @@
   // gene double: two lines in a row -> the other side loses a turn (the rival waits one more move; against the player,
   // the rival plays its next piece at once)
   function doubleTurn(who, now, xy) {
+    fire('double', now);
     if (who === 1) {
       G.next = Math.max(G.next, now) + moveTime(3);
       G.pause = G.next;
@@ -506,6 +581,7 @@
     const o = G.opp;
     let ms = 620 * (G.jefe || G.opp.jefe ? Math.min(SD.d2, 2) * 0.85 : SD.d2) * (G.R.riv || 1);   // the boss of the day ignores a slow director
     if (o.kind === 'robot') { ms = M.robot && M.robot.pace ? M.robot.pace(o) : Math.max(250, Math.min(1100, Number(o.pace) || 620)); }
+    if (o.slow > 1) { ms *= o.slow; }   // first.js: a player's robot against somebody still learning
     if (G.boss) { ms *= 0.8; }
     if (o.kind !== 'robot') { ms *= Math.pow(RUN_FASTER, G.run); }   // a street run: the machine a little quicker each block
     if (o.ftue) { ms *= 2.4; }
@@ -561,7 +637,11 @@
   function rivalLand(now) {
     const m = G.rmv, q = m.q;
     G.rmv = null;
-    if (fits(q.p, m.wi, m.wj, 2)) { put(q.p, m.wi, m.wj, 2, now); return; }
+    if (fits(q.p, m.wi, m.wj, 2)) {
+      if (m.mirror) { fire('mirror', now); ruleWord('mirror', T('Copia', 'Copy', 'Cópia'), cellXY(m.wi + q.p.w / 2 - 0.5, m.wj + q.p.h / 2 - 0.5), 2); }
+      put(q.p, m.wi, m.wj, 2, now);
+      return;
+    }
     if ((m.wi !== q.i || m.wj !== q.j) && fits(q.p, q.i, q.j, 2)) { put(q.p, q.i, q.j, 2, now); }
   }
 
@@ -589,7 +669,7 @@
   }
 
   // ---------------- tag team: my robot (level 3+) plays with me against another player's robot, at the same time,
-  // from its own two-piece tray (top left), with its own arm and my side's points; the rival 35 % quicker, the win ×1.5 ----------------
+  // from its own two-piece tray (top left), with its own arm and my side's points; the rival twice as fast, the win ×1.5 ----------------
   function robotLvl() {
     try { return M.robot && M.robot.lvl ? Number(M.robot.lvl()) || 0 : 0; } catch (e) { M.report('robot.lvl', e); return 0; }
   }
@@ -636,7 +716,7 @@
     if (!t.mv && now > t.next) { tagMove(now); }
   }
   // the toggle, bottom left, until the first piece lands; my robot's choice is remembered (sv.duel.tag)
-  function tagRect() { return { x: 12, y: restY() - 21, w: 150, h: 42 }; }   // where its tray will rest (top left)
+  function tagRect() { return { x: 12, y: restY() - 8, w: 132, h: 38 }; }   // where its tray will rest (top left)
   const tagOpen = () => G.tagOK && !G.puts && !G.over;
   function inTag(e) {
     if (!tagOpen()) { return false; }
@@ -684,7 +764,7 @@
     const known = M.rules && M.rules.GENES;
     const on = R.on.filter((g) => !known || known[g]);
     for (let n = 0; n < (jefe ? 2 : 1) && boss && M.rules && M.rules.extra; n++) {
-      const x = M.rules.extra(Math.trunc(k.i || 0) + n * 5, on);
+      const x = M.rules.extra(Math.trunc(k.i || 0) + n * 5, k.lm ? [...on, 'gold'] : on);   // a landmark's own squares are the gold already
       if (x) { on.push(x); }
     }
     return on;
@@ -701,9 +781,9 @@
       k, opp, n, cells: k.cells, on, ftue, boss, ...gr,
       R: { min: ftue ? 2 : R.min, max: ftue ? 4 : R.max, hand: ftue ? 3 : R.hand, riv: R.riv || 1 },
       rule: { ...R, on: [...on] },
-      s: new Uint8Array(n), col: new Array(n).fill(EMPTY), pop: new Float64Array(n), crk: new Float64Array(n),
+      s: new Uint8Array(n), col: new Array(n).fill(EMPTY), pop: new Float64Array(n), crk: new Float64Array(n), said: {},
       gold: new Uint8Array(n), ice: new Uint8Array(n), tw: new Uint8Array(n), mods: [], towSaid: false,
-      fever: 0, fevers: 0, ot: false, stars: 0, starNew: false, puts: 0, tagOK: false, used: {}, adBoost: false, run: 0, mult: 1, multS: '', runS: '', bonusParts: [], tag: null, street: 0, x2: new Uint8Array(n), tmp: new Int16Array(n), clr: new Uint8Array(n),
+      fever: 0, fevers: 0, lead: 0, leadAt: -1e9, ko: false, hold: 0, introTo: 1e12, shown: false, wv: new Float64Array(n).fill(-1e9), wc: new Array(n).fill(EMPTY), cardAt: 0, cardMs: 0, tell: [], help: '', helpTo: 0, paid2: 0, ahead: false, gd: 1e9, gs: '', fresh: 0, back: null, ot: false, stars: 0, starNew: false, puts: 0, tagOK: false, used: {}, adBoost: false, run: 0, mult: 1, multS: '', runS: '', bonusParts: [], tag: null, street: 0, x2: new Uint8Array(n), tmp: new Int16Array(n), clr: new Uint8Array(n),
       rt: new Uint8Array(gr.ny), ct: new Uint8Array(gr.nx), xs: new Int16Array(n + 8), ys: new Int16Array(n + 8),
       bank: [0, 0, 0], a: 0, b: 0, e: n, ta: '0', tb: '0', ua: 0.5, pa: 0, pb: 0,
       dealt: [0, 0, 0], combo: [0, 0, 0], hand: [], rn: null, mq: null,
@@ -821,7 +901,7 @@
     if (G.ftue || !M.C || !Array.isArray(k.b) || !k.b.length) { return; }
     let cb = null;
     try { cb = cellBuildings(k); } catch (e) { M.report('duel.city', e); return; }
-    if (k.lm && markLandmark(cb)) { out.push('lm'); }
+    if (k.lm && markLandmark(cb) && !has('gold')) { out.push('lm'); }   // with the gold rule on, one ×3 picture says it
     if (markTowers(cb)) { out.push('tall'); }
     const gr = grain(k);
     if (gr) { out.push(gr); }
@@ -883,15 +963,37 @@
     const now = performance.now(), def = defence(k, G.opp);
     G.ready = true;
     G.last = now;
+    G.introTo = now + introMs();
+    G.cardAt = now;
+    if (def) { begin(now, def); } else { G.hold = G.introTo; }
+    M.kick();
+  }
+  // the clock and the rival wait for the first touch: the time to read the card (the first duel waits as long as it takes)
+  function introMs() {
+    if (G.ftue) { return 1e9; }
+    return G.fresh ? Math.min(5200, 1500 + 1100 * G.fresh) : 1000;
+  }
+  function begin(now, def) {
+    G.hold = 0;
+    G.last = now;
     G.lock = def ? now + def * 1000 : 0;   // the defender plays alone first
-    let first = chip(G.opp, 'first') ? 700 : 2200;   // the owner robot's «first» chip: its first move 1.5 s sooner
-    if (G.ftue) { first = 5000; } else if (def) { first = 600; }
+    let first = chip(G.opp, 'first') ? 400 : 1500;   // the owner robot's «first» chip
+    if (G.ftue) { first = 3500; } else if (def) { first = 600; }
     G.next = now + first;
     G.grow = now + GROW_MS;
     G.gustAt = now + GUST_MS;
     if (G.cl) { G.cl.at = now + CLOUD_MS; }
-    if (G.tag) { G.tag.next = Math.max(now, G.lock) + 1600; }
-    M.kick();
+    if (G.tag) { G.tag.next = Math.max(now, G.lock) + 1200; }
+  }
+  const holding = (now) => G.hold > now && !drag && !G.puts && !G.auto;
+  // a sheet over the duel or the phone in a pocket: every timer moves on by the time away
+  const TIMERS = ['next', 'grow', 'gustAt', 'lock', 'extra', 'pause', 'fever', 'hold', 'introTo', 'cardAt', 'helpTo', 'beat', 'lastMe'];
+  function shiftTimers(d) {
+    for (const t of TIMERS) { if (G[t]) { G[t] += d; } }
+    if (G.cl) { G.cl.at += d; G.cl.mt += d; }
+    if (G.rmv) { G.rmv.t += d; }
+    if (G.mv) { G.mv.t += d; }
+    if (G.tag) { G.tag.next += d; if (G.tag.mv) { G.tag.mv.t += d; } }
   }
   // everything a fresh G needs before the camera flies in
   function setup(o, ftue, boss, jefe) {
@@ -903,7 +1005,8 @@
     setMult();
     G.rface = faceSrc(o, boss);
     G.mface = myFace();
-    seedGenes();
+    if (jefe) { const h = jefeHash('jefe|' + sv.city + '|' + M.today()); G.rs = [stream(h ^ 0x9E3779B9), stream(h), stream(h + 7919), stream(h + 104729)]; }
+    seeded(0, seedGenes);
     cityMods();
     score();
     for (let i = 0; i < G.R.hand; i++) { G.hand.push(deal(1)); }
@@ -911,6 +1014,25 @@
     G.dealt[2] = 0;   // the preview piece does not count towards the rival's fifth-piece bomb
     G.tagOK = tagOK(o, ftue);
     if (G.tagOK && SD.tag !== false) { setTag(true); }
+    G.tell = [...G.on, ...G.mods].filter((g) => !known(g)).slice(0, TELL_MAX);
+    G.fresh = G.tell.length;
+  }
+  // a rule is explained on the card of two duels, three rules a card at most (the others wait for the next duel: five rows
+  // cannot be read in five seconds). A card closed at once counts a quarter. A tap on its picture says it again
+  const TELL_MAX = 3, READ_MS = 1500;
+  if (!SD.seen || typeof SD.seen !== 'object') { SD.seen = {}; }
+  const known = (g) => (SD.seen[g] || 0) >= 2;
+  function touched(now) { if (G && !G.cardMs) { G.cardMs = Math.max(1, Math.min(now, G.introTo) - G.cardAt); } }
+  // the same block again: the camera is already there
+  function atBoard(k) {
+    const c = M.cam, b = M.boardCam(k);
+    return Math.hypot(c.x - b.x, c.y - b.y) < 0.5 && Math.abs(c.z - b.z) < 0.01 && Math.abs(c.t) < 0.01;
+  }
+  // never a duel under an open sheet, nor the last duel's news over the new block
+  function clearDesk(ftue) {
+    if (M.sheetOpen && M.sheetOpen()) { M.closeSheet(); }
+    const ts = M.$ && M.$('toast');
+    if (ts && !ftue) { ts.classList.remove('mu-open'); }
   }
   function start(k, opp) {
     if (!k || !k.cells) { return; }
@@ -926,11 +1048,14 @@
     setup(o, ftue, boss, jefe);
     drag = null;
     for (const f of FL) { f.t = -1; }
+    for (const id of G.on) { FIRE[id] = -1e9; }
     for (const f of FY) { f.t = -1; }
+    NEXT = null;
+    clearDesk(ftue);
     M.cur = k;
     M.go('duel');
     M.emit('duel:start', { k, opp: o });
-    M.fly(M.boardCam(k), () => arrive(k));
+    M.fly(M.boardCam(k), () => arrive(k), atBoard(k) ? 60 : FLY_MS);
   }
 
   // ---------------- the clock ----------------
@@ -943,6 +1068,7 @@
       if (s === GOLDEN_S) { lastTen(); }
       if (s === GOLDEN_S && has('golden') && !G.golden) {
         G.golden = true;
+        fire('golden', now);
         float(T('Todo vale doble', 'Everything counts double'), M.W / 2, G.Z.y + G.Z.h * G.ny / 2, GOLD, true);
         sfx('powerup');
       }
@@ -966,6 +1092,7 @@
       if (fits(q.p, q.i, q.j, 1)) {
         G.hand[G.hand.indexOf(q.p)] = null;
         G.placed++;
+        if (has('mirror') && !q.p.bomb) { G.mq = mirrorOf(q.p, q.i, q.j); }
         put(q.p, q.i, q.j, 1, now);
       }
       return;
@@ -973,32 +1100,64 @@
     if (G.auto && !G.mv && !drag && now > G.lock) { autoMove(now); }
   }
   function geneTick(now) {
-    if (G.wind && now > G.gustAt) { G.gustAt = now + GUST_MS; G.gust = true; G.gustT = now; sfx('whoosh'); }
+    if (G.wind && now > G.gustAt) { G.gustAt = now + GUST_MS; G.gust = true; G.gustT = now; fire('wind', now); sfx('whoosh'); }
     if (G.cl && now > G.cl.at) { moveCloud(now); }
-    if (has('grow') && now > G.grow) { G.grow = now + GROW_MS; growBoth(now); }
+    if (has('grow') && now > G.grow) { G.grow = now + GROW_MS; fire('grow', now); growBoth(now); }
+  }
+  // the card is on screen and nothing has been touched yet: time stands still
+  function waitTouch(now) {
+    if (!holding(now)) { begin(now, 0); return false; }
+    G.last = now;
+    if (G.dirty) { tidy(); }
+    return true;
+  }
+  function tidy() {
+    G.dirty = false;
+    refill();
+    if (G.ftue && !G.placed) { hintFor(); }
   }
   const TICKS = [rivalTick, myTick, tagTick, geneTick];
   function step(now) {
     if (!G) { return false; }
-    if (M.scene !== 'duel') { G.last = now; return !!G.res && now - G.res.t < 2000; }   // a sheet over a running duel pauses it
+    if (M.scene !== 'duel') { return !!G.res && now - G.res.t < 2000; }   // a sheet over a running duel pauses it
     if (!G.ready) { return true; }
     if (G.over) { return now - G.res.t < 2000; }
-    G.time -= Math.min(0.1, (now - G.last) / 1000);
+    if (G.adWait && now - G.adWait < 12e4) { return true; }   // the 2 min: a video that never answers does not hold it for ever
+    if (now - G.last > 400) { shiftTimers(now - G.last - 100); G.last = now - 100; }   // away: the clock and every timer lose the same 0.1 s
+    if (G.hold && waitTouch(now)) { return true; }
+    G.time -= (now - G.last) / 1000;
     G.last = now;
     clockTick(now);
-    for (const f of TICKS) {
-      f(now);
-      if (!G || G.over) { return true; }
-    }
-    if (G.dirty) {
-      G.dirty = false;
-      refill();
-      if (G.ftue && !G.placed) { hintFor(); }
-    }
-    if (G.time <= 0) { timeUp(now); }
+    runTicks(now);
     return true;
   }
+  function runTicks(now) {
+    for (const f of TICKS) {
+      f(now);
+      if (!G || G.over) { return; }
+    }
+    if (G.dirty) { tidy(); }
+    if (G.time <= 0) { timeUp(now); } else { koCheck(now); }
+  }
+  // a duel that is already decided ends there (nobody watches 30 lost seconds): 2.5 times the rival's points and 40 more
+  // after half a minute, 3 times and 50 more against the player. The boss of the day counts margins: always to the end
+  function koCheck(now) {
+    const el = G.T0 - G.time, me = G.ftue ? 20 : 30, lead = G.ftue ? 30 : 40;
+    if (G.opp.jefe || G.practice || G.ot || G.cont || drag || G.time < 6) { return; }   // the last seconds are played
+    const mine = el >= me && G.a - G.b >= lead && G.a >= G.b * 2.5;
+    G.ko = mine || (!G.ftue && el >= 35 && G.b - G.a >= 50 && G.b >= G.a * 3);
+    if (G.ko) { finish(now); }
+  }
+  // the bell rings with a piece over a good spot: it lands
+  function buzzer() {
+    if (!drag || !drag.at || !fits(drag.p, drag.at[0], drag.at[1], 1)) { return; }
+    const xy = cellXY(drag.at[0] + drag.p.w / 2 - 0.5, drag.at[1] + drag.p.h / 2 - 0.5);
+    float(T('¡Sobre la bocina!', 'On the buzzer!', 'No último segundo!'), xy[0], xy[1] + 30, GOLD, true);
+    up();
+  }
   function timeUp(now) {
+    buzzer();
+    if (!G || G.over) { return; }
     if (G.a === G.b && !G.ot && !G.ftue) { overtime(); } else { finish(now); }
   }
   // a draw at 0: 10 s of overtime where everything counts double (once)
@@ -1068,8 +1227,9 @@
     }
     return 0.62;
   }
+  // a one-sided duel moves it up to three times as far, so a new player finds close duels in a handful, not in twenty
   function dirStep(won) {
-    const T = dirTarget(), win = 0.95;
+    const T = dirTarget(), m = Math.abs(G.a - G.b) / Math.max(1, G.a + G.b), win = Math.pow(0.95, 1 + Math.min(2, m / 0.15));
     return won ? win : Math.pow(win, -T / (1 - T));
   }
   function finish(now) {
@@ -1084,9 +1244,18 @@
     if (won && !G.opp.practice) { starsAt(); }
     if (G.opp.kind !== 'robot' && !G.ftue && !G.opp.jefe) { SD.d2 = Math.max(DMIN, Math.min(DMAX, SD.d2 * dirStep(won))); }   // grey only: ~62 % won
     if (won) { SD.win++; } else { SD.lose++; }
+    touched(performance.now());
+    for (const g of G.tell) { SD.seen[g] = (SD.seen[g] || 0) + (G.cardMs >= READ_MS ? 1 : 0.25); }
+    bestAt();
     M.save();
     sfx(won ? 'win' : 'fail');
-    setTimeout(() => afterFinish(g0, won), won ? 1400 : 800);
+    buzz(won ? BUZZ_WIN : 40);
+    setTimeout(() => afterFinish(g0, won), won ? WIN_MS : LOSS_MS);
+  }
+  // a tap on the result card opens the sheet now; not in the first moment, when the finger was still playing
+  const SKIP_MS = 350;
+  function skipCard() {
+    if (G.res && M.scene === 'duel' && performance.now() - G.res.t > SKIP_MS) { afterFinish(G, G.res.won); }
   }
   // stars of a win by its margin over all points: 1, 2 from 20 %, 3 from 40 %; the best per block is kept
   if (!SD.st || typeof SD.st !== 'object') { SD.st = {}; }
@@ -1097,13 +1266,21 @@
     G.starNew = n > was && was > 0;
     if (n > was) { SD.st[key] = n; }
   }
+  // my best points on this block, for the sheet of a lost duel (more than last time is worth saying)
+  if (!SD.best || typeof SD.best !== 'object') { SD.best = {}; }
+  function bestAt() {
+    const key = starKey(G.k);
+    G.best = Number(SD.best[key]) || 0;
+    if (G.a > G.best && !G.practice) { SD.best[key] = G.a; }
+  }
   function starsHtml() {
     if (!G.stars) { return ''; }
     return '<p class="du-stars">' + '★'.repeat(G.stars) + '<i>' + '★'.repeat(3 - G.stars) + '</i>' +
       (G.starNew ? ' <small>' + T('¡Mejor que antes!', 'Better than before!') + '</small>' : '') + '</p>';
   }
   function afterFinish(g0, won) {
-    if (G !== g0) { return; }
+    if (G !== g0 || G.shown || !G.over) { return; }
+    G.shown = true;
     if (G.practice) {
       G.sent = true;
       M.emit('duel:practice', { k: G.k, won, me: G.a, rv: G.b, secs: G.secs });
@@ -1111,26 +1288,23 @@
       return;
     }
     endEvent();
-    if (won && G.opp.jefe) {
-      if (G.jefe) { SD.jefe[sv.city] = M.today(); M.save(); }
-      jefeTell(G);
-    }
     if (won) { winSheet(); } else { lossSheet(); }
   }
   function endEvent() {
     if (!G || G.sent || G.opp.practice) { return; }
     G.sent = true;
-    const won = G.a > G.b;
+    const won = G.a > G.b, g0 = G;
+    if (won && G.jefe) { SD.jefe[sv.city] = M.today(); M.save(); }   // here, so every way out of a won duel records it
     M.emit('duel:end', { k: G.k, won, me: G.a, rv: G.b, secs: G.secs, opp: G.opp, rule: G.rule, cont: G.cont, run: G.run, mult: G.mult, tag: !!G.tag });
     if (won && G) { bonusPay(); }
+    if (won && g0.opp.jefe) { jefeTell(g0); }
   }
-  function homeDone(k, won, ad) {
+  function homeDone(k, won) {
     M.emit('duel:done', { k, won });
-    if (ad && M.after) { M.after(); }
   }
   function winBack(k) {
-    if (M.cur || M.scene !== 'map') { homeDone(k, true, false); return; }
-    M.fly(M.home(), () => homeDone(k, true, true));
+    if (M.cur || M.scene !== 'map') { homeDone(k, true); return; }
+    M.fly(M.home(), () => homeDone(k, true));
   }
   // won: the capture (core's rise), a closer look at the block, then the whole city again
   function winExit() {
@@ -1142,30 +1316,36 @@
     M.cur = null;
     M.go('map');
     if (M.riseBlock) { M.riseBlock(k); }
-    M.fly({ ...h, x: m[0], y: m[1], z: h.z * 2 }, () => setTimeout(() => winBack(k), 1500));
+    M.fly({ ...h, x: m[0], y: m[1], z: h.z * 2 }, () => setTimeout(() => winBack(k), Math.max(900, M.fx && M.fx.busy ? M.fx.busy() : 0)), FLY_MS);
   }
   function toMap() {
     if (!G) { return; }
-    const k = G.k, played = G.over;
-    if (played) { endEvent(); }
+    const k = G.k;
+    if (G.over && G.res && G.res.won && !G.practice) {   // back in the second before the sheet: a win stays a win
+      if (M.sheetOpen && M.sheetOpen()) { M.closeSheet(); }
+      winExit();
+      return;
+    }
+    if (G.over) { endEvent(); }
     runStop();
     G = null;
     drag = null;
     M.cur = null;
     if (M.sheetOpen && M.sheetOpen()) { M.closeSheet(); }
     M.go('map');
-    M.fly(M.home(), () => homeDone(k, false, played));
+    M.fly(M.home(), () => homeDone(k, false), FLY_MS);
   }
   // ---------------- the street run «Racha de calle»: after a win, the next 2-4 free blocks along the same street,
-  // straight in (the camera glides on, no map, no ad), the machine a little quicker each block, the pay ×1.5 ... ×3.
+  // straight in (the camera glides on, no map; an ad only from its 2nd block on, on the green button), the machine a little quicker each block, the pay ×1.5 ... ×3.
   // A loss ends it (the blocks taken stay); one rewarded «Sigue la racha» a run skips the lost block ----------------
   const RUN_X = [1, 1.5, 2, 2.5, 3], RUN_FASTER = 0.9, RUN_MAX = 4;
-  const TAG_X = 1.5, TAG_RIVAL = 1.35, TAG_LVL = 3;   // tag team: the win pays ×1.5, the rival plays 35 % quicker
+  const TAG_X = 1.5, TAG_RIVAL = 2, TAG_LVL = 3;   // tag team: the win pays ×1.5, the rival plays twice as fast (at 1.35 a tag duel was 349-90)
   let RUN = null;   // { ks: [the first block, the next ones], i: the block being played, sigue: the rewarded skip used }
-  function runFree(k, seen) {
-    if (!k.pc || !k.cells || seen.includes(k)) { return false; }
-    if (M.own && M.own(k)) { return false; }
-    return !(M.blockStyle && M.blockStyle(k).mine);
+  function runFree(k, seen) { return !seen.includes(k) && nobodys(k) && (k !== JF.k || jefeBeaten()); }   // the boss of the day waits for its own duel
+  // no free block left in the city: a held one that is not mine (never a guardian for somebody with few wins)
+  function runHeld(k, seen) {
+    if (!k.pc || !k.cells || seen.includes(k) || (M.own && M.own(k)) || (M.blockStyle && M.blockStyle(k).mine)) { return false; }
+    return SD.win >= 8 || !M.opp || M.opp(k).kind !== 'guardian';
   }
   // the next block along d: ahead, within 30 degrees of the street, the nearest (sideways counts 2.5 times)
   function stepFrom(cur, d, seen) {
@@ -1204,12 +1384,70 @@
       const c = chainFrom(k0, base + a * Math.PI / 4);
       if (!best || c.ks.length > best.ks.length || (c.ks.length === best.ks.length && c.len < best.len)) { best = c; }
     }
-    return best && best.ks.length >= 3 ? best.ks : null;
+    return best && best.ks.length >= 3 ? best.ks : nearRun(k0);
+  }
+  // no straight street from here: the nearest free blocks, one after the other
+  function nearRun(k0) { return nearBy(k0, runFree) || nearBy(k0, runHeld); }
+  function nearBy(k0, ok) {
+    const ks = [k0];
+    while (ks.length <= RUN_MAX) {
+      const m0 = M.mid(ks[ks.length - 1]);
+      let best = null, bd = 1e18;
+      for (const k of M.play) {
+        const m = M.mid(k), d = Math.hypot(m[0] - m0[0], m[1] - m0[1]);
+        if (d < bd && ok(k, ks)) { bd = d; best = k; }
+      }
+      if (!best) { break; }
+      ks.push(best);
+    }
+    return ks.length > 1 ? ks : null;
+  }
+  let NEXT = null;   // the next street's start, waiting for a sheet to close
+  M.on('sheet:close', () => {
+    const go = NEXT;
+    if (!go) { return; }
+    NEXT = null;
+    setTimeout(go, 350);
+  });
+  // the run is complete: its captures count, the slot after a duel, and the next one starts from the nearest free block
+  function newRun(g0) {
+    if (G !== g0) { return; }
+    const k = G.k;
+    endEvent();
+    runStop();
+    G = null;
+    drag = null;
+    M.cur = null;
+    M.go('map');
+    if (M.riseBlock) { M.riseBlock(k); }
+    M.emit('duel:done', { k, won: true });
+    const go = () => {
+      if (G) { return; }
+      if (M.scene !== 'map') { NEXT = go; return; }   // the day's chest or a sponsor's card came up: after it
+      const nx = nearRun(k);
+      if (nx) { start(nx[1], M.opp ? M.opp(nx[1]) : { kind: 'grey' }); }
+    };
+    Promise.resolve(M.after ? M.after() : null).then(() => setTimeout(go, 900), () => setTimeout(go, 900));
   }
   const runX = () => RUN_X[Math.min(RUN_X.length - 1, G.run)];
+  // the run's next block; somebody may have taken it since the run began: then the nearest free ones from here
+  function runAhead() {
+    const nk = RUN.ks[RUN.i + 1];
+    if (!nk || nobodys(nk) || G.ahead) { return nk || null; }
+    G.ahead = true;   // once a duel: the sheet asks more than once
+    const left = RUN.ks.length - RUN.i, near = nearRun(G.k);
+    if (near) { RUN.ks = [...RUN.ks.slice(0, RUN.i), ...near].slice(0, RUN.i + left); }
+    return RUN.ks[RUN.i + 1] || null;
+  }
+  // whose block comes next, when it is somebody's
+  function nextWord(nk) {
+    const o = nobodys(nk) || !M.opp ? null : M.opp(nk);
+    if (!o || o.kind === 'grey') { return T('Siguiente manzana', 'Next block'); }
+    return M.esc(T('Siguiente: ', 'Next: ', 'Próximo: ') + rivalName(o));
+  }
   function runNextK() {
     if (G.ftue) { return null; }
-    if (RUN) { return RUN.ks[RUN.i + 1] || null; }
+    if (RUN) { return runAhead(); }
     if (G.street === 0) {
       try { G.street = streetFrom(G.k); } catch (e) { M.report('duel.street', e); G.street = null; }
     }
@@ -1222,31 +1460,14 @@
     if (!nk) { winExit(); return; }
     if (!RUN) { RUN = { ks: G.street, i: 0, sigue: false, miss: -1 }; }
     RUN.i++;
-    const k = G.k;
-    RUN.prev = { k, won };
     if (won) { endEvent(); }
     G = null;
     drag = null;
     M.cur = null;
     if (M.sheetOpen && M.sheetOpen()) { M.closeSheet(); }
-    if (won && M.riseBlock) { M.riseBlock(k); }
-    RUN.wait = setTimeout(() => {
-      if (!RUN) { return; }
-      RUN.wait = 0;
-      start(nk, M.opp ? M.opp(nk) : { kind: 'grey' });
-    }, won ? 650 : 250);
+    start(nk, M.opp ? M.opp(nk) : { kind: 'grey' });   // at once: a timer here cost 200 ms, and a toast slipped in over the next board
   }
-  // back between two blocks of a run: home, the last block won stays won
-  function runHome() {
-    const p = RUN.prev;
-    runStop();
-    M.go('map');
-    M.fly(M.home(), () => homeDone(p.k, p.won, true));
-  }
-  function runStop() {
-    if (RUN && RUN.wait) { clearTimeout(RUN.wait); }
-    RUN = null;
-  }
+  function runStop() { RUN = null; }
   // «Sigue la racha ▶»: a rewarded skip over the lost block, once a run, the multiplier kept
   function canSigue() { return !!(RUN && !RUN.sigue && RUN.ks[RUN.i + 1] && M.B && M.B.rewarded); }
   function sigue(g0) {
@@ -1258,7 +1479,7 @@
         RUN.miss = RUN.i;
         endEvent();
         runOn(g0, false);
-      });
+      }, 'city_run');
     } catch (e) {
       M.report('rewarded', e);
       lossSheet();
@@ -1315,7 +1536,7 @@
   // today's date + the city pick it among the free landmark blocks, else the biggest free ones). Quicker than any grey,
   // two rules more, no director; the first win of the day pays ×3 and the server says who beat it first today ----------------
   const JEFE_X = 3, JEFE_FIRST = 250, JEFE_CHECK_MS = 30000;
-  const JF = { k: null, at: 0, key: '', by: null, n: 0, top: [], asked: 0 };
+  const JF = { k: null, at: 0, key: '', by: null, n: 0, top: [], asked: 0, ok: false };   // ok: the server answered for today's boss
   if (!SD.jefe || typeof SD.jefe !== 'object') { SD.jefe = {}; }   // city id -> the day I beat its boss
   const jefeBeaten = () => SD.jefe[sv.city] === M.today();
   function jefeHash(s) { return M.rules && M.rules.hash ? M.rules.hash(s) : s.length * 7919; }
@@ -1324,18 +1545,24 @@
     if (!k.pc || !k.cells || (M.own && M.own(k))) { return false; }
     return !(M.blockStyle && M.blockStyle(k).owner);
   }
+  // each block has its own number for the day; the boss sits on the lowest free one. A captured block elsewhere never moves
+  // it (a pick by position in the list of free blocks did, and phones that knew different captures saw different bosses)
   function jefePick() {
-    const free = (M.play || []).filter(nobodys);
-    let c = free.filter((k) => k.lm);
-    if (!c.length) { c = [...free].sort((a, b) => b.cells.length - a.cells.length || a.i - b.i).slice(0, 6); }
-    c.sort((a, b) => a.i - b.i);
-    return c.length ? c[jefeHash(sv.city + '|' + M.today()) % c.length] : null;
+    let c = (M.play || []).filter((k) => k.lm);
+    if (!c.some(nobodys)) { c = [...(M.play || [])].sort((a, b) => b.cells.length - a.cells.length || a.i - b.i); }
+    const day = sv.city + '|' + M.today() + '|';
+    let best = null, bh = 0;
+    for (const k of c) {
+      const h = jefeHash(day + k.i);
+      if (nobodys(k) && (!best || h < bh)) { best = k; bh = h; }
+    }
+    return best;
   }
   function jefeBlock(now) {
     const key = sv.city + '|' + M.today();
     if (key !== JF.key || now - JF.at > JEFE_CHECK_MS || (JF.k && !nobodys(JF.k))) {
       JF.at = now;
-      if (key !== JF.key) { JF.by = null; JF.n = 0; JF.top = []; JF.key = key; }
+      if (key !== JF.key) { JF.ok = false; JF.by = null; JF.n = 0; JF.top = []; JF.key = key; }
       try { JF.k = jefePick(); } catch (e) { M.report('duel.jefe', e); JF.k = null; }
     }
     return JF.k;
@@ -1343,6 +1570,7 @@
   // what the server knows about today's boss (who beat it first, how many, the best margins); one ask a minute
   function jefeSet(j) {
     if (!j || typeof j !== 'object') { return; }
+    JF.ok = true;
     JF.by = j.by ? String(j.by) : null;
     JF.n = Math.max(0, Math.trunc(Number(j.n) || 0));
     JF.top = Array.isArray(j.top) ? j.top.slice(0, 5) : [];
@@ -1354,14 +1582,30 @@
   }
   function jefeTell(g0) {
     if (!M.call) { return; }
-    M.call('POST', '/v1/city/jefe', { city: sv.city, day: M.today(), block: g0.k.i, me: g0.a, rv: g0.b }).then((j) => {
-      jefeSet(j);
+    SD.jefeOut = { city: sv.city, day: M.today(), block: g0.k.i, me: g0.a, rv: g0.b, n: 0 };   // kept until the server has it
+    M.save();
+    jefeSend();
+  }
+  let jefeBusy = false;
+  // the win that has not reached the server yet: again on every return to the game, the same day, six times at most
+  function jefeSend() {
+    const o = SD.jefeOut;
+    if (!o || jefeBusy || !M.call) { return; }
+    if (o.day !== M.today() || o.n >= 6) { SD.jefeOut = null; return; }
+    jefeBusy = true;
+    o.n++;
+    M.call('POST', '/v1/city/jefe', { city: o.city, day: o.day, block: o.block, me: o.me, rv: o.rv }).then((j) => {
+      jefeBusy = false;
+      SD.jefeOut = null;
+      M.save();
+      if (o.city === sv.city) { jefeSet(j); }
       if (j && j.first) {
         if (M.meta && M.meta.grant) { M.meta.grant(JEFE_FIRST, 'jefe_first'); }
         M.toast(T('¡Eres el primero de la ciudad hoy! +' + JEFE_FIRST, 'First in the city today! +' + JEFE_FIRST), 3200);
       }
-    }, () => {});
+    }, () => { jefeBusy = false; });
   }
+  M.on('resume', jefeSend);
   // the map: the boss's face over its block, with «Jefe» under it (drawn only while the map is on screen; no animation)
   const JP = [0, 0];
   function jefeLayer(g, now) {
@@ -1369,6 +1613,7 @@
     const k = jefeBlock(now), im = faceImg('art/robots/boss.webp');
     if (!k) { return false; }
     const mx = (k.x0 + k.x1) / 2, my = (k.y0 + k.y1) / 2, p = M.Pin ? M.Pin(mx, my, 42, JP) : M.P(mx, my, 42);
+    if (M.look && M.look.clear && !M.look.clear(p[0], p[1] - 20)) { return false; }   // not under the rail or the news line
     g.globalAlpha = 1;
     if (im) { g.drawImage(im, p[0] - 24, p[1] - 52, 48, 48); }
     g.font = F16; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -1377,12 +1622,12 @@
   }
   function jefeHtml(k) {
     const name = (k.names && k.names[0]) || T('Manzana ', 'Block ') + (k.i + 1);
-    let who = T('Hoy nadie lo ha vencido. Sé el primero: +' + JEFE_FIRST, 'Nobody has beaten it today. Be the first: +' + JEFE_FIRST);
+    let who = !JF.ok ? '' : T('Hoy nadie lo ha vencido. Sé el primero: +' + JEFE_FIRST, 'Nobody has beaten it today. Be the first: +' + JEFE_FIRST);
     if (JF.by) { who = T('Hoy lo venció primero ' + JF.by + (JF.n > 1 ? ' · ' + JF.n + ' victorias' : ''), 'First to beat it today: ' + JF.by + (JF.n > 1 ? ' · ' + JF.n + ' wins' : '')); }
     const top = JF.top.map((r) => '<li>' + M.esc(String(r.nick || '?')) + ' <b>' + Math.trunc(Number(r.me) || 0) + '–' + Math.trunc(Number(r.rv) || 0) + '</b></li>').join('');
     return '<div class="du-res du-jefe"><img class="du-face" src="art/robots/boss.webp" alt="" draggable="false"><h2 class="du-won">' + T('Jefe de la ciudad', 'City boss') + '</h2>' +
       '<p>' + M.esc(name) + '<br><small>' + T('Más rápido, dos reglas más. La victoria de hoy paga ×' + JEFE_X, 'Quicker, two more rules. Today\'s win pays ×' + JEFE_X) + '</small></p>' +
-      '<p class="du-coins"><small>' + M.esc(who) + '</small></p>' + (top ? '<ol class="du-top">' + top + '</ol>' : '') + '</div>';
+      (who ? '<p class="du-coins"><small>' + M.esc(who) + '</small></p>' : '') + (top ? '<ol class="du-top">' + top + '</ol>' : '') + '</div>';
   }
   function jefeSheet(k) {
     const open = () => M.sheet(jefeHtml(k), [
@@ -1398,7 +1643,7 @@
     e.handled = true;
     jefeSheet(e.k);
   });
-  M.on('city:loaded', () => { JF.key = ''; JF.asked = 0; });
+  M.on('city:loaded', () => { JF.key = ''; JF.asked = 0; jefeSend(); });
   if (M.layers && Array.isArray(M.layers.over)) { M.layers.over.push(jefeLayer); }
 
   // ---------------- practice against my own robot: any block, nothing won or lost, my robot learns from every piece ----------------
@@ -1428,7 +1673,7 @@
       '<br><small>' + T('Entrenar no gana ni pierde manzanas. Tu robot aprende de cada pieza.', 'Practice wins or loses no block. Your robot learns from every piece.') + '</small></p>' + extrasHtml() + '</div>', [
       [T('Otra', 'Again'), 'g', () => again(g0)],
       [T('Mapa', 'Map'), 'w', () => leaveFrom(g0)],
-    ], { back: () => leaveFrom(g0) });
+    ], { back: () => { if (G === g0) { toMap(); } } });
   }
   function rivalName(o) {
     if ((o.kind === 'guardian' || o.jefe) && o.nick) { return o.nick; }
@@ -1439,7 +1684,7 @@
   }
   function lossHead(a, b, who) {
     const d = b - a;
-    if (d === 0) { return T('Empate: se la queda quien la tenía.', 'A draw: the holder keeps it.'); }
+    if (d === 0) { return T('¡Empate!', 'A draw!', 'Empate!'); }
     if (d <= Math.max(2, Math.round((a + b) * 0.08))) { return T('¡Por solo ' + d + '!', 'Only ' + d + ' short!'); }
     return who;
   }
@@ -1449,80 +1694,110 @@
       '<div class="du-bar"><u class="du-me" style="width:' + (a / tot * 100).toFixed(1) + '%"></u><u class="du-rv" style="width:' + (b / tot * 100).toFixed(1) +
       '%;background:' + M.esc(rivalCol()) + '"></u></div>';
   }
-  // the rules this duel was played with, as the lead's badges with one word each
-  function genesHtml() {
-    const RU = M.rules, on = RU && RU.imgTag ? G.on : [];
-    if (!on.length && !G.mods.length) { return ''; }
-    return '<div class="du-genes">' + on.map((g) => '<span>' + RU.imgTag(g, 'du-gb') + M.esc(RU.name(g)) + '</span>').join('') +
-      G.mods.map((id) => '<span>' + M.esc(MODS[id][0]) + '</span>').join('') + '</div>';
-  }
   const faceTag = () => (G.rface ? '<img class="du-face" src="' + M.esc(G.rface) + '" alt="" draggable="false">' : '');
   // what this duel paid (meta.js sets M.meta.last inside the 'duel:end' emit; its labels come escaped) and what my robot guessed
   function extrasHtml() {
     let h = '';
     const L = M.meta && M.meta.last;
     if (L && L.k === G.k.i && L.n > 0) {
-      const parts = (L.parts || []).map((p) => p[0] + ' ' + M.esc(String(p[1]))).join(' · ');
-      h += '<p class="du-coins"><b>+' + L.n + '</b> ' + T('monedas', 'coins') + (parts ? '<br><small>' + parts + '</small>' : '') + '</p>';
+      let parts = (L.parts || []).map((p) => p[0] + ' ' + M.esc(String(p[1]))).join(' · ');
+      if (G.paid2) { parts = T('Doble', 'Double') + ' ×2' + (parts ? ' · ' + parts : ''); }
+      h += '<p class="du-coins"><b>+' + (L.n + (G.paid2 || 0)) + '</b> ' + T('monedas', 'coins') + (parts ? '<br><small>' + parts + '</small>' : '') + '</p>';
     }
     let r = null;
     try { r = M.robot && M.robot.duelStats ? M.robot.duelStats() : null; } catch (e) { M.report('robot.duelStats', e); }
     if (r && r.moves) { h += '<p class="du-rob"><small>' + T('Tu robot acertó ' + r.hits + ' de ' + r.moves, 'Your robot guessed ' + r.hits + ' of ' + r.moves) + '</small></p>'; }
     return h;
   }
+  function lossNote() {
+    if (!G.best) { return ''; }
+    return '<p class="du-coins"><small>' + (G.a > G.best ? T('Tu mejor marca aquí: ', 'Your best here: ', 'Sua melhor marca aqui: ') + G.a + ' (+' + (G.a - G.best) + ')' : T('Tu mejor marca aquí: ', 'Your best here: ', 'Sua melhor marca aqui: ') + G.best) + '</small></p>';
+  }
   function lossHtml() {
     const o = G.opp;
     let who = T('El gris se queda la manzana.', 'Grey keeps the block.');
     if (o.kind === 'robot') { who = T('El robot de ' + (o.nick || '?') + ' se queda la manzana.', (o.nick || '?') + '\'s robot keeps the block.'); }
     if (o.kind === 'guardian') { who = T('El ' + (o.nick || 'guardián') + ' se queda la manzana.', 'The ' + (o.nick || 'guardian') + ' keeps the block.'); }
+    if (o.jefe) { who = T('El jefe aguanta. Tienes todo el día.', 'The boss holds. You have all day.', 'O chefe aguenta. Você tem o dia todo.'); }
     const head = lossHead(G.a, G.b, who);
-    return '<div class="du-res">' + scoreHtml() + '<p>' + faceTag() + M.esc(head) + (head === who ? '' : '<br><small>' + M.esc(who) + '</small>') + '</p>' + runHtml(false) + genesHtml() + extrasHtml() + '</div>';
+    return '<div class="du-res">' + (head === who ? '' : '<h2 class="du-won">' + M.esc(head) + '</h2>') + scoreHtml() + '<p>' + faceTag() + M.esc(who) + '</p>' + lossNote() + runHtml(false) + extrasHtml() + '</div>';
   }
   function winHtml() {
     const names = (G.k.names || []).slice(0, 3).map((x) => M.esc(x)).join(' · ');
     runNextK();   // looks the street up once: the run line shows on the first win
-    return '<div class="du-res"><h2 class="du-won">' + T('¡Tuya!', 'Yours!') + '</h2>' + starsHtml() + scoreHtml() + (names ? '<p>' + names + '</p>' : '') + runHtml(true) + genesHtml() + extrasHtml() + '</div>';
+    return '<div class="du-res"><h2 class="du-won">' + winWord() + '</h2>' + starsHtml() + scoreHtml() + (names ? '<p>' + names + '</p>' : '') + runHtml(true) + extrasHtml() + '</div>';
   }
-  function goOn(g0) { if (G === g0) { winExit(); } }
+  // R3 money: the break between two duels opens on the result's own button (never over the map); no ad due = at once
+  // run = blocks played so far in a street run that goes on (HQ city.money.inter.inRun says from which one)
+  function atBreak(g0, fn, run) {
+    const go = () => { if (G === g0) { fn(); } };
+    if (M.money && M.money.breakThen && !g0.ftue) { M.money.breakThen(go, run); } else { go(); }
+  }
+  function goOn(g0) { if (G === g0) { atBreak(g0, winExit); } }
   // «Doble»: a rewarded ad doubles this win's coins (meta.js keeps the daily cap), then the capture as usual
   function doubleWin(g0) {
     try {
       M.meta.double((ok, n) => {
-        if (ok && n) { M.toast('+' + n + ' ' + T('monedas', 'coins')); }
-        goOn(g0);
+        if (G !== g0) { return; }
+        if (ok && n) { g0.paid2 = n; }
+        winSheet();   // back to the same sheet: the next block and the run's ×N are still there
       });
     } catch (e) {
       M.report('meta.double', e);
-      goOn(g0);
+      if (G === g0) { winSheet(); }
     }
   }
   function canDouble() {
     try { return !G.ftue && !!(M.meta && M.meta.canDouble && M.meta.canDouble()); } catch (e) { M.report('meta.canDouble', e); return false; }
   }
+  const play = () => (M.money && M.money.play ? M.money.play() : ' ▶');
   function winSheet() {
     const g0 = G, L = M.meta && M.meta.last, n = L && L.won ? L.n : 0;
     const html = winHtml(), nk = runNextK(), nx = RUN_X[Math.min(RUN_X.length - 1, G.run + 1)];
     M.sheet(html, [
-      canDouble() ? [T('Doble', 'Double') + ' ▶ <span>+' + n + '</span>', '', () => doubleWin(g0)] : null,
-      nk ? [T('Siguiente manzana', 'Next block') + ' <span>×' + nx + '</span>', 'g', () => runOn(g0, true)] : null,
-      nk ? [T('Mapa', 'Map'), 'w', () => goOn(g0)] : [T('Seguir', 'Continue'), 'g', () => goOn(g0)],
-    ], { back: () => goOn(g0) });
+      canDouble() ? [T('Doble', 'Double') + play() + ' <span>+' + n + '</span>', '', () => doubleWin(g0)] : null,
+      nk ? [nextWord(nk) + ' <span>×' + nx + '</span>', 'g', () => atBreak(g0, () => runOn(g0, true), RUN ? RUN.i + 1 : 1)] : null,
+      !nk && RUN && nearRun(G.k) ? [T('Otra calle', 'Another street', 'Outra rua'), 'g', () => newRun(g0)] : null,
+      nk || RUN ? [T('Mapa', 'Map'), 'w', () => goOn(g0)] : [T('Seguir', 'Continue'), 'g', () => goOn(g0)],
+      G.opp.jefe && shareApi() ? [T('Compartir', 'Share'), 'w', () => shareJefe(g0), true] : null,
+      !G.opp.jefe && M.share && M.share.winButton ? M.share.winButton(G.k) : null,   // S10: the capture card (before / after)
+    ], { back: () => { if (G === g0) { winExit(); } } });
+  }
+  // «Compartir» after beating the boss of the day: the score, the stars and a link that opens that block's duel
+  function shareApi() {
+    if (M.B && M.B.share) { return (text) => M.B.share(text); }
+    try {
+      const S = window.parent && window.parent !== window ? window.parent.GamekitShare : window.GamekitShare;
+      return S && S.share ? (text) => S.share({ text, toast: (m) => M.toast(m, 2200), copied: T('Enlace copiado', 'Link copied') }) : null;
+    } catch (e) { M.report('duel:shareApi', e); return null; }
+  }
+  function shareJefe(g0) {
+    const sh = shareApi(), city = M.cities && M.cities.name ? M.cities.name(sv.city) : sv.city;
+    if (!sh) { return; }
+    const st = '★'.repeat(g0.stars || 1), url = 'https://cesio.es/teselo/?city=' + encodeURIComponent(sv.city) + '&block=' + g0.k.i;
+    const line = T('He vencido al Jefe de ' + city + ' hoy: ' + g0.a + '–' + g0.b + ' ' + st + '. ¿Lo superas en Teselo?',
+      'I beat the ' + city + ' city boss today: ' + g0.a + '–' + g0.b + ' ' + st + '. Can you beat that in Teselo?');
+    Promise.resolve(sh(line + '\n' + url)).catch((e) => M.report('duel:share', e));
+    if (M.B && M.B.track) { M.B.track('share', { k: 'jefe', city: sv.city }); }
   }
   function again(g0) {
-    const k = g0.k, op = g0.opp;
-    runStop();
-    G = null;
-    start(k, op);
+    atBreak(g0, () => {
+      const k = g0.k, op = g0.opp;
+      runStop();
+      G = null;
+      start(k, op);
+    });
   }
-  function leaveFrom(g0) { if (G === g0) { toMap(); } }
+  function leaveFrom(g0) { if (G === g0) { atBreak(g0, toMap); } }
+  const RESCUE_MAX = 50;   // 15 s alone are worth about 45 points: never sell a rescue that cannot win
   function lossSheet() {
-    const g0 = G, B = M.B, ads = !G.ftue && B && B.rewarded;
+    const g0 = G, B = M.B, ads = !G.ftue && B && B.rewarded && G.b - G.a <= RESCUE_MAX && (M.money && M.money.canRescue ? M.money.canRescue(G.cont) : !G.cont);
     M.sheet(lossHtml(), [
       [T('Otra vez', 'Again'), 'g', () => again(g0)],
-      ads ? [T('15 s más, el rival parado', '15 s more, the rival stands still') + ' ▶', '', () => rescue(g0)] : null,
-      !G.ftue && canSigue() ? [T('Sigue la racha', 'Keep the run') + ' ▶ <span>×' + RUN_X[Math.min(RUN_X.length - 1, G.run + 1)] + '</span>', '', () => sigue(g0)] : null,
+      ads ? [T('15 s más, el rival parado', '15 s more, the rival stands still') + play(), '', () => rescue(g0)] : null,
+      !G.ftue && canSigue() ? [T('Sigue la racha', 'Keep the run') + play() + ' <span>×' + RUN_X[Math.min(RUN_X.length - 1, G.run + 1)] + '</span>', '', () => sigue(g0)] : null,
       [T('Mapa', 'Map'), 'w', () => leaveFrom(g0)],
-    ], { back: () => leaveFrom(g0) });
+    ], { back: () => { if (G === g0) { toMap(); } } });
   }
   // the rewarded «15 s más»: the rival stands still 15 s and loses 6 squares; a win after it is a second duel:end (cont: 1)
   function resume15() {
@@ -1532,7 +1807,7 @@
       if (G.s[z] === 2) { G.s[z] = 0; G.x2[z] = 0; G.pop[z] = now; n--; }
     }
     SD.lose = Math.max(0, SD.lose - 1);
-    Object.assign(G, { over: false, res: null, sent: false, cont: G.cont + 1, time: 15, T0: G.T0 + 15, tickS: 99, golden: false,
+    Object.assign(G, { over: false, shown: false, ko: false, hold: 0, res: null, sent: false, cont: G.cont + 1, time: 15, T0: G.T0 + 15, tickS: 99, golden: false,
       extra: now + 15000, next: now + 15000, last: now, dirty: true });
     G.combo[1] = 0;
     G.combo[2] = 0;
@@ -1638,6 +1913,7 @@
     } else {
       sq(g, x, y, w, h, G.col[z]);
     }
+    if (G.s[z] === 2) { g.fillStyle = 'rgba(36,33,29,.3)'; rr(g, x + w * 0.34, y + h * 0.36, w * 0.32, h * 0.28, w * 0.08); }   // whose square it is, whatever the colours
     if (G.x2[z]) { g.strokeStyle = GOLD; g.lineWidth = Math.max(1.5, w * 0.07); g.strokeRect(x + w * 0.12, y + h * 0.12, w * 0.76, h * 0.76); }
   }
   function drawIce(g, x, y, w, h) {
@@ -1667,13 +1943,23 @@
     g.fillRect(x + w * 0.55 + u * w * 0.2, y + h * 0.25 + u * h * 0.5, w * 0.3, h * 0.25);
     g.globalAlpha = G.al;
   }
-  function drawEmpty(g, z, x, y, w, h, now) {
+  function emptyTile(g, x, y, w, h) {
     g.fillStyle = EMPTY;
     rr(g, x + 1.5, y + 1.5, w - 3, h - 3, w * 0.14);
     g.fillStyle = 'rgba(95,87,72,.12)';
     g.fillRect(x + w * 0.12, y + 1.5, w * 0.76, h * 0.08);
+  }
+  // a square of a cleared line: it waits for the wave, swells a little and shrinks away
+  function drawWave(g, z, x, y, w, h, v) {
+    const k = v <= 0 ? 1 : (1 + 0.5 * v) * (1 - v * v);
+    sq(g, x + w * (1 - k) / 2, y + h * (1 - k) / 2, w * k, h * k, G.wc[z]);
+  }
+  function drawEmpty(g, z, x, y, w, h, now) {
+    emptyTile(g, x, y, w, h);
     if (G.ice[z] === TOWER) { drawTower(g, x, y, w, h); return; }
     if (G.ice[z]) { drawIce(g, x, y, w, h); return; }
+    const v = (now - G.wv[z]) / WAVE_MS;
+    if (v < 1) { drawWave(g, z, x, y, w, h, v); }
     const u = (now - G.crk[z]) / 400;
     if (u >= 0 && u < 1) { drawShards(g, z, x, y, w, h, u); }
   }
@@ -1681,10 +1967,20 @@
     g.fillStyle = GOLD; g.beginPath(); g.arc(x, y, w * 0.2, 0, TAU); g.fill();
     g.fillStyle = '#b8862a'; g.beginPath(); g.arc(x, y, w * 0.09, 0, TAU); g.fill();
   }
+  // a won block turns mine, from the middle out
+  function drawTaken(g, z, x, y, now) {
+    const c = G.cells[z], w = G.Z.w, h = G.Z.h, u = (now - G.res.t - 60 * Math.hypot(c[0] + 0.5 - G.nx / 2, c[1] + 0.5 - G.ny / 2)) / 260;
+    if (u <= 0) { return false; }
+    const k = u < 1 ? 0.6 + 0.4 * u + 0.18 * Math.sin(u * Math.PI) : 1;
+    drawEmpty(g, z, x, y, w, h, now);
+    sq(g, x + w * (1 - k) / 2, y + h * (1 - k) / 2, w * k, h * k, PC[(c[0] + c[1]) % PC.length]);
+    return true;
+  }
   function drawCells(g, now, Z) {
-    const w = Z.w, h = Z.h;
+    const w = Z.w, h = Z.h, won = !!(G.res && G.res.won);
     for (let z = 0; z < G.n; z++) {
       const c = G.cells[z], x = Z.x + c[0] * w, y = Z.y + c[1] * h;
+      if (won && drawTaken(g, z, x, y, now)) { continue; }
       if (G.s[z]) { drawOwned(g, z, x, y, w, h, now); } else { drawEmpty(g, z, x, y, w, h, now); }
       if (G.gold[z]) { drawCoin(g, x + w / 2, y + h / 2, w); }
     }
@@ -1754,13 +2050,44 @@
     g.strokeRect(Z.x - 6, Z.y - 6, Z.w * G.nx + 12, Z.h * G.ny + 12);
     g.globalAlpha = G.al;
   }
+  // the rows and columns this spot would close light up before the piece is let go
+  function ghostLines(g, Z) {
+    if (drag.p.bomb) { return; }
+    const q = drag.q;
+    q.p = drag.p; q.i = drag.at[0]; q.j = drag.at[1];
+    const n = closes(q, 1, true);
+    if (n) { drawMarked(g, Z); }
+    if (n > drag.n) { sfx('snap'); buzz(6); }
+    drag.n = n;
+  }
+  function drawMarked(g, Z) {
+    g.globalAlpha = G.al * 0.62;
+    g.fillStyle = GOLD;
+    for (let z = 0; z < G.n; z++) {
+      if (!G.clr[z]) { continue; }
+      G.clr[z] = 0;
+      const c = G.cells[z];
+      rr(g, Z.x + c[0] * Z.w + 1, Z.y + c[1] * Z.h + 1, Z.w - 2, Z.h - 2, Z.w * 0.14);
+    }
+  }
   function drawGhost(g, Z) {
     if (!drag || !drag.at) { return; }
-    if (!fits(drag.p, drag.at[0], drag.at[1], 1)) { drag.at = near(); }   // the cloud moved over it
+    if (!fits(drag.p, drag.at[0], drag.at[1], 1)) {   // the cloud moved over it, or the rival was quicker
+      drag.at = near();
+      if (!drag.at && !drag.p.bomb && !G.cl) {
+        sfx('nope');
+        float(T('El rival llegó antes', 'The rival got there first', 'O rival chegou antes'), drag.x, drag.y - 20, lt(rivalCol()));
+      }
+    }
     if (!drag.at) { return; }
-    g.globalAlpha = 0.45 * G.al;
-    g.fillStyle = drag.p.col;
-    for (const c of drag.p.c) { rr(g, Z.x + (c[0] + drag.at[0]) * Z.w + 2, Z.y + (c[1] + drag.at[1]) * Z.h + 2, Z.w - 4, Z.h - 4, Z.w * 0.14); }
+    ghostLines(g, Z);
+    for (const c of drag.p.c) {
+      const x = Z.x + (c[0] + drag.at[0]) * Z.w, y = Z.y + (c[1] + drag.at[1]) * Z.h;
+      g.globalAlpha = 0.55 * G.al;
+      g.fillStyle = dk(drag.p.col); rr(g, x + 1.5, y + 1.5, Z.w - 3, Z.h - 3, Z.w * 0.14);
+      g.globalAlpha = 0.75 * G.al;
+      g.fillStyle = drag.p.col; rr(g, x + 4.5, y + 4.5, Z.w - 9, Z.h - 9, Z.w * 0.11);
+    }
     g.globalAlpha = G.al;
   }
   function drawTray(g, now, Z) {
@@ -1770,7 +2097,11 @@
       const p = G.hand[k];
       if (p && !busy(p)) {
         const s = Math.min(0.7, M.W / G.R.hand * 0.8 / (p.w * Z.w), M.H * 0.15 / (p.h * Z.h));
-        piece(g, p, slotX(k), slotY(), Z.w * s, Z.h * s);
+        const bk = G.back && G.back.p === p ? (now - G.back.t) / 170 : 1;
+        if (bk < 1) {   // let go over no good spot: it glides back
+          const e = 1 - (1 - bk) * (1 - bk), ks = 1 + (s - 1) * e;
+          piece(g, p, G.back.x + (slotX(k) - G.back.x) * e, G.back.y + (slotY() - G.back.y) * e, Z.w * ks, Z.h * ks);
+        } else { piece(g, p, slotX(k), slotY(), Z.w * s, Z.h * s); }
       }
     }
     g.globalAlpha = G.al;
@@ -1813,9 +2144,10 @@
       G.arm.y = m.y0 + (m.y1 - m.y0) * u;
       piece(g, m.q.p, G.arm.x, G.arm.y, Z.w, Z.h);
     } else if (drag) {
-      G.arm.x += (drag.x - G.arm.x) * 0.55;
-      G.arm.y += (drag.y - G.arm.y) * 0.55;
-      piece(g, drag.p, G.arm.x, G.arm.y, Z.w, Z.h);
+      const u = Math.min(1, (now - drag.t) / 90), e = 1 - (1 - u) * (1 - u), s = 0.7 + 0.3 * e;   // up to the finger in 90 ms, then exactly with it
+      G.arm.x = drag.sx + (drag.x - drag.sx) * e;
+      G.arm.y = drag.sy + (drag.y - drag.sy) * e;
+      piece(g, drag.p, G.arm.x, G.arm.y, Z.w * s, Z.h * s);
     } else {
       G.arm.x += (M.W * 0.1 - G.arm.x) * 0.1;
       G.arm.y += (M.H * 0.7 - G.arm.y) * 0.1;
@@ -1839,7 +2171,7 @@
     }
     for (let k = 0; k < t.hand.length; k++) {
       const p = t.hand[k];
-      if (p) { piece(g, p, M.W * (0.08 + 0.13 * k), ry + Z.h * 0.9, Z.w * 0.42, Z.h * 0.42); }
+      if (p && !tagOpen()) { piece(g, p, M.W * (0.08 + 0.13 * k), Math.max(SAT + 96, Math.min(ry + Z.h * 0.9, Z.y - 28)), 13, 13); }   // above the block, never on it
     }
     arm(g, -6, ry + M.H * 0.04, t.x, t.y, now < G.lock ? STOP : ME_GROW, -1);
     drawFace(g, faceImg(G.mface), EL.x, EL.y, 40);
@@ -1854,11 +2186,17 @@
   }
   // a tug of war: my share of all the points so far; past the middle mark the block is mine
   function drawBar(g, now, top) {
-    const W = M.W, x0 = 58, x1 = W - 118, bh = 14, by = top + 15, bw = x1 - x0, share = G.a + G.b > 0 ? G.a / (G.a + G.b) : 0.5;
+    const W = M.W, x0 = 74, x1 = W - 130, bh = 14, by = top + 15, bw = x1 - x0, share = G.a + G.b > 0 ? G.a / (G.a + G.b) : 0.5;
     G.ua += (share - G.ua) * 0.15;
     g.fillStyle = rivalCol(); rr(g, x0, by, bw, bh, 4);
     g.fillStyle = ME_BAR; rr(g, x0, by, bw * G.ua, bh, 4);
     g.fillStyle = CREAM; g.fillRect(x0 + bw / 2 - 1, by - 3, 2, bh + 6);
+    if (G.time <= 10 && G.ready && !G.over) {   // the last ten seconds: how far ahead or behind, live
+      const d = G.a - G.b;
+      if (d !== G.gd) { G.gd = d; G.gs = d > 0 ? '+' + d : String(d).replace('-', '−'); }
+      g.font = F22; g.textAlign = 'center'; g.textBaseline = 'middle';
+      olText(g, G.gs, x0 + bw * Math.max(0.12, Math.min(0.88, G.ua)), by + bh / 2, d > 0 ? ME_TXT : HOT);
+    }
     // the scores, with a small bump when points fly in
     const ka = 1 + 0.22 * Math.max(0, 1 - (now - G.pa) / 260), kb = 1 + 0.22 * Math.max(0, 1 - (now - G.pb) / 260);
     g.font = F30; g.textBaseline = 'middle';
@@ -1874,6 +2212,17 @@
     g.font = last ? F40 : F30; g.textAlign = 'center';
     olText(g, G.clockS, 0, 0, col);
     g.restore();
+  }
+  // the last five seconds, large and pale over the block
+  function drawCount(g, Z) {
+    if (G.over || !G.ready || G.time > 5 || G.time <= 0) { return; }
+    const fr = G.time - Math.floor(G.time), k = 1 + 0.12 * fr * fr;
+    g.save(); g.translate(M.W / 2, Z.y + Z.h * G.ny / 2); g.scale(k, k);
+    g.globalAlpha = G.al * (0.1 + 0.16 * fr);
+    g.font = FBIG; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = INK;
+    g.fillText(G.clockS, 0, 0);
+    g.restore();
+    g.globalAlpha = G.al;
   }
   // a street run's dots and the pay multiplier, left of the clock
   function drawMult(g, top) {
@@ -1891,21 +2240,22 @@
     const s = r * 0.7;
     for (let k = 0; k < 4; k++) { rr(g, x - r * 0.85 + (k % 2) * r, y - r * 0.85 + Math.trunc(k / 2) * r, s, s, s * 0.25); }
   }
-  function drawMarks(g, top) {
+  function drawMarks(g, now, top) {
     const n = G.on.length, nm = G.mods.length, all = n + nm, x0 = M.W / 2 - (all - 1) / 2 * 34;
-    if (n && M.rules && M.rules.icon) { for (let i = 0; i < n; i++) { M.rules.icon(g, G.on[i], x0 + i * 34, top + 92, 13); } }
+    if (n && M.rules && M.rules.icon) { for (let i = 0; i < n; i++) { M.rules.icon(g, G.on[i], x0 + i * 34, top + 92, 13 * swell(G.on[i], now)); } }
     for (let i = 0; i < nm; i++) { modIcon(g, G.mods[i], x0 + (n + i) * 34, top + 92, 11); }
   }
   function drawHud(g, now) {
     const top = SAT + 12, W = M.W;
     drawBar(g, now, top);
     drawClock(g, top);
-    drawMarks(g, top);   // the genes of this duel and the city's marks, as small pictures under the clock
+    drawMarks(g, now, top);   // the genes of this duel and the city's marks, as small pictures under the clock
     drawMult(g, top);
     // who the rival is: grey says it is the machine; a player's robot shows the nickname in its colour
     if (!G.rname) { G.rname = (G.opp.revenge ? T('Venganza · ', 'Revenge · ') : '') + rivalName(G.opp) + (G.opp.kind !== 'grey' && G.opp.lvl ? T(' · nv. ', ' · lv. ') + G.opp.lvl : ''); }
     g.font = F16; g.textAlign = 'right';
     const mw = Math.max(60, W / 2 - 74), im = faceImg(G.rface);
+    if (!G.rnameW && G.opp.kind === 'guardian' && g.measureText(G.rname).width > mw) { G.rname = rivalName(G.opp).replace(/^Guardi[áã]o?n? de | guardian$/, ''); }   // its crowned face already says guardian: the name alone, not squeezed
     olText(g, G.rname, W - 14, top + 58, lt(rivalCol()), mw);
     if (im) {
       if (!G.rnameW) { G.rnameW = Math.min(mw, g.measureText(G.rname).width); }
@@ -1921,7 +2271,8 @@
       if (u >= 1) { f.t = -1; continue; }
       g.globalAlpha = G.al * (u < 0.7 ? 1 : (1 - u) / 0.3);
       g.font = f.big ? F30 : F22;
-      olText(g, f.s, f.x, f.y - u * 44, f.col);
+      const hw = Math.min(M.W - 20, g.measureText(f.s).width) / 2 + 10;
+      olText(g, f.s, Math.max(hw, Math.min(M.W - hw, f.x)), f.y - u * 44, f.col, M.W - 20);
     }
     g.globalAlpha = G.al;
   }
@@ -1944,15 +2295,15 @@
   function introLine(g, id, px, y, pw) {
     const RU = M.rules || {};
     if (RU.icon) { RU.icon(g, id, px + 30, y, 18); }
-    const tw = pw - (G.rface ? 130 : 70);
+    const tw = pw - 70;
     g.font = F18; g.fillStyle = INK_T; g.fillText(RU.name ? RU.name(id) : id, px + 56, y - 9, tw);
     const wx = RU.wxWord ? RU.wxWord(id) : '';   // the real weather brought this rule today
     g.font = F14; g.fillStyle = wx ? TEAL_D : MUTE; g.fillText((wx ? wx + ' · ' : '') + (RU.text ? RU.text(id) : ''), px + 56, y + 12, tw);
   }
   // the first seconds: who, what it pays and the rules of this duel, plain, over the board; gone on the first pick
-  function introRows() { return G.on.length + G.mods.length + (G.boss ? 1 : 0) + (G.opp.revenge ? 1 : 0) + (G.prize ? 1 : 0) + (RUN ? 1 : 0) + (G.tag ? 1 : 0); }
+  function introRows() { return G.fresh + (G.boss ? 1 : 0) + (G.opp.revenge ? 1 : 0) + (G.prize ? 1 : 0) + (RUN ? 1 : 0) + (G.tag ? 1 : 0); }
   function modLine(g, id, px, y, pw) {
-    const tw = pw - (G.rface ? 130 : 70), t = MODS[id];
+    const tw = pw - 70, t = MODS[id];
     modIcon(g, id, px + 30, y, 15);
     g.font = F18; g.fillStyle = INK_T; g.fillText(t[0], px + 56, y - 9, tw);
     g.font = F14; g.fillStyle = MUTE; g.fillText(t[1], px + 56, y + 12, tw);
@@ -1972,7 +2323,7 @@
     }
     if (G.tag) {
       g.font = F22; g.fillStyle = TEAL_D; g.fillText(T('Tu robot juega contigo', 'Your robot plays with you') + '  ×' + TAG_X, px + 16, yy - 8, tw);
-      g.font = F14; g.fillStyle = MUTE; g.fillText(T('El rival va un 35 % más rápido', 'The rival plays 35 % quicker'), px + 16, yy + 13, tw);
+      g.font = F14; g.fillStyle = MUTE; g.fillText(T('El rival va el doble de rápido', 'The rival plays twice as fast', 'O rival joga duas vezes mais rápido'), px + 16, yy + 13, tw);
       yy += 52;
     }
     if (G.opp.revenge) {
@@ -1981,7 +2332,7 @@
     }
     if (G.boss) {
       g.font = F22; g.fillStyle = GOLD_D; g.fillText(bossName(), px + 16, yy - 8, tw);
-      g.font = F14; g.fillStyle = MUTE; g.fillText(T('Más rápido y con una regla más', 'Faster, and one more rule'), px + 16, yy + 13, tw);
+      g.font = F14; g.fillStyle = MUTE; g.fillText(G.opp.jefe ? T('Más rápido y con dos reglas más', 'Faster, and two more rules', 'Mais rápido e com duas regras a mais') : T('Más rápido y con una regla más', 'Faster, and one more rule'), px + 16, yy + 13, tw);
       yy += 52;
     }
     if (G.prize) {
@@ -1992,17 +2343,30 @@
     return yy;
   }
   function drawIntro(g, now, Z) {
-    const rows = introRows() || (G.rface ? 1 : 0), dur = INTRO_MS + 500 * (G.on.length + G.mods.length), u = (now - G.t0) / dur;
-    if (u >= 1 || G.placed || drag || !rows) { return; }
-    const a = u < 0.8 ? 1 : (1 - u) / 0.2, pw = Math.min(M.W - 32, 420), ph = 22 + rows * 52, px = (M.W - pw) / 2, py = Z.y + Z.h * G.ny / 2 - ph / 2;
+    const rows = introRows() || (G.rface ? 1 : 0), left = G.introTo - now;
+    if (left <= 0 || G.over || G.ftue || G.placed || drag || !rows) { return; }
+    const a = Math.min(1, left / 250), pw = Math.min(M.W - 32, 420), ph = 22 + rows * 52, px = (M.W - pw) / 2, py = Z.y + Z.h * G.ny / 2 - ph / 2;
     g.globalAlpha = G.al * a * 0.96;
     g.fillStyle = RIM; rr(g, px, py, pw, ph + 4, 14);
     g.fillStyle = PANEL; rr(g, px + 2, py + 2, pw - 4, ph - 2, 12);
     g.globalAlpha = G.al * a; g.textAlign = 'left'; g.textBaseline = 'middle';
     drawFace(g, faceImg(G.rface), px + pw - 36, py + 37, 52);   // who you fight: the owner robot's face, the landmark's boss
     let y = introHead(g, px, py + 37, pw);
-    for (const id of G.on) { introLine(g, id, px, y, pw); y += 52; }
-    for (const id of G.mods) { modLine(g, id, px, y, pw); y += 52; }
+    for (const id of G.tell) { ruleLine(g, id, px, y, pw); y += 52; }
+    g.globalAlpha = G.al;
+  }
+  function ruleLine(g, id, px, y, pw) { if (MODS[id]) { modLine(g, id, px, y, pw); } else { introLine(g, id, px, y, pw); } }
+  // a tap on a rule's picture: its name and its line under the pictures for 3 s, the duel goes on
+  const HELP_MS = 3000;
+  function drawHelp(g, now) {
+    const left = G.helpTo - now;
+    if (left <= 0 || G.over) { return; }
+    const pw = Math.min(M.W - 24, 420), px = (M.W - pw) / 2, py = SAT + 124, a = Math.min(1, left / 250);
+    g.globalAlpha = G.al * a;
+    g.fillStyle = RIM; rr(g, px, py, pw, 60, 14);
+    g.fillStyle = PANEL; rr(g, px + 2, py + 2, pw - 4, 54, 12);
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    ruleLine(g, G.help, px, py + 29, pw);
     g.globalAlpha = G.al;
   }
   function finger(g, x, y) {
@@ -2040,19 +2404,40 @@
     g.lineWidth = 2;
     g.strokeStyle = GOLD_D;
     for (let k = 0; k < 3; k++) {
-      const u = Math.max(0, Math.min(1, (dt - 250 - k * 250) / 220)), on = k < G.stars && u > 0, s = on ? 1 + 0.35 * Math.sin(u * Math.PI) : 1;
+      const u = Math.max(0, Math.min(1, (dt - 150 - k * 180) / 200)), on = k < G.stars && u > 0, s = on ? 1 + 0.35 * Math.sin(u * Math.PI) : 1;
       g.fillStyle = on ? GOLD : EMPTY;
       star(g, cx + (k - 1) * 34, cy, 13 * s);
     }
   }
+  // a K.O., a win by a hair or a plain one
+  function winWord() {
+    if (G.ko) { return T('¡K.O.!', 'K.O.!', 'Nocaute!'); }
+    const d = G.a - G.b;
+    return d <= 5 ? T('¡Por solo ' + d + '!', 'By just ' + d + '!', 'Por apenas ' + d + '!') : T('¡Tuya!', 'Yours!');
+  }
+  // squares in the pieces' colours fall behind the card; every place comes from k and the time, nothing is kept
+  const RAIN = [...PC, GOLD, HOT], RAIN_N = 40;
+  function drawRain(g, dt) {
+    if (dt > 2000) { return; }
+    g.globalAlpha = G.al * Math.min(1, (2000 - dt) / 400);
+    for (let k = 0; k < RAIN_N; k++) {
+      const a = (k * 0.7549) % 1, b = (k * 0.5698) % 1, t = (dt - b * 500) / 1000;
+      if (t < 0) { continue; }
+      const x = M.W * a + Math.sin(t * 4 + k) * 14, y = -20 + t * M.H * (0.45 + 0.3 * b) + t * t * 60, s = 7 + 6 * b;
+      g.fillStyle = RAIN[k % RAIN.length];
+      g.fillRect(x, y, s, s * (0.35 + 0.65 * Math.abs(Math.cos(t * 5 + k))));
+    }
+    g.globalAlpha = G.al;
+  }
   function drawResult(g, now, Z) {
     if (!G.res || !G.res.won) { return; }
+    drawRain(g, now - G.res.t);
     const u = Math.min(1, (now - G.res.t) / 350), cx = M.W / 2, cy = Z.y + Z.h * G.ny / 2, s = 0.7 + 0.3 * M.ease(u);
     g.globalAlpha = G.al * u;
     g.fillStyle = RIM; rr(g, cx - 150, cy - 62, 300, 138, 18);
     g.fillStyle = PANEL; rr(g, cx - 148, cy - 60, 296, 130, 16);
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.save(); g.translate(cx, cy - 18); g.scale(s, s); g.font = F56; olText(g, T('¡Tuya!', 'Yours!'), 0, 0, GOLD); g.restore();
+    g.save(); g.translate(cx, cy - 18); g.scale(s, s); g.font = F56; olText(g, winWord(), 0, 0, GOLD, 270); g.restore();
     drawStars(g, now - G.res.t, cx, cy + 22);
     g.font = F18; g.fillStyle = INK_T; g.fillText(G.ta + ' – ' + G.tb, cx, cy + 48);
     g.globalAlpha = G.al;
@@ -2062,6 +2447,7 @@
   const BOOSTS = ['hammer', 'freeze'], BCOST = { hammer: 40, freeze: 30 }, FREEZE_MS = 5000, HAMMER_N = 3;
   let COINS = -1;
   M.on('coins', (e) => { if (e && Number.isFinite(Number(e.total))) { COINS = Number(e.total); } });
+  M.on('duel:start', () => { COINS = -1; });   // coins bought on the map since the last duel
   function coinsNow() {
     if (COINS < 0) { try { COINS = Number(M.coins ? M.coins() : 0) || 0; } catch (e) { M.report('coins', e); COINS = 0; } }
     return COINS;
@@ -2070,7 +2456,7 @@
   const cost = (id) => Math.max(0, Math.trunc(Number((M.duel.cfg.boost || {})[id]) || BCOST[id]));   // HQ city.duel.boost.<id>
   const BR = { x: 0, y: 0, r: 22 };
   function boostAt(i) {
-    BR.x = M.W / 2 + (i - (BOOSTS.length - 1) / 2) * 64;
+    BR.x = Math.min(M.W / 2, M.W - 196) + (i - (BOOSTS.length - 1) / 2) * 64;
     BR.y = M.H - SAB - 33;
     return BR;
   }
@@ -2143,16 +2529,28 @@
     if (G !== g0 || G.over) { return; }
     G.used[id] = 1;
     const now = performance.now();
+    touched(now);
+    if (G.hold) { begin(now, 0); }   // a booster is a first touch too: its seconds never run behind the card
     if (id === 'hammer') { hammer(now); } else { freeze(now); }
     M.emit('duel:boost', { id, k: G.k });
     M.kick();
   }
+  // the video is over: every timer moves on by its length before anything new starts
+  function adBack(g0) {
+    g0.adWait = 0;
+    if (G !== g0 || G.over) { return; }
+    const now = performance.now();
+    shiftTimers(now - G.last);
+    G.last = now;
+  }
   function boostAd(g0, id) {
+    g0.adWait = performance.now();   // the duel stands still while the video loads and plays (step)
     try {
       M.B.rewarded((ok) => {
+        adBack(g0);
         if (ok && G === g0) { G.adBoost = true; applyBoost(g0, id); }
       }, 'duel_' + id);
-    } catch (e) { M.report('rewarded', e); }
+    } catch (e) { adBack(g0); M.report('rewarded', e); }
   }
   function useBoost(i) {
     const id = BOOSTS[i];
@@ -2163,6 +2561,16 @@
     sfx('nope');
     if (M.money && M.money.offer) { M.money.offer('short', { need: c - coinsNow() }); }
   }
+  // three clearing pieces in a row make a fever: how many so far, bottom left; during the fever, what is left of it
+  function drawMeter(g, now) {
+    const left = G.fever - now, n = Math.min(2, G.combo[1]);
+    if (G.over || (left <= 0 && !n)) { return; }
+    const x = 14, y = M.H - SAB - 33;
+    g.font = F14; g.textAlign = 'left'; g.textBaseline = 'middle';
+    olText(g, left > 0 ? T('Fiebre ×2', 'Fever ×2', 'Febre ×2') : T('Fiebre', 'Fever', 'Febre'), x, y - 10, left > 0 ? HOT : CREAM);
+    g.fillStyle = CHIP; rr(g, x, y + 2, 78, 10, 5);
+    g.fillStyle = HOT; rr(g, x, y + 2, 78 * (left > 0 ? Math.min(1, left / FEVER_MS) : n / 3), 10, 5);
+  }
   // autoplay chip, bottom right, once your robot has seen 30 moves
   function chipRect() { return { x: M.W - 128, y: M.H - SAB - 54, w: 116, h: 42 }; }
   function robotReady() {
@@ -2171,7 +2579,7 @@
   function drawChip(g) {
     G.chip = !G.over && robotReady();
     if (!G.chip) { return; }
-    if (!G.chipS) { const rm = robotMe(); G.chipS = T('Robot ', 'Robot ') + Math.round(((rm && rm.acc) || 0) * 100) + ' %'; }
+    if (!G.chipS) { const rm = robotMe(); const ac = Math.round(((rm && rm.acc) || 0) * 100); G.chipS = 'Robot' + (ac ? ' ' + ac + ' %' : ''); }
     const r = chipRect();
     g.fillStyle = G.auto ? ME_GROW : CHIP; rr(g, r.x, r.y, r.w, r.h, 8);
     g.font = F16; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = CREAM;
@@ -2183,11 +2591,13 @@
     if (al < 0.05) { return true; }
     G.al = al;
     const Z = geo();
+    if (!(Z.w > 3 && Z.h > 3)) { return true; }   // the camera still turned: the block's corners cross over
     g.globalAlpha = al;
     footprints(g);
     drawCells(g, now, Z);
     drawGenes(g, now, Z);
     drawFever(g, now, Z);
+    drawCount(g, Z);
     drawGhost(g, Z);
     drawTray(g, now, Z);
     drawRival(g, now, Z);
@@ -2197,11 +2607,13 @@
     drawFlyers(g, now);
     drawFloats(g, now);
     drawIntro(g, now, Z);
+    drawHelp(g, now);
     drawHint(g, now, Z);
     drawResult(g, now, Z);
     drawChip(g);
     drawTagPill(g);
     drawBoosts(g);
+    drawMeter(g, now);
     g.globalAlpha = 1;
     return true;
   }
@@ -2209,7 +2621,7 @@
   // ---------------- input ----------------
   function near() {
     const Z = G.Z, fx = (drag.x - drag.p.w / 2 * Z.w - Z.x) / Z.w, fy = (drag.y - drag.p.h / 2 * Z.h - Z.y) / Z.h, i = Math.round(fx), j = Math.round(fy);
-    let b = null, bd = 1;
+    let b = null, bd = 1.3;
     for (let k = 0; k < 9; k++) {
       const a = (k % 3) - 1, e = Math.trunc(k / 3) - 1, d = Math.hypot(fx - i - a, fy - j - e);
       if (d < bd && fits(drag.p, i + a, j + e, 1)) { bd = d; b = [i + a, j + e]; }
@@ -2228,6 +2640,18 @@
     const r = chipRect();
     return e.clientX >= r.x && e.clientX <= r.x + r.w && e.clientY >= r.y && e.clientY <= r.y + r.h;
   }
+  // a tap on a rule's picture under the clock says what it does (the duel goes on)
+  function markTap(e) {
+    const all = G.on.length + G.mods.length, y = SAT + 104;
+    if (!all || Math.abs(e.clientY - y) > 22) { return false; }
+    const i = Math.round((e.clientX - M.W / 2) / 34 + (all - 1) / 2);
+    if (i < 0 || i >= all) { return false; }
+    const id = i < G.on.length ? G.on[i] : G.mods[i - G.on.length];
+    G.help = id;
+    G.helpTo = performance.now() + HELP_MS;
+    M.kick();
+    return true;
+  }
   function nearestSlot(x) {
     let best = -1, bd = 1e9;
     for (let k = 0; k < G.R.hand; k++) {
@@ -2236,17 +2660,27 @@
     }
     return best;
   }
-  function down(e) {
-    if (!G || !G.ready || G.over) { return; }
-    if (inTag(e)) { setTag(!G.tag); sfx('pick'); M.kick(); return; }
+  // the buttons drawn on the duel's canvas: tag toggle, boosters, robot chip, rule pictures
+  function tapped(e) {
+    if (inTag(e)) { setTag(!G.tag); sfx('pick'); M.kick(); return true; }
     const bi = inBoost(e);
-    if (bi >= 0) { useBoost(bi); return; }
-    if (inChip(e)) { auto(); return; }
+    if (bi >= 0) { useBoost(bi); return true; }
+    if (inChip(e)) { auto(); return true; }
+    return markTap(e);
+  }
+  // a palm or a second thumb never moves, drops or replaces the piece in hand. A primary pointer going down means no other
+  // finger is on the glass: a drag still open then lost its own 'up' (a sheet came over it)
+  function otherFinger(e) { return !!drag && !!e && e.pointerId !== undefined && e.pointerId !== drag.id && !(e.type === 'pointerdown' && e.isPrimary); }
+  function down(e) {
+    if (G && G.over) { skipCard(); return; }
+    if (!G || !G.ready || otherFinger(e)) { return; }
+    if (tapped(e)) { return; }
     if (G.auto || e.clientY < M.H * 0.7) { return; }
     if (performance.now() < G.lock) { sfx('nope'); return; }
     const k = nearestSlot(e.clientX);
     if (k < 0) { return; }
-    drag = { p: G.hand[k], t: performance.now(), path: [], x: 0, y: 0, at: null };
+    touched(performance.now());
+    drag = { id: e.pointerId, p: G.hand[k], t: performance.now(), path: [], x: 0, y: 0, at: null, sx: slotX(k), sy: slotY(), n: 0, q: { p: null, i: 0, j: 0 } };
     G.arm.x = slotX(k);
     G.arm.y = slotY();
     track(e);
@@ -2269,13 +2703,16 @@
   function mirrorOf(p, i, j) {
     return { p: mk(p.c.map((c) => [p.w - 1 - c[0], c[1]]), rivalCol()), i: G.nx - i - p.w, j };
   }
-  function up() {
-    if (!drag) { return; }
+  function up(e) {   // no event: the buzzer lets go
+    if (!drag || otherFinger(e)) { return; }
+    if (drag.at && G && !fits(drag.p, drag.at[0], drag.at[1], 1)) { drag.at = near(); }   // taken since the last frame: the spot beside it
     const d = drag, q = d.at;
     drag = null;
     if (!G || G.over) { return; }
     if (!q || !fits(d.p, q[0], q[1], 1)) {
       if (d.y < M.H * 0.7) { sfx('nope'); }
+      G.back = { p: d.p, x: d.x, y: d.y, t: performance.now() };
+      M.kick();
       return;
     }
     const now = performance.now();
@@ -2287,20 +2724,36 @@
     put(d.p, q[0], q[1], 1, now);
     if (G && !G.over) { refill(); }
   }
+  // the other modules' toasts (a new chip, a level) wait until the duel is over: they covered the block mid-play
+  const toast0 = M.toast, held = [];
+  const playing = () => !!G && !G.over && M.scene === 'duel';
+  if (toast0) {
+    M.toast = (text, ms) => {
+      if (!playing()) { toast0(text, ms); return; }
+      if (held.length < 2) { held.push([text, ms]); }
+    };
+    const flush = () => {
+      if (!held.length || playing()) { return; }
+      const t = held.shift();
+      toast0(t[0], t[1]);
+      if (held.length) { setTimeout(flush, (t[1] || 2400) + 200); }
+    };
+    M.on('duel:done', () => setTimeout(flush, 600));
+    M.on('duel:end', () => setTimeout(flush, 2600));
+  }
+  M.on('sheet:open', () => { drag = null; });   // its 'up' would go to the sheet
   M.scenes.duel = {
     down,
-    move(e) { if (drag && G) { track(e); } },
+    move(e) { if (drag && G && !otherFinger(e)) { track(e); } },
     up,
-    cancel() { drag = null; },
+    cancel(e) { if (!otherFinger(e)) { drag = null; } },
     back() {   // Android back inside a duel: leave it (a running duel leaves with no result)
-      if (!G && RUN && RUN.wait) { runHome(); return true; }   // between two blocks of a street run
       if (!G) { return false; }
       toMap();
       return true;
     },
     step, draw,
   };
-  M.on('resume', () => { if (G) { G.last = performance.now(); } });
 
   M.duel = {
     cfg: (M.duel && M.duel.cfg) || { target: 0.62 },   // HQ city.duel.target (money.js writes it)

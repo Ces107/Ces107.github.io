@@ -10,6 +10,7 @@
 //   M.cal.list(cc, city, from, to) -> every fiesta of a country / city between two days ('YYYY-MM-DD')
 //   M.cal.gene()                -> the gene the fiesta adds to the open city's duels today, or null (already on / none)
 //   M.cal.line(ev)              -> «Fallas · Bombas en cada duelo · hasta el 19 mar»
+//   M.cal.upcomingHtml(n?)      -> '<ul class="ca-next">' of the next n fiestas (sticker, name, days) for any sheet
 //   M.cal.easter(y) -> [month, day];  M.cal.cc(city) -> country code;  M.cal.TABLE
 // HQ (bridge cfg): city.cal.on (true) the whole calendar, city.cal.gene (true) the gene in the duels.
 // API: coord/v140/API.md · journal coord/v140/S10-share.md
@@ -28,8 +29,8 @@
   //   where: '*' = every country below (ALL), upper-case codes = those countries, lower-case ids = those cities
   //   when:  'MM-DD' (that day every year) or 'E+n' / 'E-n' (days from Easter Sunday)
   //   art:   'g' = the gene's sticker, 'e' = the city's emblem, else a path under art/
-  const ALL = 'ES MX AR CO CL PE VE EC UY PY BO CR CU GT DO HN SV NI PA PR';
-  const LENT = 'ES MX AR CO CL PE VE EC UY PY BO CR GT DO HN SV NI PA PR';   // Carnaval before Lent (Cuba's is in summer)
+  const ALL = 'ES MX AR CO CL PE VE EC UY PY BO CR CU GT DO HN SV NI PA PR BR PT';
+  const LENT = 'ES MX AR CO CL PE VE EC UY PY BO CR GT DO HN SV NI PA PR BR PT';   // Carnaval before Lent (Cuba's is in summer)
   const TABLE = [
     // every country
     ['navidad', '*', '12-24', 2, 'gold', 'city/chest', 'Navidad', 'Christmas'],
@@ -76,6 +77,19 @@
     ['agosto6', 'BO', '08-06', 1, 'ice', 'city/flag', '6 de Agosto', 'Independence Day'],
     ['sept15', 'CR GT HN SV NI', '09-15', 1, 'lines', 'city/flag', '15 de Septiembre', 'Independence Day'],
     ['febrero27', 'DO', '02-27', 1, 'steal', 'city/flag', '27 de Febrero', 'Independence Day'],
+    // Brazil, Portugal (S6's cities of 1.5.0; names in Spanish / English: S17's pt dictionary translates the Spanish)
+    ['tiradentes', 'BR', '04-21', 1, 'steal', 'city/flag', 'Tiradentes', 'Tiradentes'],
+    ['setembro7', 'BR', '09-07', 1, 'surround', 'city/flag', 'Independencia', 'Independence Day'],
+    ['republicabr', 'BR', '11-15', 1, 'lines', 'city/flag', 'Día de la República', 'Republic Day'],
+    ['saopaulo', 'saopaulo', '01-25', 1, 'grow', 'e', 'Aniversario de São Paulo', 'São Paulo Day'],
+    ['saosebastiao', 'riodejaneiro', '01-20', 1, 'golden', 'e', 'São Sebastião', 'São Sebastião'],
+    ['dosdejulho', 'salvador', '07-02', 1, 'bomb', 'e', '2 de Julio', 'Bahia Independence Day'],
+    ['gaucho', 'portoalegre', '09-20', 1, 'wind', 'e', 'Día del Gaúcho', 'Gaúcho Day'],
+    ['saojoao', 'recife fortaleza salvador porto', '06-23', 2, 'bomb', 'e', 'São João', 'São João'],
+    ['abril25', 'PT', '04-25', 1, 'surround', 'city/flag', '25 de Abril', 'Freedom Day'],
+    ['portugal10', 'PT', '06-10', 1, 'lines', 'city/flag', 'Día de Portugal', 'Portugal Day'],
+    ['republicapt', 'PT', '10-05', 1, 'double', 'city/flag', 'Día de la República', 'Republic Day'],
+    ['santoantonio', 'lisboa', '06-12', 2, 'grow', 'e', 'Santo António', 'Santo António'],
   ];
   const FROM = '2026-12-22';   // the first day of the calendar (1.5.0 ships on 22 Dec 2026)
   // the city ids of S6's list and their country (a generated town 'g<id>' asks M.cities / M.towns, else the player's)
@@ -86,7 +100,9 @@
     mexico: 'MX', guadalajara: 'MX', monterrey: 'MX', puebla: 'MX', queretaro: 'MX',
     buenosaires: 'AR', cordobaar: 'AR', rosario: 'AR', mendoza: 'AR', laplata: 'AR', mardelplata: 'AR', tucuman: 'AR',
     bogota: 'CO', medellin: 'CO', cali: 'CO', barranquilla: 'CO', lima: 'PE', santiago: 'CL', caracas: 'VE', quito: 'EC',
-    montevideo: 'UY', asuncion: 'PY', lapaz: 'BO', sanjose: 'CR', lahabana: 'CU', guatemala: 'GT', santodomingo: 'DO',
+    montevideo: 'UY', asuncion: 'PY', lapaz: 'BO', sanjose: 'CR', lahabana: 'CU', guatemala: 'GT', santodomingo: 'DO', merida: 'MX',
+    saopaulo: 'BR', riodejaneiro: 'BR', belohorizonte: 'BR', salvador: 'BR', fortaleza: 'BR', recife: 'BR', portoalegre: 'BR',
+    curitiba: 'BR', manaus: 'BR', lisboa: 'PT', porto: 'PT',
   };
   // each country's main time zone, with its winter offset when the WebView has no time zone data (= city_events.TZ)
   const TZ = {
@@ -95,6 +111,7 @@
     UY: ['America/Montevideo', -3], PY: ['America/Asuncion', -3], BO: ['America/La_Paz', -4], CR: ['America/Costa_Rica', -6],
     CU: ['America/Havana', -5], GT: ['America/Guatemala', -6], DO: ['America/Santo_Domingo', -4], PA: ['America/Panama', -5],
     HN: ['America/Tegucigalpa', -6], SV: ['America/El_Salvador', -6], NI: ['America/Managua', -6], PR: ['America/Puerto_Rico', -4],
+    BR: ['America/Sao_Paulo', -3], PT: ['Europe/Lisbon', 0],
   };
 
   // ---------------- date maths (UTC days, no time zone inside) ----------------
@@ -128,10 +145,14 @@
     if (row[5] === 'e') return 'emblem/' + city;
     return row[5];
   }
+  // Portuguese names (S17: a missing one stays Spanish, as everywhere in the city)
+  const PT_NAME = { navidad: 'Natal', anonuevo: 'Ano Novo', setembro7: 'Independência', republicabr: 'Proclamação da República',
+    saopaulo: 'Aniversário de São Paulo', dosdejulho: 'Dois de Julho', gaucho: 'Dia do Gaúcho', portugal10: 'Dia de Portugal',
+    republicapt: 'Implantação da República' };
   function make(row, y, lvl, city) {
     const s = startOf(row, y);
     return { id: row[0], start: iso(s), end: iso(s + (row[3] - 1) * DAY), days: row[3], gene: row[4], art: 'art/' + artOf(row, city) + '.webp',
-      es: row[6], en: row[7], name: T(row[6], row[7]), lvl, place: PLACE[lvl] };
+      es: row[6], en: row[7], name: T(row[6], row[7], PT_NAME[row[0]] || row[6]), lvl, place: PLACE[lvl] };
   }
   function byStart(p, q) {
     if (p.start !== q.start) return p.start < q.start ? -1 : 1;
@@ -215,17 +236,19 @@
     const on = (base && base.on) || [];
     return on.includes(ev.gene) ? null : ev.gene;
   }
-  const MON = { es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] };
+  const MON = { es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    pt: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'] };
   function dayText(s) {
     const m = +s.slice(5, 7) - 1, d = +s.slice(8, 10);
-    return M.EN ? MON.en[m] + ' ' + d : d + ' ' + MON.es[m];
+    return M.EN ? MON.en[m] + ' ' + d : d + ' ' + T(MON.es[m], '', MON.pt[m]);
   }
   function geneName(g) { return M.rules && M.rules.name ? M.rules.name(g) : g; }
   // «Fallas · Bombas en cada duelo · hasta el 19 mar» (a one-day fiesta: no «hasta»)
   function line(ev) {
     if (!ev) return '';
-    let s = ev.name + ' · ' + T(geneName(ev.gene) + ' en cada duelo', geneName(ev.gene) + ' in every duel');
-    if (ev.days > 1) s += ' · ' + T('hasta el ' + dayText(ev.end), 'until ' + dayText(ev.end));
+    // static pieces only (S17's Portuguese dictionary is keyed by whole Spanish strings)
+    let s = ev.name + ' · ' + geneName(ev.gene) + ' ' + T('en cada duelo', 'in every duel', 'em cada duelo');
+    if (ev.days > 1) s += ' · ' + T('hasta el', 'until', 'até') + ' ' + dayText(ev.end);
     return s;
   }
 
@@ -256,11 +279,21 @@
   }
 
   // ---------------- «Novedades»: core's line under the city plate, on the map ----------------
+  // no fiesta today: the next one when it is a week away or less («Fallas en 3 días · Bombas en cada duelo»)
+  function soon() {
+    const nx = next(1)[0];
+    if (!nx) return '';
+    const cc = cityCc(), n = Math.round((msOf(nx.start) - msOf(localDay(cc, Date.now()))) / DAY);
+    if (n < 1 || n > 7) return '';
+    const g = geneName(nx.gene);
+    const when = n === 1 ? T('mañana', 'tomorrow', 'amanhã') : T('en', 'in', 'em') + ' ' + n + ' ' + T('días', 'days', 'dias');
+    return nx.name + ' ' + when + ' · ' + g + ' ' + T('en cada duelo', 'in every duel', 'em cada duelo');
+  }
   let shown = '';
   function paint() {
     const el = M.$('msg');
     if (!el) return;
-    const ev = now(), txt = ev ? line(ev) : '';
+    const ev = now(), txt = ev ? line(ev) : soon();
     const cur = el.textContent || '';
     const theirs = cur !== '' && cur !== shown;   // core's own message (a city that did not open, the grey's night) stays
     if (theirs) {
@@ -281,12 +314,20 @@
     for (const k of Object.keys(S.seen)) if (S.seen[k] < iso(msOf(day) - 30 * DAY)) delete S.seen[k];
     M.saveSoon();
     const where = M.cities && M.cities.name ? M.cities.name(sv.city) : '';
-    M.toast(T('Hoy: ' + ev.name + (where ? ' en ' + where : ''), 'Today: ' + ev.name + (where ? ' in ' + where : '')), 3200);
+    M.toast(T('Hoy:', 'Today:', 'Hoje:') + ' ' + ev.name + (where ? ' ' + T('en', 'in', 'em') + ' ' + where : ''), 3200);
     if (M.B && M.B.track) M.B.track('cal', { k: ev.id, city: sv.city || '' });
   }
   function refresh() { memo.at = 0; paint(); }
 
-  M.cal = { TABLE, FROM, CITY_CC, TZ, easter, list, onDay, now, next, gene: () => gene(baseR()), line, cc: cityCc, localDay, dayText };
+  // the next fiestas of the open city as a small list for any sheet (S8's Asalto sheet, S4's rules sheet): sticker, name, days
+  const range = (e) => dayText(e.start) + (e.days > 1 ? ' – ' + dayText(e.end) : '');
+  function upcomingHtml(n) {
+    const l = next(n || 3);
+    if (!l.length) return '';
+    return '<ul class="ca-next">' + l.map((e) => '<li><img src="' + M.esc(e.art) + '" alt=""><b>' + M.esc(e.name) + '</b><span>' + M.esc(range(e)) + '</span></li>').join('') + '</ul>';
+  }
+
+  M.cal = { TABLE, FROM, CITY_CC, TZ, easter, list, onDay, now, next, gene: () => gene(baseR()), line, cc: cityCc, localDay, dayText, upcomingHtml };
   M.on('boot', wrapRules);
   M.on('city:loaded', () => { refresh(); setTimeout(hello, 2600); });
   M.on('day', refresh);

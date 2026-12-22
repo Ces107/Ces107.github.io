@@ -22,7 +22,7 @@
   if (!M) return;
   const PR = M.props = M.props || {};
   /* HQ may tune it: live config 'city.props' (M.B.cfg) */
-  const CFG = { on: true, cars: 22, trees: 240, lamps: 90, liveMs: 15000, fps: 30, carNight: 0.45 };
+  const CFG = { on: true, cars: 22, trees: 240, lamps: 90, lamps3d: 420, liveMs: 15000, fps: 30, carNight: 0.45 };
   PR.cfg = CFG;
   const kick = () => { if (M.kick) M.kick(); };
   const reduce = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
@@ -102,19 +102,30 @@
     }
     return r.x1 > r.x0 && r.y1 > r.y0 ? r : null;
   }
-  function streets(C) {
+  // the grid with the blocks painted in (the distance field's sources); null without blocks
+  function field(C) {
     const K = (C && C.K) || [], bb = bounds(K);
     if (!bb) return null;
     const g = Math.max(2.5, Math.sqrt((bb.x1 - bb.x0 + 20) * (bb.y1 - bb.y0 + 20) / CELLS_MAX));
     const nx = Math.ceil((bb.x1 - bb.x0) / g) + 5, ny = Math.ceil((bb.y1 - bb.y0) / g) + 5;
     const S = { g, ox: bb.x0 - 2 * g, oy: bb.y0 - 2 * g, nx, ny, dist: new Uint16Array(nx * ny).fill(60000), lanes: [], lo: HW_MIN * 3 / g, hi: HW_MAX * 3 / g };
     for (const k of K) if (okBox(k)) paint(S, k);
-    pass(S.dist, nx, ny, true);
-    pass(S.dist, nx, ny, false);
+    return S;
+  }
+  // the lanes from a finished distance field, longest first
+  function finish(S) {
     ridges(S, 0);
     ridges(S, 1);
     S.lanes.sort((p, q2) => q2.len - p.len);
     return S;
+  }
+  // all at once (tests, rebuild); the game builds in slices (buildSliced)
+  function streets(C) {
+    const S = field(C);
+    if (!S) return null;
+    pass(S.dist, S.nx, S.ny, true);
+    pass(S.dist, S.nx, S.ny, false);
+    return finish(S);
   }
   // a block's box: its cells are 0 (the distance field's sources)
   function paint(S, k) {
@@ -124,26 +135,17 @@
     if (i1 < i0) return;
     for (let j = j0; j <= j1; j++) dist.fill(0, j * nx + i0, j * nx + i1 + 1);
   }
-  // one pass of the 3-4 chamfer distance transform (forward: from the top left; then backward)
+  // one pass of the 3-4 chamfer distance transform (forward: from the top left; then backward). The grid's outer ring
+  // is never a block and never visited, so no bounds checks: a plain loop the phone's interpreter runs fast
   function pass(d, nx, ny, fwd) {
-    for (let yy = 0; yy < ny; yy++) passRow(d, nx, fwd ? yy : ny - 1 - yy, fwd, yy > 0);   // the row before (above or below) exists from the second row on
+    for (let yy = 1; yy < ny - 1; yy++) passRow(d, nx, fwd ? yy : ny - 1 - yy, fwd);
   }
-  function passRow(d, nx, y, fwd, hasY) {
-    const sx = fwd ? -1 : 1, sy = fwd ? -nx : nx;
-    for (let xx = 0; xx < nx; xx++) {
-      const x = fwd ? xx : nx - 1 - xx, i = y * nx + x, lo = x > 0, hi = x < nx - 1;
-      if (d[i]) d[i] = relax(d, i, fwd ? lo : hi, fwd ? hi : lo, hasY, sx, sy);
+  function passRow(d, nx, y, fwd) {
+    const sx = fwd ? -1 : 1, sy = fwd ? -nx : nx, row = y * nx;
+    for (let xx = 1; xx < nx - 1; xx++) {
+      const i = row + (fwd ? xx : nx - 1 - xx);
+      if (d[i]) d[i] = Math.min(d[i], d[i + sx] + 3, d[i + sy] + 3, d[i + sy + sx] + 4, d[i + sy - sx] + 4);
     }
-  }
-  function relax(d, i, hasX, hasX2, hasY, sx, sy) {
-    let v = d[i];
-    if (hasX) v = Math.min(v, d[i + sx] + 3);
-    if (hasY) {
-      v = Math.min(v, d[i + sy] + 3);
-      if (hasX) v = Math.min(v, d[i + sy + sx] + 4);
-      if (hasX2) v = Math.min(v, d[i + sy - sx] + 4);
-    }
-    return v;
   }
   /* the ridge runs of one direction: ax 0 = lanes along x (the ridge is across y), 1 = along y. A gap of 2 cells is
      bridged (the ridge wobbles where a side street opens) */
@@ -243,19 +245,76 @@
       }
     }
   }
+  function reset() { nS = 0; cars.length = 0; lanes = []; laneTot = 0; S = null; }
   function build(id) {
     const t0 = performance.now();
-    nS = 0; cars.length = 0; lanes = []; laneTot = 0; S = null;
-    const C = M.C;
-    if (!C || !C.K) return;
-    S = streets(C);
-    if (!S) return;
+    reset();
+    job = null;
+    const S0 = M.C && M.C.K ? streets(M.C) : null;
+    if (S0) populate(S0, id, t0);
+  }
+  /* the same in slices of ~8 ms between frames: a phone's cold JIT takes a few hundred ms over the distance field, never
+     in one long frame. A city loaded meanwhile drops the job (its own starts) */
+  let job = null;
+  function buildSliced(id) {
+    reset();
+    const S0 = M.C && M.C.K ? field(M.C) : null;
+    job = S0 ? { id, C: M.C, S: S0, fwd: true, y: 1, t0: performance.now() } : null;
+    if (job) setTimeout(slice, 0);
+  }
+  function sliceRows(j, S0, end) {
+    const t0 = performance.now();
+    while (j.y < end && performance.now() - t0 < 8) {
+      for (let r = 0; r < 8 && j.y < end; r++, j.y++) passRow(S0.dist, S0.nx, j.fwd ? j.y : S0.ny - 1 - j.y, j.fwd);
+    }
+  }
+  function slice() {
+    const j = job;
+    if (!j) return;
+    if (j.C !== M.C) { job = null; return; }
+    const S0 = j.S, end = S0.ny - 1;
+    sliceRows(j, S0, end);
+    if (j.y >= end && j.fwd) { j.fwd = false; j.y = 1; }
+    if (j.y < end) { setTimeout(slice, 0); return; }
+    job = null;
+    try {
+      populate(finish(S0), j.id, j.t0);
+    } catch (e) {
+      if (M.report) M.report('props', e);
+      reset();
+    }
+    kick();
+    wake();
+  }
+  function edgeLamps(S0, [ex, ey, ux, uy, len], grid, out) {
+    const n = Math.max(1, Math.round(len / 34));
+    for (let j = 0; j < n; j++) {
+      const s = (j + 0.5) / n * len, x = ex + ux * s, y = ey + uy * s;
+      if (out.length >= CFG.lamps3d * 4 || clearOf(S0, x, y) < 0.5 || near(grid, 6, x, y, 6) || nearLamp(out, x, y)) continue;
+      put(grid, 6, x, y);
+      out.push(x, y, 1, 0);
+    }
+  }
+  // the 3D city lights every street: also along the edges of the blocks no lane runs by
+  function blockLamps(grid, lp) {
+    for (const k of (M.C && M.C.K) || []) {
+      const w = k.x1 - k.x0, h = k.y1 - k.y0;
+      for (const e of [[k.x0, k.y0 - 2.5, 1, 0, w], [k.x0, k.y1 + 2.5, 1, 0, w], [k.x0 - 2.5, k.y0, 0, 1, h], [k.x1 + 2.5, k.y0, 0, 1, h]]) edgeLamps(S, e, grid, lp);
+    }
+  }
+  function nearLamp(out, x, y) {
+    for (let i = 0; i < out.length; i += 4) if (Math.abs(out[i] - x) + Math.abs(out[i + 1] - y) < 20) return true;
+    return false;
+  }
+  // trees, lamps and cars on a city's lanes (deterministic per city id)
+  function populate(S0, id, t0) {
+    S = S0;
     const R = rng(seedOf(id));
     lanes = S.lanes;
     const grid = new Map(), tr = [], lp = [];
     // lamps first (sparse, on most streets), then trees on the wide ones (the avenues first: lanes are longest first)
     const treeO = { off: 0, step: 12, skip: 0.25, ends: 7, clear: 1.4, gap: 4.6, kind: 0, cap: CFG.trees };
-    const lampO = { off: 0, step: 30, skip: 0.15, ends: 8, clear: 0.6, gap: 3, kind: 1, cap: CFG.lamps };
+    const lampO = { off: 0, step: 30, skip: 0.15, ends: 8, clear: 0.6, gap: 3, kind: 1, cap: Math.max(CFG.lamps, CFG.lamps3d) };
     for (const L of lanes) {
       if (L.hw < 4) continue;
       lampO.off = L.hw - 1.1;
@@ -266,13 +325,15 @@
       treeO.off = L.hw - 2.3;
       along(S, L, treeO, R, grid, tr, (r) => Math.floor(r() * 4));
     }
-    const nT = Math.min(CFG.trees, tr.length / 4), nL = Math.min(CFG.lamps, lp.length / 4);
+    blockLamps(grid, lp);
+    const nT = Math.min(CFG.trees, tr.length / 4), nL = lp.length / 4;
     nS = nT + nL;
     SX = new Float32Array(nS); SY = new Float32Array(nS); SKD = new Uint8Array(nS); SV = new Uint8Array(nS);
     SZ = new Float32Array(nS); SD = new Float32Array(nS); SO = new Uint16Array(nS);
     for (let i = 0; i < nS; i++) {
       const a = i < nT ? tr : lp, q = (i < nT ? i : i - nT) * 4;
-      SX[i] = a[q]; SY[i] = a[q + 1]; SKD[i] = a[q + 2]; SV[i] = a[q + 3]; SZ[i] = 0.8 + R() * 0.4; SO[i] = i;
+      SX[i] = a[q]; SY[i] = a[q + 1]; SKD[i] = i >= nT + CFG.lamps ? 2 : a[q + 2];   // kind 2: a lamp only the 3D city shows (the 2D map keeps its budget)
+      SV[i] = a[q + 3]; SZ[i] = 0.8 + R() * 0.4; SO[i] = i;
     }
     // cars: lanes picked by length; one speed per lane and direction (no car runs through the one ahead)
     laneW = new Float32Array(lanes.length);
@@ -285,7 +346,10 @@
     }
     rOrd = Number.NaN;
     buildMs = Math.round(performance.now() - t0);
+    ver++;
+    M.emit('props:ready', { id });
   }
+  let ver = 0;   // goes up with every built city (the 3D meshes follow it)
   const RR = rng(7);
   function laneSpeed(l, dir) { return 4.5 + ((Math.imul(l * 2 + (dir > 0 ? 1 : 0), 2654435761) >>> 0) % 1000) / 1000 * 4; }
   // a lane by length (a car is likelier on a long avenue)
@@ -334,7 +398,7 @@
   /* ---------------------------------------------------------------- the frame ---------------------------------------- */
   const q = [0, 0], q2 = [0, 0];
   const F = { on: false, c: 1, s: 0, ct: 1, st: 0, z: 1, dpr: 1, al: 1, night: 0, d: 1, si: 0, ci: 0, sh: '', W: 0, H: 0 };
-  let rOrd = Number.NaN, lastT = 0, liveUntil = 0, timer = 0;
+  let lastMove = 0, rOrd = Number.NaN, lastT = 0, liveUntil = 0, timer = 0;
   const CO = new Uint8Array(256), CD = new Float32Array(256);
   const bySD = (a, b) => SD[a] - SD[b];
   const depth = (x, y) => x * F.s + y * F.c;
@@ -358,7 +422,7 @@
     theme();
     const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000));
     lastT = now;
-    if (!reduce && now < liveUntil && onMap()) stepCars(dt);
+    if (!reduce && now < liveUntil && onMap()) { stepCars(dt); lastMove = now; }
     if (rOrd !== cam.r) {
       for (let i = 0; i < nS; i++) SD[i] = depth(SX[i], SY[i]);
       SO.sort(bySD);
@@ -380,10 +444,125 @@
   function under(g, now) {
     begin(now);
     if (!F.on) return;
+    if (gl3()) { frame3d(); F.on = false; return; }
     const ga = g.globalAlpha;
     shadows(g);
     if (F.night > 0.03) pools(g);
     g.globalAlpha = ga;
+  }
+  /* ---------------------------------------------------------------- the same props in the 3D city (gl.js) ----------- */
+  const gl3 = () => !!(M.gl && M.gl.on && M.gl.three && M.gl.scene);
+  const D3 = { scene: null, ver: -1, all: [], cars: null, lights: null, halo: null, moved: -1, night: -1 };
+  // a box or a gem as triangles in one list: P positions, C colours (the normals come from the faces)
+  function box3(P, C, [x0, x1, y0, y1, z0, z1], c) {
+    const v = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
+    for (const f of [[4, 7, 6, 5], [0, 4, 5, 1], [2, 6, 7, 3], [1, 5, 6, 2], [3, 7, 4, 0]]) {
+      for (const j of [0, 1, 2, 0, 2, 3]) { P.push(...v[f[j]]); C.push(...c); }
+    }
+  }
+  function gem3(T, P, C, [r, sy, y, x, z], c) {
+    const a = new T.IcosahedronGeometry(r, 0).getAttribute('position');
+    for (let i = 0; i < a.count; i++) { P.push(a.getX(i) + x, a.getY(i) * sy + y, a.getZ(i) + z); C.push(...c); }
+  }
+  function geo3(T, P, C) {
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3));
+    g.setAttribute('color', new T.BufferAttribute(new Float32Array(C), 3));
+    g.computeVertexNormals();
+    return g;
+  }
+  function inst3(T, geo, mat, n, shadow) {
+    const m = new T.InstancedMesh(geo, mat, Math.max(1, n));
+    m.count = n; m.frustumCulled = false; m.castShadow = !!shadow;
+    M.gl.scene.add(m);
+    D3.all.push(m);
+    return m;
+  }
+  function drop3() {
+    for (const m of D3.all) {
+      if (m.parent) m.parent.remove(m);
+      m.geometry.dispose(); m.material.dispose();
+      if (m.dispose) m.dispose();
+    }
+    D3.all = []; D3.cars = null; D3.lights = null; D3.halo = null; D3.moved = -1; D3.night = -1;
+  }
+  const GREENS = ['#4f9d63', '#6bb06a', '#3f8a68', '#86b85c'], PAINT = ['#d9574a', '#f0f0ea', '#3c79b8', '#e8b23c', '#4a5560'];
+  const HALO_VS = 'uniform float uPx;\nvarying float vF;\nvoid main() {\n  vec4 mv = modelViewMatrix * vec4(position, 1.0);\n  gl_Position = projectionMatrix * mv;\n' +
+    '  gl_PointSize = clamp(uPx * 7.0 / -mv.z, 5.0, 60.0);\n}';
+  const HALO_FS = 'uniform float uNight;\nvoid main() {\n  float d = length(gl_PointCoord - 0.5) * 2.0;\n  float a = max(0.0, 1.0 - d);\n' +
+    '  gl_FragColor = vec4(vec3(1.0, 0.74, 0.38) * (a * a * 0.5 + smoothstep(0.72, 0.9, a)) * uNight, 1.0);\n}';
+  function build3d() {
+    const T = M.gl.three, tr = [], lp = [];
+    drop3();
+    D3.scene = M.gl.scene; D3.ver = ver;
+    for (let i = 0; i < nS; i++) (SKD[i] === 0 ? tr : lp).push(i);
+    const lam = () => new T.MeshLambertMaterial({ vertexColors: true }), m4 = new T.Matrix4(), col = new T.Color();
+    let P = [], C = [];
+    box3(P, C, [-0.35, 0.35, 0, 2.6, -0.35, 0.35], [0.16, 0.09, 0.05]);
+    gem3(T, P, C, [3.1, 0.95, 4.7, 0, 0], [1, 1, 1]);
+    gem3(T, P, C, [2.1, 0.9, 6.9, 0.5, -0.3], [1.15, 1.15, 1.1]);
+    const trees = inst3(T, geo3(T, P, C), lam(), tr.length, true);
+    tr.forEach((i, z) => {
+      const k = SZ[i];
+      m4.makeRotationY(i * 2.4).scale(new T.Vector3(k, k, k)).setPosition(SX[i], 0, SY[i]);
+      trees.setMatrixAt(z, m4);
+      trees.setColorAt(z, col.set(GREENS[SV[i] % GREENS.length]));
+    });
+    P = []; C = [];
+    box3(P, C, [-0.16, 0.16, 0, LAMP_H, -0.16, 0.16], [0.03, 0.05, 0.07]);
+    box3(P, C, [-0.5, 0.5, LAMP_H - 0.2, LAMP_H + 0.4, -0.5, 0.5], [0.5, 0.45, 0.35]);
+    const lamps = inst3(T, geo3(T, P, C), lam(), lp.length, false), at = new Float32Array(lp.length * 3);
+    lp.forEach((i, z) => {
+      lamps.setMatrixAt(z, m4.makeTranslation(SX[i], 0, SY[i]));
+      at[z * 3] = SX[i]; at[z * 3 + 1] = LAMP_H + 0.2; at[z * 3 + 2] = SY[i];
+    });
+    const hg = new T.BufferGeometry();
+    hg.setAttribute('position', new T.BufferAttribute(at, 3));
+    D3.halo = new T.Points(hg, new T.ShaderMaterial({ uniforms: { uNight: { value: 0 }, uPx: { value: 1 } }, vertexShader: HALO_VS, fragmentShader: HALO_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+    D3.halo.frustumCulled = false; D3.halo.renderOrder = 3;
+    M.gl.scene.add(D3.halo);
+    D3.all.push(D3.halo);
+    // cars: +x is forward; the body in the car's paint, a dark cabin
+    P = []; C = [];
+    const h = CAR_L / 2;
+    box3(P, C, [-h, h, 0.35, 1.5, -1.25, 1.25], [1, 1, 1]);
+    box3(P, C, [-h * 0.6, h * 0.35, 1.5, 2.4, -1.05, 1.05], [0.07, 0.1, 0.13]);
+    D3.cars = inst3(T, geo3(T, P, C), lam(), cars.length, false);
+    cars.forEach((c, z) => D3.cars.setColorAt(z, col.set(PAINT[c.col % PAINT.length])));
+    // their lights: two lamps each end and a fading beam on the street, added to the picture
+    P = []; C = [];
+    for (const s of [-0.8, 0.8]) {
+      box3(P, C, [h, h + 0.2, 0.7, 1.2, s - 0.35, s + 0.35], [1, 0.9, 0.65]);
+      box3(P, C, [-h - 0.2, -h, 0.7, 1.2, s - 0.35, s + 0.35], [1, 0.05, 0.03]);
+    }
+    const w = [0.42, 0.34, 0.2], o = [0, 0, 0];
+    for (const [x, z, c] of [[h, -1, w], [h, 1, w], [h + 13, 3.4, o], [h, -1, w], [h + 13, 3.4, o], [h + 13, -3.4, o]]) { P.push(x, 0.4, z); C.push(...c); }
+    D3.lights = inst3(T, geo3(T, P, C), new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: false }), cars.length, false);
+    M.gl.touch(true);
+  }
+  // before gl.js draws: the cars' places (only when they moved) and the lamps by the hour
+  function frame3d() {
+    if (D3.scene !== M.gl.scene || D3.ver !== ver) build3d();
+    if (F.night !== D3.night) {
+      D3.night = F.night;
+      D3.halo.material.uniforms.uNight.value = F.night; D3.halo.visible = F.night > 0.03;
+      D3.lights.material.color.setScalar(F.night); D3.lights.visible = F.night > 0.05;
+      M.gl.touch();
+      D3.moved = -1;
+    }
+    const px = M.H / 2 * M.gl.camera.projectionMatrix.elements[5] * M.gl.renderer.getPixelRatio();   // px of a metre at 1 m from the eye
+    D3.halo.material.uniforms.uPx.value = px;
+    if (D3.moved === lastMove) return;
+    D3.moved = lastMove;
+    const A = D3.cars.instanceMatrix.array, B = D3.lights.instanceMatrix.array;
+    for (const [i, c] of cars.entries()) {
+      const q0 = i * 16, k = c.a * (c.night ? 1 : 1 - F.night), on = k > 0.03 ? k : 0;
+      A[q0] = c.ux * on; A[q0 + 2] = c.uy * on; A[q0 + 5] = on; A[q0 + 8] = -c.uy * on; A[q0 + 10] = c.ux * on;
+      A[q0 + 12] = c.x; A[q0 + 14] = c.y; A[q0 + 15] = 1;
+    }
+    B.set(A);
+    D3.cars.instanceMatrix.needsUpdate = true; D3.lights.instanceMatrix.needsUpdate = true;
+    M.gl.touch();
   }
   function shadows(g) {
     const z = F.z;
@@ -445,6 +624,7 @@
     if (drew) g.globalAlpha = ga;
   }
   function drawStatic(g, i) {
+    if (SKD[i] === 2) return;
     const z = F.z;
     M.Pin(SX[i], SY[i], 0, q);
     if (SKD[i] === 0) {
@@ -502,17 +682,24 @@
       g.fillRect(CW * 0.2, CH / 2 - 4, CW * 0.18, 3);
     }
   }
-  /* wraps look.js's M.bldAfter: after building b, the props between b and the next building */
-  let prevAfter = null;
+  /* wraps M.bldAfter (look.js's, or any wrapper made before boot) ONCE, on 'boot': after building b, the props between
+     b and the next building. Never re-hooked (a module that wraps after props would otherwise be wrapped back into a
+     loop), and a re-entry guard breaks any cycle another wrapper could still make, whatever the script order */
+  let prevAfter = null, hooked = false, inAfter = false;
   function after(g, b, s, t) {
-    if (prevAfter) prevAfter(g, b, s, t);
+    if (inAfter) return;
+    inAfter = true;
+    try {
+      if (prevAfter) prevAfter(g, b, s, t);
+    } finally { inAfter = false; }
     if (!F.on || !b) return;
     nextDepths();
     flush(g, b.s11n);
   }
   function hookAfter() {
-    if (M.bldAfter === after) return;
-    prevAfter = typeof M.bldAfter === 'function' ? M.bldAfter : null;
+    if (hooked) return;
+    hooked = true;
+    prevAfter = typeof M.bldAfter === 'function' && M.bldAfter !== after ? M.bldAfter : null;
     M.bldAfter = after;
   }
   // after the buildings: whatever is left (in front of the last building), then the halos of the lit lamps
@@ -558,6 +745,7 @@
       if (M.B && typeof M.B.cfg === 'function') Object.assign(CFG, M.B.cfg('city.props', CFG));
     } catch (e) { /* the shipped numbers stay */ }
   }
+  under.own3d = true;   // gl.js: not a ground mark
   if (M.layers) {
     if (Array.isArray(M.layers.under)) M.layers.under.push(under);
     if (Array.isArray(M.layers.map)) M.layers.map.push(mapLayer);
@@ -569,18 +757,14 @@
       if (M.cv && M.cv.addEventListener) M.cv.addEventListener('pointerdown', () => wake(), { passive: true });
     });
     M.on('city:loaded', (d) => {
-      hookAfter();
-      setTimeout(() => {
-        try {
-          build((d && d.id) || (M.sv && M.sv.city));
-        } catch (e) {
-          if (M.report) M.report('props', e);
-          nS = 0; cars.length = 0; S = null;
-        }
-        kick();
-        wake();
-      }, 0);
+      try {
+        buildSliced((d && d.id) || (M.sv && M.sv.city));
+      } catch (e) {
+        if (M.report) M.report('props', e);
+        reset();
+      }
     });
+    M.on('gl:drop', () => { drop3(); D3.scene = null; });   // gl.js gave the scene up: its meshes go too
     M.on('resume', () => wake());
     M.on('sheet:close', () => wake(6000));
     M.on('duel:done', () => wake());

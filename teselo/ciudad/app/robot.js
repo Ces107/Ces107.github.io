@@ -59,6 +59,7 @@
   if (!Array.isArray(st.net) || st.net.length !== 160 || !st.net.every((v) => Number.isFinite(v))) st.net = null;
   if (!st.nn || typeof st.nn !== 'object') st.nn = null;
   if (!st.elo || typeof st.elo !== 'object') st.elo = null;
+  if (!Array.isArray(st.hist)) st.hist = [];   // [[day, accuracy %, moves seen]] one per day it learnt, the last 30
 
   // ---------------- features: what a placement looks like ----------------
   function cellsOf(G, p, i, j) {
@@ -426,6 +427,7 @@
     setTimeout(step, 30);
   }
   function trainSoon() { if (!NS.busy) setTimeout(trainRun, 2000); }
+  M.on('boot', () => { if (setsLoad().length >= 50 && (!st.nn || NS.fresh)) setTimeout(trainSoon, 8000); });   // after an update / a restart
   M.on('duel:start', () => { NS.duel = true; });
   M.on('duel:end', () => { NS.duel = false; });
   M.on('duel:done', () => { NS.duel = false; });
@@ -488,6 +490,7 @@
     }
     remember(p, i, j, path, G, hit);
     setAdd([mine, ...alt.slice(0, SET_OPT - 1).map((q) => q.f)].map((f) => xqOf(f, ctx)), 0, on);
+    histNote();
     levelCheck();
     M.saveSoon();
   }
@@ -504,6 +507,23 @@
     let byN = 0;
     for (const t of LV) if (st.n >= t) byN++;
     return st.n < READY ? 1 : Math.max(1, Math.min(byN, 3 + Math.floor(accNow() * 20)));
+  }
+  // the accuracy line of the robot page: today's point moves with every move, a new day adds one
+  function histNote() {
+    const day = Math.floor(Date.now() / 864e5), last = st.hist[st.hist.length - 1], v = Math.round(accNow() * 100);
+    if (last && last[0] === day) { last[1] = v; last[2] = st.n; return; }
+    st.hist.push([day, v, st.n]);
+    if (st.hist.length > 30) st.hist.splice(0, st.hist.length - 30);
+  }
+  function sparkHtml() {
+    const h = st.hist.filter((x) => Array.isArray(x) && x.length === 3);
+    if (h.length < 2) return '';
+    const lo = Math.max(0, Math.min(...h.map((x) => x[1])) - 5), hi = Math.min(100, Math.max(...h.map((x) => x[1])) + 5), span = Math.max(1, hi - lo);
+    const pts = h.map((x, k) => (k * 100 / (h.length - 1)).toFixed(1) + ',' + (28 - (x[1] - lo) * 26 / span).toFixed(1)).join(' ');
+    return '<div class="ro-spark"><svg viewBox="0 0 100 30" preserveAspectRatio="none" style="display:block;width:100%;height:36px;fill:none">' +
+      '<polyline fill="none" stroke="#ffd257" stroke-width="2" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg><small>' +
+      T('acierto, últimos ' + h.length + ' días: ' + h[0][1] + ' % → ' + h[h.length - 1][1] + ' %',
+        'accuracy, last ' + h.length + ' days: ' + h[0][1] + ' % → ' + h[h.length - 1][1] + ' %') + '</small></div>';
   }
   function levelCheck() {
     const l = lvl();
@@ -552,6 +572,8 @@
   }
   // -> 'art/robots/<id>.webp' (relative to mundo/index.html) for my robot (no argument) or any snapshot {w, pace, n?}
   function face(r) {
+    const pick = !r && M.meta && M.meta.face ? M.meta.face() : null;   // the face bought in S3's shop, for my own robot
+    if (pick && FACES.includes(pick)) return 'art/robots/' + pick + '.webp';
     r = r || st;
     let id = 'calm';
     if (r.boss) id = 'boss';
@@ -578,6 +600,15 @@
 
   // ---------------- chips ----------------
   const owns = (id) => st.chips.includes(id);
+  // a chip as a prize (S3's pass, chests): free, once; -> true when it is new
+  function give(id) {
+    if (!CHIP[id] || st.chips.includes(id)) return false;
+    st.chips.push(id);
+    M.saveSoon();
+    M.emit('robot:chip', { id, free: true });
+    M.toast(T('Chip nuevo para tu robot: ', 'New chip for your robot: ') + T(CHIP[id].n[0], CHIP[id].n[1]), 2600);
+    return true;
+  }
   function buy(id) {
     const c = CHIP[id];
     if (!c || owns(id) || lvl() < c.lvl) return false;
@@ -626,20 +657,27 @@
     const chance = 1 / Math.max(2, st.set);
     return '<p class="ro-acc"><b>' + pct(accNow()) + '</b>' + T('acierta dónde pondrías tu pieza', 'of your moves guessed right') +
       '<small>' + T('al azar sería ' + pct(chance) + ' · últimas ' + st.hits.length + ' jugadas', 'a random pick gets ' + pct(chance) + ' · last ' + st.hits.length + ' moves') + '</small></p>' +
-      netHtml() + '<p class="ro-pace">' + T('Una casilla cada ', 'One square every ') + (pace() / 1000).toFixed(2).replace('.', M.EN ? '.' : ',') + ' s</p>' + guardHtml();
+      sparkHtml() + netHtml() + '<p class="ro-pace">' + T('Una casilla cada ', 'One square every ') + (pace() / 1000).toFixed(2).replace('.', M.EN ? '.' : ',') + ' s</p>' + guardHtml();
   }
   // the network's honest numbers: moves it never trained on, guessed by the network and by the plain weights
-  function netHtml() {
-    const r = st.nn, sets = setsLoad().length;
-    if (!r) {
-      return '<p class="ro-net"><b>' + T('Red neuronal', 'Neural network') + '</b><small>' +
-        T('empieza a entrenar con ' + Math.max(0, 50 - sets) + ' jugadas más', 'starts training after ' + Math.max(0, 50 - sets) + ' more moves') + '</small></p>';
-    }
-    const state = r.on ? T('activa', 'on') : T('aún no gana', 'not ahead yet');
-    return '<p class="ro-net"><b>' + T('Red neuronal', 'Neural network') + ' · ' + state + '</b><small>' +
-      T('en ' + r.n + ' jugadas que no vio: red ' + pct(r.net) + ' · pesos ' + pct(r.lin),
-        'on ' + r.n + ' moves it never saw: network ' + pct(r.net) + ' · weights ' + pct(r.lin)) + '</small></p>';
+  function netTexts() {
+    const r = st.nn, sets = setsLoad().length, nn = T('Red neuronal', 'Neural network');
+    if (!r) return [nn, T('empieza a entrenar con ' + Math.max(0, 50 - sets) + ' jugadas más', 'starts training after ' + Math.max(0, 50 - sets) + ' more moves')];
+    return [nn + ' · ' + (r.on ? T('activa', 'on') : T('aún no gana', 'not ahead yet')),
+      T('en ' + r.n + ' jugadas que no vio: red ' + pct(r.net) + ' · pesos ' + pct(r.lin), 'on ' + r.n + ' moves it never saw: network ' + pct(r.net) + ' · weights ' + pct(r.lin))];
   }
+  function netHtml() {
+    const t = netTexts();
+    return '<p class="ro-net"><b>' + t[0] + '</b><small>' + t[1] + '</small></p>';
+  }
+  // a training that ends while the robot page or the «Enséñale» summary is open updates its line in place
+  M.on('robot:net', () => {
+    const el = typeof document === 'undefined' ? null : document.querySelector('.mu-sheet-in .ro-net');
+    if (!el) return;
+    const t = netTexts();
+    el.querySelector('b').textContent = t[0];
+    el.querySelector('small').textContent = t[1];
+  });
   // how it holds my blocks: the night war's own fight, 12 nights on up to 4 of my blocks, against a robot of its level
   // and pace; played two fights a tick after the sheet opens (a fight is ~1-5 ms on a phone)
   const GUARD_N = 12;
@@ -689,7 +727,9 @@
   function page() {
     const watch = ready() && (M.play || []).length ? [T('Ver a tu robot jugar', 'Watch your robot play') + ' ▶', 'w', spar] : null;
     const teach = (M.play || []).length ? [T('Enséñale', 'Teach it') + ' · 30 s', 'w', gym] : null;
-    const d = M.sheet(pageHtml(), [teach, watch, [T('Vale', 'OK'), '']], { cls: 'ro-sheet' });
+    const train = M.duel && M.duel.practice && (M.play || []).length ? [T('Entrenar', 'Train'), 'g', () => M.duel.practice()] : null;   // S4: a duel against it
+    const bo = M.money && M.money.boostButton ? M.money.boostButton(() => page()) : null;   // S8: tonight's extra attacks
+    const d = M.sheet(pageHtml(), [bo, teach, train, watch, [T('Vale', 'OK'), '']], { cls: 'ro-sheet' });
     bind(d);
     guardFill(d);
     ladderFill(d);
@@ -701,11 +741,11 @@
   const sign = (n) => (n > 0 ? '+' : '') + n;
   function ladderRank(box, e) {
     const b = box.querySelector('.ro-rank b'), s = box.querySelector('.ro-rank span'), me = e && e.me;
-    b.textContent = me ? '#' + me.rank : '—';
+    b.textContent = me ? '#' + me.rank : '';
     if (me) {
       const d = me.d ? T(' · ' + sign(me.d) + ' esta noche', ' · ' + sign(me.d) + ' last night') : '';
       s.textContent = T(' de ' + me.of + ' robots · ' + me.elo + ' puntos', ' of ' + me.of + ' robots · ' + me.elo + ' points') + d;
-    } else s.textContent = T(' entra en la clasificación tras su primera noche', ' joins the ladder after its first night');
+    } else s.textContent = T('Entra en la clasificación tras su primera noche', 'Joins the ladder after its first night');
     const ol = box.querySelector('.ro-top ol');
     ol.textContent = '';
     for (const r of (e && e.top) || []) {
@@ -752,6 +792,11 @@
     if (!M.call) return;
     M.call('GET', '/v1/city/elo', {}).then((j) => {
       if (!j || typeof j !== 'object' || !('me' in j)) return;
+      const was = st.elo && st.elo.me ? st.elo.me.elo : null;
+      if (j.me && was !== null && j.me.elo !== was) {
+        const d = j.me.elo - was;
+        M.toast(d > 0 ? T('Tu robot sube ' + d + ' puntos', 'Your robot gained ' + d + ' points') : T('Tu robot baja ' + -d + ' puntos', 'Your robot lost ' + -d + ' points'), 2400);
+      }
       st.elo = { me: j.me, top: (j.top || []).slice(0, 10), at: Date.now() };
       M.saveSoon();
       if (box.isConnected) ladderRank(box, st.elo);
@@ -1314,6 +1359,23 @@
     }
     return null;
   }
+  // why the robot likes its move: the feature that lifts it most above the other moves, by its own weights
+  const WHY = [['junto a lo tuyo', 'next to yours'], ['pegada al rival', 'against the rival'], ['en el borde', 'on the edge'],
+    ['por el oro', 'for the gold'], ['al centro', 'in the middle'], ['pieza grande', 'big piece'], ['hace línea', 'makes a line'],
+    ['roba casillas', 'steals squares'], null, ['captura', 'captures'], ['rompe hielo', 'breaks ice']];
+  function why(G, top, alts) {
+    if (!top || !top.f || !alts.length) return '';
+    const w = eff({ w: st.w, wg: st.wg }, genes(G));
+    let best = -1, bv = 0.05;
+    for (let k = 0; k < NF; k++) {
+      if (!WHY[k]) continue;
+      let m = 0;
+      for (const o of alts) m += o.f[k];
+      const v = w[k] * (top.f[k] - m / alts.length);
+      if (v > bv) { bv = v; best = k; }
+    }
+    return best < 0 ? '' : T('piensa: ' + WHY[best][0], 'it thinks: ' + WHY[best][1]);
+  }
   function gymScore(G, pol, o, ctx) {
     const q = netQ(pol.net);
     return q ? netScore(q, xqOf(o.f, ctx)) : dot(o.f, eff(pol, genes(G)));
@@ -1324,7 +1386,7 @@
     const o = sp.o.sort(() => Math.random() - 0.5).slice(0, SET_OPT), pol = { w: st.w, wg: st.wg, net: st.net };
     const top = choose(sp.G, o, pol), ctx = ctxOf(sp.G, 1);
     const alts = o.filter((x) => x !== top).map((x) => [x, gymScore(sp.G, pol, x, ctx)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
-    GY.q = { G: sp.G, top, alts, shown: alts.slice(0, GYM_ALT) };
+    GY.q = { G: sp.G, top, alts, shown: alts.slice(0, GYM_ALT), why: why(sp.G, top, alts) };
     GY.no = false;
     gymText();
     return true;
@@ -1345,6 +1407,7 @@
     st.n++;
     GY.asked++;
     GY.right += hit;
+    histNote();
     levelCheck();
     M.saveSoon();
     if (!gymAsk()) gymEnd();
@@ -1369,8 +1432,8 @@
     const d = GY.d;
     if (!d) return;
     d.querySelector('.ro-gym-sc').textContent = GY.asked ? T('acierta ', 'right ') + GY.right + ' / ' + GY.asked : '';
-    d.querySelector('.ro-gym-msg').textContent = GY.no ? T('Toca la que pondrías tú', 'Tap the one you would play') :
-      T('¿La pondrías aquí?', 'Would you play it here?');
+    const ask = T('¿La pondrías aquí?', 'Would you play it here?') + (GY.q.why ? ' · ' + GY.q.why : '');
+    d.querySelector('.ro-gym-msg').textContent = GY.no ? T('Toca la que pondrías tú', 'Tap the one you would play') : ask;
     d.querySelector('.ro-yes').hidden = GY.no;
     d.querySelector('.ro-no').textContent = GY.no ? T('Ninguna', 'None') : T('No', 'No');
   }
@@ -1522,7 +1585,8 @@
       RP.o.a.color + '"></i>' + M.esc(RP.o.a.nick) + '</b><b class="ro-rp-b">' + M.esc(RP.o.b.nick) + '<i style="background:' + RP.o.b.color + '"></i>' +
       rpFace(RP.o.b) + '</b></div>' +
       '<canvas class="ro-rp-cv"></canvas><p class="ro-rp-sc"></p>';
-    const d = M.sheet(head, [[T('Otra vez', 'Again'), 'w', () => rpReset(performance.now()), true], [T('Vale', 'OK'), '', o.back || null]], { cls: 'ro-sheet' });
+    const sh = M.share && M.share.replayButton ? M.share.replayButton(o) : null;   // S10: this fight as a GIF
+    const d = M.sheet(head, [[T('Otra vez', 'Again'), 'w', () => rpReset(performance.now()), true], sh, [T('Vale', 'OK'), '', o.back || null]], { cls: 'ro-sheet' });
     if (!d) return;
     const cv = d.querySelector('.ro-rp-cv'), wpx = Math.max(120, d.clientWidth - 36 || 300), dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.style.width = wpx + 'px';
@@ -1554,13 +1618,23 @@
     return { held, n };
   }
   // «Ver a tu robot jugar»: my robot against grey on one of the city's blocks, today's rules, played and shown at once
+  // another player's robot from this city's map (its owner entry carries it), else grey
+  function rival() {
+    const ow = (M.world && M.world.owners) || {}, list = [];
+    for (const k of Object.keys(ow)) {
+      const e = ow[k];
+      if (e && !e.mine && e.robot && Array.isArray(e.robot.w) && e.nick && !list.some((x) => x.nick === e.nick)) list.push(e);
+    }
+    return list.length ? list[Math.floor(Math.random() * list.length)] : null;
+  }
   function spar() {
     const ks = M.play || [];
     if (!ks.length) return;
-    const k = ks[Math.floor(Math.random() * ks.length)], seed = 'spar' + Date.now();
-    const r = sim(k.cells, today(), me(), { lvl: 3 }, seed, true);
+    const k = ks[Math.floor(Math.random() * ks.length)], seed = 'spar' + Date.now(), rv = rival();
+    const r = sim(k.cells, today(), me(), rv ? rv.robot : { lvl: 3 }, seed, true);
+    const b = rv ? { nick: T('El robot de ', "Robot of ") + rv.nick, color: rv.color, face: face(rv.robot) } : { nick: T('El gris', 'Grey'), color: '#8d887a' };
     replay({ cells: k.cells, log: r.log, gold: r.gold, score: [r.a, r.b], title: (k.names && k.names[0]) || T('Manzana ', 'Block ') + (k.i + 1),
-      a: { nick: T('Tu robot', 'Your robot'), color: '#3f8fc9', face: face() }, b: { nick: T('El gris', 'Grey'), color: '#8d887a' }, back: page });
+      a: { nick: T('Tu robot', 'Your robot'), color: '#3f8fc9', face: face() }, b, back: page });
   }
 
   // this duel's guesses, for the results screen: «tu robot acertó 7 de 12»
@@ -1572,11 +1646,16 @@
     if (!(st.auto && ready())) return;
     setTimeout(() => { if (M.duel && M.duel.auto) M.duel.auto(true); }, 0);
   });
-  M.on('save:full', () => { st.demos = st.demos.slice(-40); });
+  M.on('save:full', () => {   // the phone's storage is full: keep the newest demos and half the training sets
+    st.demos = st.demos.slice(-40);
+    const sets = setsLoad();
+    sets.splice(0, sets.length >> 1);
+    setsSave();
+  });
   M.on('hud', () => { const b = M.$('rob'); if (b) b.textContent = T('Tu robot', 'Your robot') + (ready() ? ' · ' + lvl() : ''); });
   M.on('boot', () => { const b = M.$('rob'); if (b) b.addEventListener('click', page); });
   M.on('city:loaded', preloadFaces);
 
-  M.robot = { feat, learn, choose, me, tempo, ready, page, open: page, look, pace, traits, lvl, buy, owns, duelStats, replay, sim, dice, forecast, spar, face, faceImg, gym,
+  M.robot = { feat, learn, choose, me, tempo, ready, page, open: page, look, pace, traits, lvl, buy, owns, duelStats, replay, sim, dice, forecast, spar, face, faceImg, gym, give,
     chips: CHIPS, FEATS: FNAME.map((x) => x[1]), DEF };
 })();

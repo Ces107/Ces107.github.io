@@ -1,0 +1,245 @@
+/* Teselo 1.5.0 «Ciudad» — mundo/towns.js (S9): any town on the map as a city board («Tu pueblo»).
+   The server (gamekit-api app/city_gen.py) finds the town in GeoNames, builds its blocks from OpenStreetMap once and
+   keeps them; this file searches, asks for a build, shows its progress, and caches up to KEEP towns on the phone
+   (IndexedDB, else nothing: the network copy is cached forever). Ids 'g<geonameid>'; once loaded a town is a city like
+   the others (window.CITY_DATA[id], M.setCity), so ownership, guardians and the war work by id.
+   API (S6's picker calls it, see cities.js): M.towns = {search(q) -> Promise<[{id, gid, name, admin, cc, n, ready, pop}]>,
+   gen(gid, onPct) -> Promise<id>, load(id, then, {name}), stop(), learn(id, name), name(id), has(id), list(), credit}.
+   Offline: only cached towns open. Data: © OpenStreetMap contributors (ODbL); prebuilt towns: Overture Maps;
+   names: GeoNames (CC BY 4.0). */
+(function () {
+  'use strict';
+  const M = window.M;
+  M.loaded.push('towns');
+  const KEEP = 4, MAX_CHARS = 300000, POLL_MS = 2500, POLL_MAX_MS = 6 * 60 * 1000;
+  const TOWN = /^g\d{1,11}$/;
+  const T = (es, en, pt) => M.T(es, en, pt);
+  const credit = '© OpenStreetMap contributors · Overture Maps Foundation · GeoNames';
+  const mem = {};   // id -> data, this session
+  const int = (v) => (Number.isFinite(+v) ? Math.trunc(+v) : 0);
+
+  // ---------------- the index of my towns: sv.towns = {idx: {id: {name, cc, n, at}}} ----------------
+  function idx() {
+    const sv = M.sv || {};
+    if (!sv.towns || typeof sv.towns !== 'object') sv.towns = { idx: {} };
+    if (!sv.towns.idx) sv.towns.idx = {};
+    return sv.towns.idx;
+  }
+  function note(id, d) {
+    const x = idx();
+    x[id] = { name: String(d.name || name(id)).slice(0, 80), cc: String(d.cc || '').slice(0, 2), n: int(d.n), at: Date.now() };
+    const old = Object.keys(x).filter((k) => k !== id && k !== (M.sv && M.sv.city)).sort((a, b) => x[a].at - x[b].at);
+    while (Object.keys(x).length > KEEP && old.length) { const k = old.shift(); delete x[k]; idbDel(k); }
+    if (M.saveSoon) M.saveSoon();
+  }
+  // names seen this session (a search, the server's rankings and reports): a town this phone never opened still has one
+  const seen = new Map();
+  function learn(id, nm) { if (TOWN.test(String(id)) && nm) seen.set(String(id), String(nm).slice(0, 80)); }
+  const name = (id) => { const t = idx()[id]; return (t && t.name) || (mem[id] && mem[id].name) || seen.get(id) || ''; };
+
+  // ---------------- IndexedDB (one store, key = town id, value = the JSON text) ----------------
+  let dbp = null;
+  function db() {
+    if (dbp) return dbp;
+    dbp = new Promise((ok, no) => {
+      if (!window.indexedDB) { no(new Error('no idb')); return; }
+      const r = window.indexedDB.open('teselo_towns', 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore('c'); };
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => no(r.error);
+    });
+    dbp.catch(() => { dbp = null; });
+    return dbp;
+  }
+  function txDone(d, mode, fn, ok, no) {
+    const tx = d.transaction('c', mode), req = fn(tx.objectStore('c'));
+    tx.oncomplete = () => ok(req && req.result);
+    tx.onerror = () => no(tx.error);
+    tx.onabort = () => no(tx.error);
+  }
+  function store(mode, fn) {
+    return db().then((d) => new Promise((ok, no) => txDone(d, mode, fn, ok, no)));
+  }
+  const idbGet = (id) => store('readonly', (s) => s.get(id)).catch(() => null);
+  const idbPut = (id, txt) => store('readwrite', (s) => s.put(txt, id)).catch(() => null);
+  function idbDel(id) { store('readwrite', (s) => s.delete(id)).catch(() => null); }
+
+  // ---------------- server ----------------
+  function call(method, path, body) {
+    if (!M.call) return Promise.reject(new Error('offline'));
+    return Promise.resolve(M.call(method, path, body));
+  }
+  function search(q) {   // every name it finds is remembered: load() can say it at once
+    q = String(q || '').trim().slice(0, 40);
+    if (q.length < 2) return Promise.resolve([]);
+    return call('GET', '/v1/city/find', { q, cc: M.cc || '' }).then((j) => (j && j.towns ? j.towns : []).map((t) => ({
+      id: t.id, gid: t.gid, name: t.name, admin: t.a1 || '', cc: t.cc || '', n: t.ready ? t.n || '' : '', ready: !!t.ready, pop: int(t.pop),
+    }))).then((l) => { l.forEach((t) => learn(t.id, t.name)); return l; });
+  }
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  function poll(job, onPct, t0) {
+    return call('GET', '/v1/city/job/' + job, {}).then((j) => {
+      if (onPct) onPct(int(j.pct), int(j.ahead), j.state);
+      if (j.state === 'done') return j.id;
+      if (j.state === 'small' || j.state === 'fail') throw Object.assign(new Error(j.state), { why: j.state });
+      if (Date.now() - t0 > POLL_MAX_MS) throw Object.assign(new Error('slow'), { why: 'slow' });
+      return sleep(POLL_MS).then(() => poll(job, onPct, t0));
+    }, (e) => {
+      if (Date.now() - t0 > POLL_MAX_MS || (e && e.status === 404)) throw Object.assign(new Error('lost'), { why: 'fail' });
+      return sleep(POLL_MS * 2).then(() => poll(job, onPct, t0));   // a dropped poll: the job goes on on the server
+    });
+  }
+  // -> Promise<id>; rejects with e.why = 'cap' | 'busy' | 'small' | 'fail' | 'slow' | 'offline'
+  function gen(gid, onPct) {
+    return call('POST', '/v1/city/gen', { gid: +gid }).then((j) => {
+      if (!j || !j.ok) throw Object.assign(new Error('refused'), { why: j && j.cap ? 'cap' : 'busy' });
+      if (onPct) onPct(int(j.pct), int(j.ahead), j.state);
+      if (j.state === 'done') return j.id;
+      if (j.state === 'small' || j.state === 'fail') throw Object.assign(new Error(j.state), { why: j.state });
+      return poll(j.job, onPct, Date.now());
+    }, (e) => { throw Object.assign(e || new Error('offline'), { why: e && e.why ? e.why : 'offline' }); });
+  }
+  const notBuilt = (e) => e && e.status === 404;
+  function fetchData(id) {
+    return call('GET', '/v1/city/data/' + id, {}).then((d) => {
+      if (!d || !d.K || !d.B) throw Object.assign(new Error('bad data'), { why: 'fail' });
+      return d;
+    });
+  }
+
+  // ---------------- the progress sheet ----------------
+  const WHY = {
+    cap: () => T('Hoy ya has creado 5 pueblos. Mañana puedes crear más.', 'You made 5 towns today. More tomorrow.', 'Hoje você já criou 5 cidades. Amanhã tem mais.'),
+    busy: () => T('Ahora hay mucha cola. Prueba en un rato.', 'The queue is full right now. Try again soon.', 'A fila está cheia agora. Tente daqui a pouco.'),
+    small: (n) => T(n + ' aún tiene pocas manzanas con edificios en el mapa abierto.', n + ' has too few mapped blocks on the open map yet.', n + ' ainda tem poucos quarteirões mapeados.'),
+    slow: () => T('Está tardando mucho. Vuelve a probar en un rato.', 'This is taking long. Try again in a while.', 'Está demorando. Tente de novo daqui a pouco.'),
+    fail: () => T('No se ha podido crear. Prueba otra vez.', 'Could not build it. Try again.', 'Não foi possível criar. Tente de novo.'),
+    offline: () => T('Sin conexión', 'No connection', 'Sem conexão'),
+  };
+  let shown = null;   // the progress sheet's own state {id, el, pct, shown, ahead, timer, real}; el = null once it was closed
+  function sheetHtml(nm, words) {
+    return `<h2>${M.esc(nm)}</h2><div class="tw-pg"><p class="tw-msg">${M.esc(words)}</p>` +
+      '<div class="tw-bar"><i class="tw-fill"></i></div><p class="tw-q"></p>' +
+      `<p class="tw-cr">${M.esc(credit)}</p></div>`;
+  }
+  const BUILDING = () => T('Levantando sus calles reales…', 'Raising its real streets…', 'Levantando suas ruas reais…');
+  const OPENING = () => T('Abriendo su mapa…', 'Opening its map…', 'Abrindo o mapa…');
+  function paint(s) {
+    if (!s.el) return;
+    if (s.real) s.shown = Math.min(Math.max(s.shown + 0.6, s.pct), Math.max(s.pct + 14, 4), 99);   // creeps between the server's steps
+    else s.shown += (92 - s.shown) * 0.09;                                                          // a download: no steps to tell
+    const f = s.el.querySelector('.tw-fill'), q = s.el.querySelector('.tw-q');
+    if (f) f.style.width = Math.round(s.shown) + '%';
+    if (!q || !s.real) return;
+    q.textContent = s.ahead > 0 ? T('Hay ' + s.ahead + ' delante', s.ahead + ' ahead in the queue', s.ahead + ' na frente') : Math.round(s.shown) + ' %';
+  }
+  function openProgress(id, nm, real) {
+    const s = { id, pct: 0, shown: 0, ahead: 0, real, el: null, timer: 0 };
+    s.el = M.sheet(sheetHtml(nm, real ? BUILDING() : OPENING()), [[M.esc(T('Seguir jugando', 'Keep playing', 'Continuar jogando')), 'w']], { cls: 'tw-sheet' });
+    s.timer = setInterval(() => paint(s), 400);
+    const off = M.on('sheet:close', () => { clearInterval(s.timer); s.el = null; off(); });
+    shown = s;
+    paint(s);
+    return s;
+  }
+  // -> true when the player was still looking at it
+  function closeProgress(s) {
+    if (!s) return false;
+    if (shown === s) shown = null;
+    clearInterval(s.timer);
+    const open = !!s.el;
+    if (open && M.closeSheet) M.closeSheet();
+    return open;
+  }
+
+  // ---------------- open a town ----------------
+  // the latest city asked for (any city: cities.js calls stop() before it opens one of its own): an older answer never
+  // moves the player
+  let ask = 0;
+  const duelOn = () => !!(M.duel && M.duel.active && M.duel.active());
+  // may the city change now? only from the map: a duel in play belongs to a block of the city it started in
+  const onMap = () => !M.C || (!duelOn() && (M.scene === 'map' || (M.scene === 'sheet' && M.under === 'map')));
+  function use(id, d, then) {
+    if (M.cities && M.cities.clean) M.cities.clean(d);
+    (window.CITY_DATA || (window.CITY_DATA = {}))[id] = d;
+    mem[id] = d;
+    note(id, d);
+    if (M.setCity && M.setCity(id, d) === false) return;
+    if (then) then(id);
+  }
+  function keep(id, d) {
+    const txt = JSON.stringify(d);
+    if (txt.length <= MAX_CHARS) idbPut(id, txt);
+  }
+  function cached(id) {
+    if (mem[id]) return Promise.resolve(mem[id]);
+    return idbGet(id).then((txt) => { try { return txt ? JSON.parse(txt) : null; } catch (e) { return null; } });
+  }
+  function failed(why, nm) {
+    if (M.toast) M.toast((WHY[why] || WHY.fail)(nm || T('Este pueblo', 'This town', 'Esta cidade')), 3200);
+    if (!M.C && M.cities && M.cities.load && M.cities.def) M.cities.load(M.cities.def(M.cc));   // first open: any city rather than none
+  }
+  // «ready» waits for the map: never over a duel, and after whatever sheet is open
+  function offer(id, nm, d, then) {
+    if (M.sv && M.sv.city === id) return;
+    if (!onMap()) {
+      const off = M.on('scene', () => { if (onMap()) { off(); setTimeout(() => offer(id, nm, d, then), 900); } });
+      return;
+    }
+    const go = () => { ask++; if (onMap()) use(id, d, then); else offer(id, nm, d, then); };
+    M.sheet(`<h2>${M.esc(nm)}</h2><p>${M.esc(T('Tu pueblo ya está listo.', 'Your town is ready.', 'Sua cidade está pronta.'))}</p>`,
+      [[M.esc(T('Ir', 'Go', 'Ir')), 'g', go], [M.esc(T('Luego', 'Later', 'Depois')), 'w']], { queue: true });
+  }
+  // the data is here: straight in while the player is still waiting for it on the map, else it is kept and offered
+  function arrived(my, id, nm, d, then, s) {
+    const waited = closeProgress(s);
+    if (my === ask && onMap() && (s ? waited : M.scene !== 'sheet')) { use(id, d, then); return; }
+    offer(id, nm, d, then);
+  }
+  function build(my, id, then, nm) {
+    const s = openProgress(id, nm, true);
+    gen(id.slice(1), (pct, ahead) => { s.pct = pct; s.ahead = ahead; }).then(fetchData).then((d) => {
+      keep(id, d);
+      arrived(my, id, d.name || nm, d, then, s);
+    }, (e) => {
+      closeProgress(s);
+      failed(e && e.why, nm);
+    });
+  }
+  function download(my, id, then, nm) {
+    let s = null;
+    // slower than a blink: say whose map is on its way
+    const t = setTimeout(() => { if (my === ask && M.C && M.scene === 'map' && !duelOn()) s = openProgress(id, nm, false); }, 300);
+    fetchData(id).then((x) => {
+      clearTimeout(t);
+      keep(id, x);
+      mem[id] = x;
+      arrived(my, id, x.name || nm, x, then, s);
+    }, (e) => {
+      clearTimeout(t);
+      const waited = closeProgress(s);
+      if (my !== ask) return;
+      if (!notBuilt(e)) failed(e && e.why ? e.why : 'offline', nm);
+      else if (onMap() && (waited || !s)) build(my, id, then, nm);
+    });
+  }
+  function load(id, then, hint) {
+    if (!TOWN.test(String(id))) { failed('fail'); return; }
+    const my = ++ask;
+    if (hint && hint.name) learn(id, hint.name);
+    const nm = name(id) || T('Tu pueblo', 'Your town', 'Sua cidade');
+    cached(id).then((d) => {
+      if (my !== ask) return;
+      if (!d || !d.K) download(my, id, then, nm);
+      else if (onMap()) use(id, d, then);
+      else offer(id, nm, d, then);
+    });
+  }
+
+  M.towns = {
+    search, gen, load, name, learn, credit,
+    stop: () => { ask++; },
+    has: (id) => TOWN.test(String(id)),
+    list: () => { const x = idx(); return Object.keys(x).sort((a, b) => x[b].at - x[a].at).map((id) => ({ id, ...x[id] })); },
+  };
+})();
