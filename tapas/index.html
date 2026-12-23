@@ -2,12 +2,39 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Tapas</title>
+<title>Concurso de tapas</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<link rel="canonical" href="https://tools.diegorubio.eu/tapas/">
-<script>location.replace('https://tools.diegorubio.eu/tapas/' + location.search + location.hash);</script>
-<meta http-equiv="refresh" content="0; url=https://tools.diegorubio.eu/tapas/">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{display:grid;grid-template-columns:minmax(200px,270px) minmax(0,1fr) minmax(200px,270px);height:100dvh;background:#2f6f73;color:#fff;font:600 17px/1.3 system-ui,sans-serif}
+iframe{width:100%;height:100%;border:0;background:#fff;display:block}
+a{color:inherit;text-decoration:none}
+.ad{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;text-align:center;min-height:0}
+.ad .shot{width:100%;max-height:62dvh;object-fit:cover;object-position:top;border-radius:16px;min-height:0;flex:0 1 auto}
+.ad b{font-size:22px}
+.get{padding:12px 16px;border-radius:12px;background:#F2B705;color:#161412;font-weight:800;width:100%}
+.ad small{opacity:.8;font-weight:500;font-size:13px}
+.foot{display:none}
+@media (max-width:899px){
+  body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+  .ad{display:none}
+  .foot{display:flex;align-items:center;gap:12px;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+  .foot img{width:48px;height:48px;border-radius:11px;flex:none}
+  .foot span{flex:1;font-size:14px;line-height:1.25}
+  .foot span b{display:block;font-size:16px}
+  .foot .get{width:auto;padding:12px 14px;font-size:15px}
+}
+</style>
 </head>
-<body><p><a href="https://tools.diegorubio.eu/tapas/">Ir a Tapas</a></p></body>
+<body>
+<a class="ad" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=io.github.ces107.teselo&amp;referrer=utm_source%3Dcesio%26utm_medium%3Dtapas">
+<small>Publicidad</small><img class="shot" src="uno.webp" width="480" height="853" alt=""><b>Teselo</b><span>Construye tu ciudad, calle a calle.</span><span class="get">Descargar gratis</span></a>
+<iframe src="https://tools.diegorubio.eu/tapas/" title="Concurso de tapas" allow="camera; fullscreen; clipboard-write; geolocation"></iframe>
+<a class="ad" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=io.github.ces107.teselo&amp;referrer=utm_source%3Dcesio%26utm_medium%3Dtapas">
+<small>Publicidad</small><img class="shot" src="dos.webp" width="480" height="853" alt=""><b>Teselo</b><span>Un juego de bloques para el móvil.</span><span class="get">Descargar gratis</span></a>
+<a class="foot" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=io.github.ces107.teselo&amp;referrer=utm_source%3Dcesio%26utm_medium%3Dtapas">
+<img src="icono.webp" width="48" height="48" alt=""><span><b>Teselo</b>Juega y construye tu ciudad</span><i class="get" style="font-style:normal">Descargar gratis</i></a>
+</body>
 </html>
