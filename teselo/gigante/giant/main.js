@@ -9,7 +9,8 @@
   const words = window.GiantWords(host.lang), t = words.t, num = words.num, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const below = (x, b) => (x > b ? b : x), cl = (x, a, b) => (x < a ? a : below(x, b)), ss = x => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k, ease = x => 1 - (1 - cl(x, 0, 1)) ** 3, angle = a => Math.atan2(Math.sin(a), Math.cos(a));
   const track = (s, n) => { try { host.track(s, n || 0); } catch (e) { /* only a count */ } }, sound = n => { try { host.sound(n); } catch (e) { /* silent */ } };
-  document.documentElement.lang = words.lang; document.title = t('title'); $('credit').textContent = t('credit'); $('back').setAttribute('aria-label', t('back')); $('more').setAttribute('aria-label', t('menu')); $('wait').textContent = t('wait');
+  const credit = () => host.credit || t('credit');   // who made the map of these houses
+  document.documentElement.lang = words.lang; document.title = t('title'); $('credit').textContent = credit(); $('back').setAttribute('aria-label', t('back')); $('more').setAttribute('aria-label', t('menu')); $('wait').textContent = t('wait');
 
   // ---------- leaving, before anything can go wrong. finished: a stage has ended since the page opened (it walks alone, it left, it arrived)
   let W = null, freed = false, closing = false, sheetOn = false, finished = false, save = () => { }, halt = () => { }, wakeUp = () => { }, freeAll = () => { };
@@ -267,9 +268,23 @@
   const pull = { p: 0, handle: new V3(), target: new V3(), full: 0, lit: 0, on: 0, t: 0, glow: null }, wind = { fly: [], path: 0, hot: '', queue: [], B: null, fit: null, ver: 0, born: false }, pts = Array.from({ length: 26 }, () => new V3()), list = [], tA = new V3(), tB = new V3(), scr = [0, 0, 0];
   const ball = new THREE.Mesh(new THREE.SphereGeometry(7.5, 28, 20), W.matPlain('#ffc53a', { roughness: .22 })); ball.castShadow = true; ball.visible = false; W.scene.add(ball);
   const bead = (u, out) => { const a = u * 21 + st.t * .25, r = (30 + 22 * Math.sin(u * 3.1)) * Math.min(1, u * 8), top = pull.handle; return out.set(top.x + Math.cos(a) * r, top.y - 16 - u * (st.scene === 'wind' ? 215 : 185), top.z + Math.sin(a) * r); };
+  const probe = new THREE.PerspectiveCamera(36, 1, 1, 6000), seen = new V3(), fit = { key: '', back: 1, side: 0, x: 0, z: 0 };
+  function fitStreet() {   // the lit house and the golden ball both in the picture, under the words: from the usual place if they are, from further back if not
+    const h = H[st.mine], b = L0[0], key = h ? st.mine + ' ' + VW + ' ' + VH + ' ' + h.c : ''; if (key === fit.key) { return; } fit.key = key; fit.back = 1; fit.side = 0; if (!h) { return; }
+    fit.x = (h.c[0] + b.x) / 2; fit.z = (h.c[1] + b.z) / 2; probe.aspect = VW / VH; probe.updateProjectionMatrix();
+    const inside = (x, y, z) => { seen.set(x, y, z).project(probe); return Math.abs(seen.x) < .84 && seen.y > -.8 && seen.y < .5 && seen.z < 1; };
+    for (let back = 1; back < 2.3; back += .1) {
+      for (const side of [0, .35, .7, 1]) {
+        const dx = (fit.x - wantL.x) * side, dz = (fit.z - wantL.z) * side; tA.set(wantL.x + dx, wantL.y, wantL.z + dz); probe.position.set(wantP.x + dx, wantP.y, wantP.z + dz).sub(tA).multiplyScalar(back).add(tA); probe.lookAt(tA); probe.updateMatrixWorld();
+        if (inside(h.c[0], h.h / 2, h.c[1]) && inside(b.x, 12, b.z)) { fit.back = back; fit.side = side; return; }
+      }
+    }
+  }
   function streetCamera(k) {
     wantF = 36;
     if (wide) { wantP.set(mix(30, 260, k), mix(250, 190, k), mix(-90, -120, k)); wantL.set(mix(-190, -60, k), mix(0, 105, k), mix(-350, -350, k)); } else { wantP.set(mix(215, 330, k), mix(262, 175, k), mix(-262, -215, k)); wantL.set(mix(-118, -70, k), mix(34, 104, k), mix(-352, -350, k)); }
+    if (k < .01) { fitStreet(); }
+    const e = (1 - k) * (1 - ss(pull.p * 1.6)); if (e > 0 && (fit.back > 1 || fit.side)) { const dx = (fit.x - wantL.x) * fit.side * e, dz = (fit.z - wantL.z) * fit.side * e; wantL.x += dx; wantL.z += dz; wantP.x += dx; wantP.z += dz; wantP.sub(wantL).multiplyScalar(mix(1, fit.back, e)).add(wantL); }
     const w = ss(pull.p * 1.6) * .8; wantL.x = mix(wantL.x, pull.handle.x, w); wantL.z = mix(wantL.z, pull.handle.z, w); wantL.y = mix(wantL.y, wide ? 105 : 92, w);
   }
   function unglow() { if (pull.glow) { pull.glow.removeFromParent(); pull.glow.material.dispose(); pull.glow = null; } }
@@ -656,7 +671,7 @@
     draw(); const g = $('gl'), c = document.createElement('canvas'), x = c.getContext('2d'), w = c.width = 1080, h = c.height = 1350, foot1 = 150, k = Math.max(w / g.width, (h - foot1) / g.height), sw = w / k, sh = (h - foot1) / k; x.drawImage(g, (g.width - sw) / 2, (g.height - sh) * .3, sw, sh, 0, 0, w, h - foot1);
     x.fillStyle = '#fffaf0'; x.fillRect(0, h - foot1, w, foot1); x.fillStyle = '#f2b43c'; x.fillRect(0, h - foot1, w, 6); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#5a3320';
     const text = t('band', { c: st.home.name }); let size = 45; do { size--; x.font = '600 ' + size + 'px "GK Fredoka", sans-serif'; } while (size > 20 && x.measureText(text).width > w - 64);
-    x.fillText(text, w / 2, h - foot1 + 58); x.font = '500 28px "GK Fredoka", sans-serif'; x.fillText('Teselo · ' + t('credit'), w / 2, h - foot1 + 112); return c;
+    x.fillText(text, w / 2, h - foot1 + 58); x.font = '500 28px "GK Fredoka", sans-serif'; x.fillText('Teselo · ' + credit(), w / 2, h - foot1 + 112); return c;
   }
   const SENT = { saved: 'shsaved', text: 'shtext', failed: 'shfail' };
   async function sharePicture() {   // and then the page says how it went

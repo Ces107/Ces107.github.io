@@ -24,22 +24,23 @@ const StreetLib = (() => {
   }
 
   // ---------- which buildings can be part of a body
-  function shapely(h, most, least) {
+  function shapely(h, most, least, room = 24) {
     const k = Math.cbrt(h.vol) || 1;
-    return h.area > 24 && Math.max(h.w, h.d, h.h) / k <= most && Math.min(h.w, h.d, h.h) / k >= least && h.area / (h.w * h.d || 1) > 0.42;
+    return h.area > room && Math.max(h.w, h.d, h.h) / k <= most && Math.min(h.w, h.d, h.h) / k >= least && h.area / (h.w * h.d || 1) > 0.42;
   }
 
-  const usable = (h, m, loose) => shapely(h, loose ? 2.7 : 2.15, loose ? 0.3 : 0.42) && h.vol >= m / (loose ? 9 : 4.5) && h.vol <= m * (loose ? 5 : 3);
+  const LEAST = 900;   // the usual house is never smaller; less than this only when a hamlet's houses are cut into small parts
+  const usable = (h, m, loose) => shapely(h, loose ? 2.7 : 2.15, loose ? 0.3 : 0.42, m < LEAST ? 9 : 24) && h.vol >= m / (loose ? 9 : 4.5) && h.vol <= m * (loose ? 5 : 3);
   function typical(H, at) {   // the usual volume of a house around here
     const v = H.filter((h) => h.area > 40 && h.area < 900 && shapely(h, 2.3, 0.4)).map((h) => [far(h.c, at), h.vol]).sort((a, b) => a[0] - b[0]).slice(0, 60).map((x) => x[1]).sort((a, b) => a - b);
-    return v.length < 8 ? 6000 : cl(v[v.length >> 1], 900, 14000);
+    return v.length < 8 ? 6000 : cl(v[v.length >> 1], LEAST, 14000);
   }
   const around = (C, mine, reach) => { let n = 0; for (const h of C.H) { if (usable(h, C.m) && far(h.c, mine.c) < reach) { n++; } } return n; };
   const byAt = (C) => (a, b) => far(a.c, C.at) - far(b.c, C.at);
   const nearestOf = (C, ok) => { let b = null; for (const h of C.H) { if (ok(h) && (!b || far(h.c, C.at) < far(b.c, C.at))) { b = h; } } return b; };
 
   // ---------- a building as big as a whole block goes in as several parts of itself
-  const sideFor = (h, m) => r1(cl(Math.sqrt(m / h.h), Math.max(8, h.h * 0.5), Math.max(12, h.h * 2.3)));
+  const sideFor = (h, m) => r1(cl(Math.sqrt(m / h.h), Math.max(m < LEAST ? 4 : 8, h.h * 0.5), Math.max(12, h.h * 2.3)));
   function clip(p, k, v, sign) {   // the part of p with sign * coordinate k <= sign * v
     const o = [];
     for (let i = 0; i < p.length; i++) {
@@ -207,7 +208,7 @@ const StreetLib = (() => {
     }
     function mineOf(C) {   // the tapped house, or the nearest one that can be in a body
       const fits = (h) => usable(h, C.m, true), first = nearestOf(C, () => true);
-      if (!fits(first) && (first.area > 500 || first.vol > C.m * 5)) { split(C, first); }
+      if (!fits(first) && (C.small || first.area > 500 || first.vol > C.m * 5)) { split(C, first); }
       const mine = nearestOf(C, fits); if (mine) { return mine; }
       for (const h of [...C.H].sort(byAt(C)).slice(0, 12)) { split(C, h); }
       return nearestOf(C, fits);
@@ -246,7 +247,13 @@ const StreetLib = (() => {
       return [...own, ...more.slice(0, NEED - own.length).map((x) => x[1])];
     }
     function* pickG(B, block) {   // block = place of the tapped building in B
+      let r = null;
+      for (const part of [1, 0.4, 0.15, 0.06, 0.02]) { r = yield* tryG(B, block, part); if (r.few === undefined) { break; } }   // a hamlet: its few houses give more and smaller parts each
+      return r;
+    }
+    function* tryG(B, block, part) {
       const tapped = B[block] ? Y.house(flat(B[block])) : null, C = yield* surveyG(B, tapped); if (!C) { return { few: 0 }; }
+      C.m *= part; C.small = part < 1;
       const mine = mineOf(C); if (!mine) { return { few: 0 }; }
       const moved = !!tapped && !inside(tapped.p, mine.c[0], mine.c[1]) && far(mine.c, C.at) > 6;
       yield; yield* enoughG(C, mine);

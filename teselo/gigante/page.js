@@ -12,11 +12,13 @@
   const T = (...l) => l[I], FIRST = T('madrid', 'madrid', 'saopaulo');
   const BY = new Map(PLACES.map((p) => [p.id, p]));   // {id, cc, n: [es, en, pt], ll: [lat, lon]}
   const known = new Map();   // towns met in a search or a link: id -> {id, cc, n, ll}
-  const TOWN = /^g\d{1,11}$/;
+  const TOWN = /^(g\d{1,11}|p\d{5}(-\d{6})?)$/, SPAIN = /^p\d{5}(-\d{6})?$/;   // g: a town of the server; p: a Spanish municipality or one of its villages, its houses from cesio.es/pueblos (spain.js)
+  const casa = (/[#&]casa=([0-9A-Z]{3,20})/.exec(location.hash) || [])[1] || '';   // the house of a link: what follows # is never sent to a server
   const info = (id) => BY.get(id) || known.get(id) || null;
   const nameOf = (id) => { const p = info(id); return p ? p.n[I] || p.n[0] : id; };
 
   // ---------------- small things ----------------
+  const legal = document.createElement('a'); legal.textContent = T('Privacidad', 'Privacy', 'Privacidade');
   function count(ev) {
     const body = JSON.stringify({ ev, city: 'giant', block: -1 });
     try {
@@ -53,11 +55,16 @@
     const c = new AbortController(), end = setTimeout(() => c.abort(), 25000);   // the server may be waking up
     return fetch(API + path + '?' + new URLSearchParams({ ...args, game: 'teselo' }), { signal: c.signal }).then((r) => { if (!r.ok) { throw new Error('http ' + r.status); } return r.json(); }).finally(() => clearTimeout(end));
   }
+  const spain = () => (window.SpainTowns ? Promise.resolve(window.SpainTowns) : script('spain.js').then(() => window.SpainTowns));
+  function houses(id) {
+    if (BY.has(id)) { return script('../ciudad/app/city/' + id + '.js').then(() => window.CITY_DATA[id]); }
+    return SPAIN.test(id) ? spain().then((s) => s.map(id, casa)) : server('/v1/city/data/' + id, {});
+  }
   function mapOf(id) {
     if (!maps.has(id)) {
-      const p = BY.has(id) ? script('../ciudad/app/city/' + id + '.js').then(() => window.CITY_DATA[id]) : server('/v1/city/data/' + id, {});
-      maps.set(id, p.then((d) => {
+      maps.set(id, houses(id).then((d) => {
         if (!d || !Array.isArray(d.B) || !d.B.length) { throw new Error('no map'); }
+        if (d.ll && known.has(id) && !known.get(id).ll) { known.get(id).ll = d.ll; }
         if (!info(id)) { known.set(id, { id, cc: d.cc || '', n: [d.name || id], ll: d.ll || null }); }
         return d;
       }));
@@ -72,6 +79,13 @@
   const cv = $('map'), g = cv.getContext('2d'), INK = ['#fff3d8', '#ffe2b0', '#f6cfae', '#e9d7b8', '#ffeccb'];
   let C = null, W = 0, H = 0, cam = { x: 0, y: 0, z: 1 }, least = 0.2, raf = 0, picked = -1, pulse = 0;
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // the houses of a Spanish municipality come from the land register of its region; the other maps are OpenStreetMap's
+  const REGISTER = { '01': 'Arabako Foru Aldundia', 20: 'Gipuzkoako Foru Aldundia', 31: 'Gobierno de Navarra', 48: 'Bizkaiko Foru Aldundia' };
+  const catastro = (id) => '© ' + (REGISTER[id.slice(1, 3)] || 'Dirección General del Catastro');
+  function credits() {
+    const c = $('credit'); c.textContent = '';
+    c.append(C && SPAIN.test(C.id) ? T('Edificios: ', 'Buildings: ', 'Prédios: ') + catastro(C.id) : T('Mapa: © colaboradores de OpenStreetMap', 'Map: © OpenStreetMap contributors', 'Mapa: © colaboradores do OpenStreetMap'), ' · ', legal);
+  }
   function city(id, d) {
     const a = (d.ang || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), turn = (q) => [q[0] * c - q[1] * s, q[0] * s + q[1] * c];
     const o = { id, d, B: d.B.map((b) => (good(b) ? b.p.map(turn) : null)), mid: [], paths: INK.map(() => new Path2D()), names: [], street: new Map() };
@@ -97,12 +111,12 @@
   function home() {
     const [x0, y0, x1, y1] = C.box, z = Math.min(W / (x1 - x0 + 60), Math.max(H * 0.55, H - 250) / (y1 - y0 + 60));
     // close enough to read the streets, in the middle of those that have a name (a big city as a whole shows none)
-    const mid = (n, or) => { const v = C.names.map((s) => s.at[n]).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : or; };
+    const half = (v) => v.sort((a, b) => a - b)[v.length >> 1], mid = (n) => (SPAIN.test(C.id) ? 0 : half(C.names.length ? C.names.map((s) => s.at[n]) : C.mid.filter(Boolean).map((m) => m[n])));   // a Spanish municipality is measured from its own centre
     const near = Math.max(z * (W < 700 ? 1.5 : 1), NAMES * 1.35);
     // no more empty land at a side than the map needs: a town narrower than the window stays in its middle
     const within = (v, lo, hi, half) => (hi - lo <= half * 2 ? (lo + hi) / 2 : Math.max(lo + half, Math.min(hi - half, v)));
     least = z * 0.7;
-    cam = { x: within(mid(0, (x0 + x1) / 2), x0, x1, W / 2 / near), y: within(mid(1, (y0 + y1) / 2), y0, y1, H / 2 / near) + 30 / near, z: near };
+    cam = { x: within(mid(0), x0, x1, W / 2 / near), y: within(mid(1), y0, y1, H / 2 / near) + 30 / near, z: near };
   }
   function size() {
     const r = Math.min(2, window.devicePixelRatio || 1); W = window.innerWidth; H = window.innerHeight;
@@ -215,9 +229,10 @@
   }
   function choose(b, linked) {
     picked = b; chosen.t0 = 0; pulse = 0; flyTo(C.mid[b], Math.max(cam.z, 1.1));
-    const s = streetAt(b), n = nameOf(C.id), where = s ? s + ', ' + n : n;
+    const s = streetAt(b), n = nameOf(C.id), where = s ? s + ', ' + n : n, y = C.d.B[b].year;
     const mine = S.g[C.id + '.' + b];
-    card(where, linked ? T('Alguien te ha enviado esta calle. Sus edificios se levantan y forman un gigante.', 'Somebody sent you this street. Its buildings stand up as a giant.', 'Alguém enviou esta rua para você. Os prédios dela se levantam e formam um gigante.') : '',
+    const old = y ? T('Este edificio es de ' + y + '. Los de su calle forman el gigante.', 'This building is from ' + y + '. The ones on its street make the giant.', 'Este prédio é de ' + y + '. Os da rua dele formam o gigante.') : '';
+    card(where, linked && !y ? T('Alguien te ha enviado esta calle. Sus edificios se levantan y forman un gigante.', 'Somebody sent you this street. Its buildings stand up as a giant.', 'Alguém enviou esta rua para você. Os prédios dela se levantam e formam um gigante.') : old,
       [[mine ? T('Volver con este gigante', 'Back to this giant', 'Voltar a este gigante') : T('Hacer un gigante con esta calle', 'Make a giant from this street', 'Fazer um gigante com esta rua'), () => open(b), true], ...mineButtons(C.id + '.' + b)]);
     draw();
   }
@@ -244,7 +259,7 @@
     if (!C || C.id !== id) { card(info(id) ? T('Abriendo ' + nameOf(id) + '…', 'Opening ' + nameOf(id) + '…', 'Abrindo ' + nameOf(id) + '…') : T('Abriendo el mapa…', 'Opening the map…', 'Abrindo o mapa…'), '', []); }
     mapOf(id).then((d) => {
       if (my !== asked) { return; }
-      picked = -1; C = city(id, d); home(); draw(); address(); cardStart(); if (then) { then(); }
+      picked = -1; C = city(id, d); home(); draw(); address(); credits(); cardStart(); if (then) { then(); }
     }).catch((e) => { if (my === asked) { failed(id, then, /^http (400|404|422)$/.test(e && e.message)); } });
   }
 
@@ -272,15 +287,23 @@
     if (BY.has(t.id)) { return cityRow(BY.get(t.id)); }   // one of our cities under its longer name (Santiago de Chile)
     known.set(t.id, { id: t.id, cc: t.cc || '', n: [t.name], ll: [t.lat, t.lon] }); return row(t.name, t.a1 || country(t.cc), () => go(t.id));
   }
+  function spainRow(t) {
+    known.set(t.id, { id: t.id, cc: 'ES', n: [t.name], ll: null }); return row(t.name, t.prov || country('ES'), () => go(t.id));
+  }
   const nothing = () => (C ? T('No encontramos esa calle en ' + nameOf(C.id) + ' ni una ciudad con ese nombre.', 'We found no such street in ' + nameOf(C.id) + ' and no city with that name.', 'Não encontramos essa rua em ' + nameOf(C.id) + ' nem uma cidade com esse nome.')
     : T('No encontramos una ciudad con ese nombre.', 'We found no city with that name.', 'Não encontramos uma cidade com esse nome.'));
   function towns(text, q) {   // the towns the server already has a map of
     const end = (l, line) => { if (wanted === q) { show([...here(q), ...l], line); } };
     const listed = new Set(cities(q).map((p) => p.id));
-    server('/v1/city/find', { q: text.slice(0, 40), cc: '' }).then((j) => {
-      const l = ((j && j.towns) || []).filter((t) => (BY.has(t.id) ? !listed.has(t.id) : t.ready && TOWN.test(t.id))).map(townRow);
-      end(l, here(q).length + l.length ? '' : nothing());
-    }, () => end([], T('No se han podido buscar pueblos. Comprueba tu conexión.', 'Towns could not be searched. Check your connection.', 'Não foi possível buscar cidades. Verifique sua conexão.')));
+    const said = new Set(PLACES.map((p) => plain(p.n[0])));   // a city of the game is not offered twice
+    const ours = spain().then((s) => s.find(text)).then((l) => l.filter((t) => !said.has(plain(t.name))), () => []);
+    ours.then((l) => { if (l.length) { end(l.map(spainRow), T('Buscando más sitios…', 'Searching more places…', 'Buscando mais lugares…')); } });
+    Promise.all([server('/v1/city/find', { q: text.slice(0, 40), cc: '' }).catch(() => null), ours]).then(([j, es]) => {
+      const had = new Set(es.map((t) => plain(t.name))), l = ((j && j.towns) || []).filter((t) => (BY.has(t.id) ? !listed.has(t.id) : t.ready && TOWN.test(t.id) && !(t.cc === 'ES' && had.has(plain(t.name)))));
+      const rows = [...es.map(spainRow), ...l.map(townRow)];
+      if (!j && !rows.length) { throw new Error('no answer'); }
+      end(rows, here(q).length + rows.length ? '' : nothing());
+    }).catch(() => end([], T('No se han podido buscar pueblos. Comprueba tu conexión.', 'Towns could not be searched. Check your connection.', 'Não foi possível buscar cidades. Verifique sua conexão.')));
   }
   function search() {
     const text = $('q').value.trim(), q = plain(text); wanted = q; clearTimeout(searchT);
@@ -299,11 +322,11 @@
     return Math.round(12742 * Math.asin(Math.sqrt(Math.min(1, u))));
   }
   function kept() {   // this giant's record, made the first time it is needed
-    if (!now.o) { now.o = S.g[now.key] = { home: { city: now.here.id, b: now.b, name: now.here.street, ll: llOf(now.here.id), town: info(now.here.id) } }; }
+    if (!now.o) { now.o = S.g[now.key] = { home: { city: now.here.id, b: now.b, ref: now.ref, name: now.here.street, ll: llOf(now.here.id), town: info(now.here.id) } }; }
     now.o.t = Date.now(); S.last = now.key; return now.o;
   }
   const from = () => { const o = now.o; if (!o) { return now.here.id; } return o.trip && Date.now() >= o.trip.eta ? o.trip.to : o.at || o.home.city; };
-  const linkOf = () => 'https://cesio.es/teselo/gigante/' + (BY.has(now.here.id) ? now.here.id + '/?' : '?c=' + now.here.id + '&') + 'b=' + now.b;
+  const linkOf = () => 'https://cesio.es/teselo/gigante/' + (BY.has(now.here.id) ? now.here.id + '/?b=' : '?c=' + now.here.id + (now.ref ? '#casa=' : '&b=')) + (now.ref || now.b);
   async function share(canvas, text) {
     count('share');
     const words = text + ' ' + T('Haz el tuyo aquí:', 'Make yours here:', 'Faça o seu aqui:') + ' ' + linkOf();
@@ -328,6 +351,7 @@
       trip(id) { const a = from(), km = kmOf(a, id), at = Date.now(), o = kept(); o.trip = { from: a, to: id, at, km, eta: at + Math.min(20, Math.max(1, km / 100)) * HOUR }; store(); return { ...o.trip }; },
       tripNow: () => (now.o && now.o.trip ? { ...now.o.trip } : null),
       tripDone() { const o = now.o; if (o && o.trip) { o.at = o.trip.to; delete o.trip; store(); } },
+      credit: SPAIN.test(now.here.id) ? T('Edificios: ', 'Buildings: ', 'Prédios: ') + catastro(now.here.id) : '',
       coins: () => 0,   // no coins and no videos on the web
       offer: () => '', rewarded: (k, cb) => { if (cb) { cb(false); } }, hurry: () => null, left: () => null,
       load: () => (now.o && now.o.page) || null,
@@ -342,7 +366,7 @@
   function open(b) {
     if (frame || !C) { return; }
     const key = C.id + '.' + b; count('play');
-    now = { key, b, o: S.g[key] || null, here: { id: C.id, name: nameOf(C.id), B: slim(C.d.B), k: b, block: C.d.B.slice(0, b).filter(good).length, street: streetAt(b) } };
+    now = { key, b, ref: C.d.B[b].ref || '', o: S.g[key] || null, here: { id: C.id, name: nameOf(C.id), B: slim(C.d.B), k: b, block: C.d.B.slice(0, b).filter(good).length, street: streetAt(b) } };
     if (now.o) { S.last = key; store(); }
     window.GiantHost = hostOf(); shutList();
     card(T('Preparando la calle…', 'Getting the street ready…', 'Preparando a rua…'), '', []);   // seen until the giant's page has loaded; close() writes the next one
@@ -358,7 +382,11 @@
   function reopen(key) {
     const o = S.g[key]; if (!o) { return; }
     if (o.home.town && !info(o.home.city)) { known.set(o.home.city, o.home.town); }
-    const start = () => { choose(o.home.b); open(o.home.b); };
+    const start = () => {
+      const at = o.home.ref ? C.d.B.findIndex((x) => x.ref === o.home.ref) : -1, b = at >= 0 ? at : o.home.b;   // its number in the list can change, its reference does not
+      if (b !== o.home.b) { delete S.g[key]; o.home.b = b; S.g[C.id + '.' + b] = o; }
+      choose(b); open(b);
+    };
     if (C && C.id === o.home.city) { start(); } else { go(o.home.city, start); }
   }
   function close(byBack) {
@@ -391,10 +419,10 @@
   // ---------------- start ----------------
   document.documentElement.lang = lang;
   document.title = T('Convierte una calle de tu ciudad en un gigante · Teselo', 'Turn a street in your city into a giant · Teselo', 'Transforme uma rua da sua cidade em um gigante · Teselo');
-  const q = $('q'), get = $('get'), legal = make('a', '', T('Privacidad', 'Privacy', 'Privacidade'));
+  const q = $('q'), get = $('get');
   q.placeholder = T('Ciudad o calle', 'City or street', 'Cidade ou rua'); q.setAttribute('aria-label', T('Busca una ciudad o una calle', 'Search for a city or a street', 'Busque uma cidade ou uma rua'));
   get.textContent = T('Teselo gratis', 'Teselo, free', 'Teselo grátis'); get.setAttribute('aria-label', T('Teselo, juego gratis en Google Play', 'Teselo, free game on Google Play', 'Teselo, jogo grátis no Google Play')); get.href = playUrl(); get.addEventListener('click', () => count('install'));
-  legal.href = '../privacy.html'; $('credit').append(T('Mapa: © colaboradores de OpenStreetMap', 'Map: © OpenStreetMap contributors', 'Mapa: © colaboradores do OpenStreetMap') + ' · ', legal);
+  legal.href = '../privacy.html'; credits();
   q.addEventListener('input', search); q.addEventListener('focus', search);
   q.addEventListener('keydown', (e) => { if (e.key === 'Escape') { shutList(); q.blur(); } if (e.key === 'Enter') { const b = $('found').querySelector('button'); if (b && q.value.trim()) { q.blur(); b.click(); } } });
   window.addEventListener('resize', size); size();
@@ -404,6 +432,7 @@
   if (mine && mine.home && mine.home.town && !BY.has(mine.home.city)) { known.set(mine.home.city, mine.home.town); }
   function linked() {   // -> the building of the link, or -1
     if (first !== c) { return -1; }
+    if (casa) { return C.d.B.findIndex((x) => x.ref === casa); }
     const n = Number.parseInt(qs.get('g'), 10); if (n >= 0) { let left = n; return C.d.B.findIndex((x) => good(x) && left-- === 0); }
     return b >= 0 && C.B[b] ? b : -1;
   }
