@@ -456,8 +456,9 @@
     if (T.grace > 0 || !(T.on[0] || T.on[1]) || T.t < .3) { return; }
     if (st.indep >= .95 && T.strides > 3) { say('letgo'); } else if (T.on[0] && T.on[1] && ups[0] > .56 && ups[1] > .56 && T.quiet > 2) { say('lower'); } else if (T.same) { say('otherone'); } else { say(T.strides < 6 ? 'steps' : 'pace'); }
   }
+  const THUMBS = ['letgo', 'lower', 'otherone', 'steps', 'pace'];
   function aloneLine(s) {
-    if (st.swap && s.steps.length >= 6) { limp(); } else if (T.said ? T.aloneN > 8 : T.aloneN > 0) { T.said = true; if (T.aloneN < 9) { say('first'); } else { say(T.offer && !st.visited.length ? 'next' : 'alone'); } }
+    if (st.swap && s.steps.length >= 6) { limp(); } else if (T.aloneN > 8) { T.said = true; say(T.offer && !st.visited.length ? 'next' : 'alone'); } else if ((!T.said && T.aloneN > 0) || THUMBS.includes(standing[0])) { T.said = true; say('first'); }   // the lines about thumbs go away when none is down
     if (T.aloneN >= 10 && !T.offer) { offers(); }
     if (T.aloneN % 6 === 5 && T.asked !== T.aloneN) { T.asked = T.aloneN; learn(); }
   }
