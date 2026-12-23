@@ -3,7 +3,7 @@
 :root { --ink: #5a3320; --cream: #fffaf0; --edge: #d9c39a; --gold: #ffc53a; --gold2: #c9821a; --deep: #2c5a6a; --sea: #3a7583;
   --x0: calc(16px + env(safe-area-inset-left, 0px)); --x1: calc(16px + env(safe-area-inset-right, 0px));
   --soft: #7a5b45; --white: #fff; --clear: transparent;
-  --fs-12: 12px; --fs-14: 14px; --fs-16: 16px; --fs-22: 22px; --fs-26: 26px; --r-14: 14px; --r-18: 18px; --r-22: 22px; --z-10: 10; --z-12: 12; --z-2: 2; --z-20: 20; --z-3: 3; }
+  --fs-12: 12px; --fs-14: 14px; --fs-16: 16px; --fs-22: 22px; --fs-26: 26px; --r-12: 12px; --r-14: 14px; --r-18: 18px; --r-22: 22px; --z-10: 10; --z-12: 12; --z-2: 2; --z-20: 20; --z-3: 3; }
 /* stylelint-disable selector-max-id -- a page of its own with one of each: its elements are named by id */
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: var(--clear); }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--sea); color: var(--ink); font: 500 17px/1.3 "GK Fredoka", ui-rounded, system-ui, sans-serif; }

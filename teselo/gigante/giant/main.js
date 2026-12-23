@@ -67,8 +67,8 @@
     if (!Array.isArray(d.extras)) {   // before 1.7.0 it kept only the house of the last city
       const came = lastOf(d.log || [], x => x[1] === 'lcame' && !!d.extra && x[2].c === d.extra.from);
       d.extras = d.extra ? [{ raw: d.extra.raw, from: d.extra.from, id: '', at: came ? came[0] : Date.now() }] : [];
+      if (d.crutch > 0 && !d.log.some(x => x[1] === 'lhelp')) { d.log.push([Date.now(), 'lhelp', { n: 1 }]); }   // it had been helped without a word
     }
-    if (d.crutch > 0 && !d.log.some(x => x[1] === 'lhelp')) { d.log.push([Date.now(), 'lhelp', { n: 1 }]); }   // it had been helped without a word
     return d;
   }
 
@@ -346,7 +346,7 @@
   const learn = () => { teacher.gen(styleNow(), learned); };
   const homeGrip = i => [VW / 2 + (i ? -1 : 1) * Math.min(VW * .27, 130), VH - edge.b - Math.max(140, 36 + btnsH + 62)];
   function gripDown(p, id) {
-    if (T.phase === 'rest') { getUp(); return; }
+    if (T.phase === 'rest') { getUp(); if (st.scene === 'teach') { say(''); } return; }
     if (T.phase === 'stop') { if (sim.mode === 'walk') { sim.stop = false; T.phase = 'alone'; T.t = 0; } else { getUp(); } return; }
     if (T.lock || st.scene === 'way' || p[1] < VH * .55) { return; }
     let i = p[0] > VW / 2 ? 0 : 1; if (grips[i] !== null) { i = 1 - i; }
@@ -541,7 +541,7 @@
     const r = st.trip; if (!r) { return; }
     const home = r.to === st.home.id; if (!await open(r.to, r.name, arrive) || !await newGiant()) { return; }
     const [x, z] = place.home; tapeOff();
-    if (home) { note('lback', { c: r.name }); land(r.to); putSim(x, z, place.yaw, teacher.good); startAlone(); T.said = true; const n = st.extras.length; notice(n ? 'returned' : 'returned0', { c: r.name, n, d: n ? st.extras[n - 1].from : '' }, 7); track('home', 0); reveal(); return; }
+    if (home) { note('lback', { c: r.name }); land(r.to); putSim(x, z, place.yaw, teacher.good); startAlone(); T.said = true; const all = st.extras.length, n = Math.min(all, W.VISITORS); notice(n ? 'returned' : 'returned0', { c: r.name, n, d: all ? st.extras[all - 1].from : '' }, 7); track('home', 0); reveal(); return; }
     curve(4.6e-4); T.gate = 0; putSim(x, z - 640, 0, teacher.good); sim.walk(0); reset('come'); T.lock = true; st.scene = 'come'; $('more').hidden = true; say('come', { c: r.name }); reveal();
   }
   function land(id) { finished = true; st.at = id; if (!st.visited.includes(id) && id !== st.home.id) { st.visited.push(id); } st.trip = null; save(); try { host.tripDone(); } catch (e) { /* the journey stays and is seen again */ } }
@@ -644,10 +644,12 @@
     for (const [ms, k, o] of all) { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = words.date(ms); p.append(b, t(k, o)); e.append(p); }
     sheet(t('done'), t('sum', { f: t('falls', { n: st.falls }), n: t('count', { n: st.alone }) }), [[t('close'), closeSheet, 'gp-gold']], e);
   }
+  // a giant at rest is a still picture: a little of its rest again, with its eyes shut, and the new body is drawn
+  function showBody() { if (T.phase === 'rest') { T.t = Math.min(T.t, 3); } wakeUp(); }
   function heavyFoot() {   // the heaviest house changes places with the one in the toe of the left foot; nothing else changes
     if (!gv || !sim) { return; }
     if (st.swap) { st.as = st.swap; st.swap = null; } else { const h = heavy(), a = st.as.indexOf(h); if (a < 0 || a === 1) { return; } st.swap = [...st.as]; st.as[a] = st.as[1]; st.as[1] = h; }
-    newBody = true; newGiant(5).catch(e => wrong('remake', e)); sim.steps.length = 0; limpAt = 0; T.said = false; thud(70, .5, .5); save();
+    newBody = true; newGiant(5).then(ok => { if (ok) { showBody(); } }, e => wrong('remake', e)); sim.steps.length = 0; limpAt = 0; T.said = false; thud(70, .5, .5); save();
   }
   function photo() {
     draw(); const g = $('gl'), c = document.createElement('canvas'), x = c.getContext('2d'), w = c.width = 1080, h = c.height = 1350, foot1 = 150, k = Math.max(w / g.width, (h - foot1) / g.height), sw = w / k, sh = (h - foot1) / k; x.drawImage(g, (g.width - sw) / 2, (g.height - sh) * .3, sw, sh, 0, 0, w, h - foot1);
