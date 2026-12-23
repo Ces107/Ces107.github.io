@@ -36,5 +36,14 @@ a{color:inherit;text-decoration:none}
 <small>Publicidad</small><img class="shot" src="dos.webp" width="480" height="853" alt=""><b>Teselo</b><span>Un juego de bloques para el móvil.</span><span class="get">Descargar gratis</span></a>
 <a class="foot" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=io.github.ces107.teselo&amp;referrer=utm_source%3Dcesio%26utm_medium%3Dtapas">
 <img src="icono.webp" width="48" height="48" alt=""><span><b>Teselo</b>Juega y construye tu ciudad</span><i class="get" style="font-style:normal">Descargar gratis</i></a>
+<script>
+// iPhone and iPad: no Google Play there, so the ad opens the game on the web
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+  document.querySelectorAll('a.ad, a.foot').forEach(function (a) {
+    a.href = 'https://cesio.es/teselo/';
+    a.querySelector('.get').textContent = 'Jugar gratis';
+  });
+}
+</script>
 </body>
 </html>
