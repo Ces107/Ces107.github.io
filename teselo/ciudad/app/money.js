@@ -196,7 +196,7 @@
     return safe(() => B.rewardedState('city_' + place), 'ready') !== 'off';
   }
   // « ▶» after a button's words, only for a player who will see a video («Sin esperas», the starter's days and the Club pay at once)
-  const play = () => (adsInfo().instant ? '' : ' ▶');
+  const play = () => (adsInfo().instant ? '' : ' <i class="sk-ad">▶</i>');
   // «3 piezas más» on a lost duel that was already carried on `cont` times
   function canRescue(cont) {
     const B = M.B;
@@ -372,6 +372,7 @@
       'The premium pass gives you ' + o.tier + ' more prizes now.', 'Com o passe premium você recebe agora mais ' + o.tier + ' prêmios.'), passPrizes()],
     slot: () => [T('Tienda', 'Shop'), T('Packs de monedas y «Sin anuncios».', 'Coin packs and «No ads».')],
   };
+  const WHY_ART = { short: 'coin', lost: 'shield', album: 'album', pass: 'chest', slot: 'shop' };
   // what the premium row pays at once for the tiers already reached, drawn by meta.js (a roof x1, two floors x2, coins); '' without it
   function passPrizes() {
     const p = M.meta && M.meta.premium ? safe(() => M.meta.premium(), null) : null;
@@ -416,7 +417,7 @@
   // meta.js «Seguro»: a taken block keeps its floors for some days
   function insurable() { return !!(M.meta && M.meta.upgrade && M.meta.openShop && safe(() => M.meta.upgrade('ins'), 1) <= 0); }
   // «▶» and the video only for a player who will see one («Sin esperas», the starter's days and the Club are paid at once)
-  const adWord = () => (adsInfo().instant ? T('Gratis', 'Free', 'Grátis') : T('Ver anuncio', 'Watch an ad', 'Ver anúncio') + ' ▶');
+  const adWord = () => (adsInfo().instant ? T('Gratis', 'Free', 'Grátis') : T('Ver anuncio', 'Watch an ad', 'Ver anúncio') + ' <i class="sk-ad">▶</i>');
   const btn = (a, b) => '<span>' + a + '</span>' + (b ? '<span>' + b + '</span>' : '');
   // the buttons of each moment, best first: what the player wanted, then coins, then the way out
   const click = (why, k) => track('click', { k: why + ':' + k });
@@ -429,7 +430,7 @@
   function coinButtons(why, o) {
     const fa = o.floor ? floorButton(o.floor) : null, out = fa ? [fa] : [];
     if (coinAdOk()) out.push([btn(adWord(), '+' + fmt(cfg.rw.coinsN) + ' ' + COIN), fa ? '' : 'g', () => coinAd(why)]);
-    if (M.B && M.B.shop) out.push([why === 'short' ? T('Comprar monedas', 'Buy coins', 'Comprar moedas') : T('Tienda', 'Shop', 'Loja'), out.length ? '' : 'g', () => { click(why, 'shop'); toShop(why, o); }]);
+    if (M.B && M.B.shop) out.push([why === 'short' ? T('Comprar monedas', 'Buy coins', 'Comprar moedas') : T('Ver la tienda', 'See the shop', 'Ver a loja'), out.length ? '' : 'g', () => { click(why, 'shop'); toShop(why, o); }]);
     return out;
   }
   function offerButtons(why, o) {
@@ -443,7 +444,7 @@
     if (!buttons.length) return false;
     const t = WHY[why](q);
     buttons.push([T('Ahora no', 'Not now', 'Agora não'), 'w', () => track('click', { k: why + ':no' })]);
-    M.sheet('<div class="mo"><h2>' + M.esc(t[0]) + '</h2>' + (t[1] ? '<p>' + M.esc(t[1]) + '</p>' : '') + (t[2] || '') + '</div>', buttons, { queue: true, cls: 'mo-sheet' });
+    M.sheet('<div class="mo"><h2><img src="art/city/' + WHY_ART[why] + '.webp" alt="">' + M.esc(t[0]) + '</h2>' + (t[1] ? '<p>' + M.esc(t[1]) + '</p>' : '') + (t[2] || '') + '</div>', buttons, { queue: true, cls: 'mo-sheet' });
     if (why === 'short') { s.sa = Date.now(); s.short1 = s.short1 || s.sa; }
     else { D.offers++; s.oa = Date.now(); }
     M.saveSoon();
@@ -492,7 +493,7 @@
     const kk = kOf(k);
     if (!canFloorAd(kk)) return null;
     return [btn(T('Planta gratis', 'Free floor', 'Andar grátis') + play(), T(cfg.rw.floor + ' al día', cfg.rw.floor + ' a day', cfg.rw.floor + ' por dia')), 'g', () => floorAd(kk, (ok) => {
-      if (ok) M.toast(T('Planta construida', 'Floor built'));
+      if (ok && !after) M.toast(T('Planta construida', 'Floor built'));   // the block's panel shows the floor rise
       if (after) after(ok);
     })];
   }
@@ -510,7 +511,7 @@
   // the same for S7's robot page: the next war's +N attacks
   function boostButton(after) {
     if (!canBoost() || !boostHours()) return null;
-    return ['<span>' + T('Tu robot, a las ', 'Your robot, at ', 'Seu robô, às ') + warTime() + play() + '</span><span>+' + cfg.boost.tries + ' ' + T('ataques', 'attacks') + '</span>', 'g', () => boost((ok) => { if (after) after(ok); })];
+    return ['<span>+' + cfg.boost.tries + ' ' + T('ataques', 'attacks') + play() + '</span><span>' + T('a las ', 'at ', 'às ') + warTime() + '</span>', 'g', () => boost((ok) => { if (after) after(ok); })];
   }
   function ownsAny() { const m = M.mine ? M.mine() : null; return !!m && Object.keys(m).some((i) => m[i] && m[i].on); }
   function canBoost() {
@@ -572,7 +573,7 @@
   function boostHtml() {
     const base = S().srv.base || 3;
     const n = base + cfg.boost.tries, at = warTime();
-    return '<div class="mo"><h2>' + T('Tu robot ataca a las ' + at, 'Your robot attacks at ' + at, 'Seu robô ataca às ' + at) + '</h2><p class="mo-big">' + base + '<em class="me-to">' + n + '</em></p><p>' + T('manzanas', 'blocks', 'quarteirões') + '</p></div>';
+    return '<div class="mo"><h2><img src="art/robots/calm.webp" alt="">' + T('Tu robot ataca a las ' + at, 'Your robot attacks at ' + at, 'Seu robô ataca às ' + at) + '</h2><p class="mo-big">' + base + '<em class="me-to">' + n + '</em></p><p>' + T('Atacará ' + n + ' manzanas en vez de ' + base, 'It will attack ' + n + ' blocks instead of ' + base, 'Ele vai atacar ' + n + ' quarteirões em vez de ' + base) + '</p></div>';
   }
   function offerBoost() {
     if (!canBoost() || !boostHours() || !ftueDone() || M.scene !== 'map' || M.sheetOpen() || S().al.boost === M.today()) return;
@@ -617,7 +618,7 @@
   }
   function evEnds(e) {
     const d = new Date(e.ends);
-    return d.toLocaleString(M.EN ? 'en' : 'es', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleString(M.lang, { weekday: 'long', hour: '2-digit', minute: '2-digit' });
   }
   // a themed weekend (S10's real calendar: Reyes, Fallas, Día de Muertos ...) names itself; else «Asalto»
   const evName = (e) => (e && e.theme && e.theme.es ? T(String(e.theme.es), String(e.theme.en || e.theme.es)) : T('Reto de la ciudad', 'City challenge', 'Desafio da cidade'));
@@ -650,15 +651,16 @@
   }
   // the weekend in numbers: the rent's multiplier in force (HQ city.money.ev.rent), the city's goal, my duels, the prize
   const chip = (h, cls) => '<span class="v151-chip' + (cls ? ' ' + cls : '') + '">' + h + '</span>';
+  const fact = (pic, v, w) => '<div><span><img class="v151-ic" src="art/' + pic + '.webp" alt=""><b>' + v + '</b></span><small>' + w + '</small></div>';
   function evSheet() {
     const e = evNow();
     if (!e) return;
     track('event', { k: 'tap' });
     const pct = Math.max(0, Math.min(100, Math.round((100 * e.done) / Math.max(1, e.goal)))), x = Math.round(evX() * 100) / 100;
-    M.sheet('<div class="mo">' + evArt(e) + '<h2>' + M.esc(evName(e)) + '</h2><p>' + T('Entre todos hay que ganar ' + fmt(e.goal) + ' duelos en esta ciudad.', 'Everyone together must win ' + fmt(e.goal) + ' duels in this city.', 'Todos juntos precisam vencer ' + fmt(e.goal) + ' duelos nesta cidade.') + '</p>' +
-      '<div class="me-bar v151-barn"><u style="width:' + pct + '%"></u><em>' + fmt(Math.min(e.done, e.goal)) + ' / ' + fmt(e.goal) + '</em></div><div class="v151-chips">' +
-      chip(T('Duelos que has ganado: ', 'Duels you won: ', 'Duelos que você venceu: ') + fmt(e.mine || 0)) + chip(T('Premio +', 'Prize +', 'Prêmio +') + fmt(e.prize) + ' ' + COIN, 'v151-gold') + (x > 1 ? chip(T('Alquiler ×', 'Rent ×', 'Aluguel ×') + String(x)) : '') +
-      (e.theme && e.theme.gene && M.rules && M.rules.name ? chip(T('Regla: ', 'Rule: ', 'Regra: ') + M.esc(M.rules.name(e.theme.gene))) : '') + chip('<i class="v151-clk"></i>' + M.esc(evEnds(e))) + '</div>' + evTop(e) + '</div>',
+    const rest = (x > 1 ? chip(T('Alquiler ×', 'Rent ×', 'Aluguel ×') + String(x)) : '') + (e.theme && e.theme.gene && M.rules && M.rules.name ? chip(T('Regla: ', 'Rule: ', 'Regra: ') + M.esc(M.rules.name(e.theme.gene))) : '');
+    M.sheet('<div class="mo"><h2>' + M.esc(evName(e)) + '<small>' + T('Hasta el ', 'Until ', 'Até ') + M.esc(evEnds(e)) + '</small></h2>' + evArt(e) + '<p>' + T('Entre todos hay que ganar ' + fmt(e.goal) + ' duelos en esta ciudad.', 'Everyone together must win ' + fmt(e.goal) + ' duels in this city.', 'Todos juntos precisam vencer ' + fmt(e.goal) + ' duelos nesta cidade.') + '</p>' +
+      '<div class="me-bar v151-barn"><u style="width:' + pct + '%"></u><em>' + fmt(Math.min(e.done, e.goal)) + ' / ' + fmt(e.goal) + '</em></div><div class="v151-st">' +
+      fact('city/gift', '+' + fmt(e.prize), T('monedas de premio', 'coins as the prize', 'moedas de prêmio')) + fact('hero/trophy', fmt(e.mine || 0), T('duelos que has ganado', 'duels you won', 'duelos que você venceu')) + '</div><div class="v151-chips">' + rest + '</div>' + evTop(e) + '</div>',
     [[T('Vale', 'OK'), 'w']], { cls: 'mo-sheet' });
   }
   function evMake() {
@@ -696,7 +698,7 @@
       track('prize', { n: j.coins });
       M.sheet('<div class="mo"><h2>' + T('Meta conseguida', 'Goal reached') + '</h2><p class="mo-big">+' + fmt(j.coins) + ' ' + COIN + '</p><p>' +
         T('Entre todos habéis ganado los duelos que pedía la ciudad.', 'Together you won all the duels the city asked for.', 'Juntos vocês venceram os duelos que a cidade pedia.') + '</p></div>',
-      [[T('Vale', 'OK'), '']], { queue: true, cls: 'mo-sheet' });
+      [[T('Vale', 'OK'), 'g']], { queue: true, cls: 'mo-sheet', gold: true });
     }, () => { /* offline: asked again at the next refresh */ });
   }
   function liveDone(j) {

@@ -397,16 +397,17 @@
     const boosted = view && view.boosts && view.boosts[k.i];
     const tname = view.team ? ': ' + esc(view.team.name) : '';
     const who = a === 'team' ? T('De tu equipo', 'Your team') + tname : T('Tu amigo', 'Your friend');
-    const html = '<div class="tm-head"><i class="tm-dot" style="background:' + esc(o.color) + '"></i><h2>' + esc(o.nick) + '</h2></div>' +
-      '<p>' + esc(blockName(k)) + '</p><p class="tm-sub">' + who + '</p>' +
+    const rb = o.robot || {}, x = M.meta && M.meta.theirs ? M.meta.theirs(k, { floors: int(o.floors), color: o.color, lvl: rb.lvl || 1, face: M.look && M.look.faceOf ? 'robots/' + M.look.faceOf(rb) : '' }, esc(o.nick) + ' · ' + who) : null;
+    const html = (x ? x.html : '<div class="tm-head"><i class="tm-dot" style="background:' + esc(o.color) + '"></i><h2>' + esc(o.nick) + '</h2></div><p>' + esc(blockName(k)) + '</p><p class="tm-sub">' + who + '</p>') +
       (boosted ? '<p class="tm-sub">' + T('Esta noche ayuda a defenderla ' + esc(boosted), esc(boosted) + ' helps defend it tonight', 'Esta noite ' + esc(boosted) + ' ajuda a defendê-lo') + '</p>' : '');
     const bt = [];
     const r = rallyOf(o);
     if (r) bt.push([T('Ayudar en ', 'Help at ', 'Ajudar em ') + esc(nameOf(r)), 'g', () => help(r)]);
-    if (!boosted) bt.push([T('Ayudar a defenderla esta noche', 'Help defend it tonight', 'Ajudar a defendê-lo esta noite'), '', () => boost(k)]);
     if (a === 'friend') bt.push([T('Retar', 'Challenge'), 'g', () => M.duelAt(k)]);
+    if (!boosted) bt.push([T('Ayudar a defenderla esta noche', 'Help defend it tonight', 'Ajudar a defendê-lo esta noite'), '', () => boost(k)]);
     bt.push([T('Vale', 'OK'), 'w']);
-    M.sheet(html, bt, { cls: 'tm-sheet' });
+    const d = M.sheet(html, bt, { cls: 'tm-sheet' });
+    if (x && d) x.paint(d);
   }
 
   // ---------------- rally: ask, help, rescue ----------------
@@ -552,7 +553,7 @@
     const rows = (w.top || []).map((s) => '<li class="' + (s.id === me ? 'tm-me' : '') + '"><b>' + (s.rank || '–') + '</b>' + dot(colOf(s)) + '<span>' + esc(s.name) + ' <small>' + s.blocks + T(' manzanas', ' blocks', ' quarteirões') + distWord(s.dists) + '</small></span><b>' + s.score + '</b></li>');
     const need = mine && !mine.rank ? '<p class="tm-sub">' + T('Tu equipo necesita 2 jugadores con manzanas aquí para tener puntos.', 'Your team needs 2 players with blocks here to get points.', 'Sua equipe precisa de 2 jogadores com quarteirões aqui para ter pontos.') + '</p>' : '';
     const ends = new Date(w.ends).toLocaleDateString(M.lang, { weekday: 'long' });
-    const pz = (w.prizes || []).map((n, i) => '<span class="wo-top' + (i + 1) + '"><i>' + (i + 1) + '</i>+' + n + '</span>').join('');
+    const pz = (w.prizes || []).map((n, i) => '<span class="wo-top' + (i + 1) + '"><i>' + (i + 1) + '</i><b>+' + n + ' <i class="me-c"></i></b></span>').join('');
     return '<p class="tm-h3">' + T('La guerra de equipos acaba el ', 'The team war ends on ', 'Guerra de equipes até ') + esc(ends) + '</p>' + (rows.length ? '<ul class="tm-list tm-rank">' + rows.join('') + '</ul>' : '<p class="tm-sub">' + T('Ningún equipo tiene manzanas aquí todavía.', 'No team holds blocks here yet.') + '</p>') +
       need + (view.team ? chestLine(w, mine) : '') + '<div class="wo-prizes">' + pz + '</div>' + worldRows(w) + '<div class="v151-chips"><span class="v151-chip">' + T('Manzana', 'Block', 'Quarteirão') + ' <em>+1' + T(' punto', ' point', ' ponto') + '</em></span><span class="v151-chip">' + T('Planta', 'Floor', 'Andar') + ' <em>+1' + T(' punto', ' point', ' ponto') + '</em></span><span class="v151-chip">' + T('Barrio', 'District', 'Bairro') + ' <em>+' + int(w.dpts || 3) + T(' puntos', ' points', ' pontos') + '</em></span></div>';
   }
@@ -566,22 +567,27 @@
   }
   function head() {
     const t = view.team;
-    if (!t) return '<h2>' + T('Equipo', 'Team') + '</h2>';
-    return '<div class="tm-head">' + dot(colOf(t)) + '<h2>' + esc(t.name) + '</h2></div><p class="tm-sub">' + t.here + T(' jugadores con manzanas en ', ' players with blocks in ', ' jogadores com quarteirões em ') + esc(cityName(city())) + nightLine() + '</p>';
+    if (!t) return '<h2><img src="art/city/team.webp" alt="">' + T('Equipo', 'Team') + '</h2>';
+    return '<div class="tm-head">' + dot(colOf(t)) + '<h2>' + esc(t.name) + '</h2></div><p class="tm-sub">' + t.here + T(' jugadores con manzanas en ', ' players with blocks in ', ' jogadores com quarteirões em ') + esc(cityName(city())) + '</p>' + nightLine();
   }
-  const nightWords = (n) => T('Manzanas anoche: ' + n.won + ' ganadas, ' + n.held + ' defendidas y ' + n.lost + ' perdidas', 'Blocks last night: ' + n.won + ' won, ' + n.held + ' defended and ' + n.lost + ' lost',
-    'Quarteirões ontem à noite: ' + n.won + ' ganhos, ' + n.held + ' defendidos e ' + n.lost + ' perdidos');
+  const nightWords = (n) => T('Anoche: ganadas ' + n.won + ', defendidas ' + n.held + ', perdidas ' + n.lost, 'Last night: ' + n.won + ' won, ' + n.held + ' defended, ' + n.lost + ' lost',
+    'Ontem à noite: ganhos ' + n.won + ', defendidos ' + n.held + ', perdidos ' + n.lost);
+  const nightBox = (cls, v, one, many) => '<span class="' + cls + '">' + v + '<small>' + (v === 1 ? one : many) + '</small></span>';
   function nightLine() {
     const n = view.night;
     if (!n || !(n.won + n.held + n.lost)) return '';
-    return '<br>' + nightWords(n);
+    return '<p class="tm-h3">' + T('Manzanas de anoche', 'Blocks last night', 'Quarteirões de ontem à noite') + '</p><div class="wo-tally">' + nightBox('wo-good', n.won, T('ganada', 'won', 'ganho'), T('ganadas', 'won', 'ganhos')) +
+      nightBox('wo-good', n.held, T('defendida', 'defended', 'defendido'), T('defendidas', 'defended', 'defendidos')) + nightBox('wo-bad', n.lost, T('perdida', 'lost', 'perdido'), T('perdidas', 'lost', 'perdidos')) + '</div>';
   }
   // opened before this city's team is here: it says it is loading, then becomes the team's sheet or says there is no connection
   let waitP = null;
-  const OFF = () => T('Sin conexión: tu equipo aparecerá al volver la red.', 'Offline: your team shows up when you are back online.');
+  const OFF = () => T('No hay conexión a internet.', 'There is no internet connection.', 'Não há conexão com a internet.');
   function openEmpty() {
     sync(true);
-    const d = M.sheet('<h2>' + T('Equipo', 'Team') + '</h2><p class="tm-wait">' + (busy ? T('Cargando tu equipo…', 'Loading your team…', 'Carregando sua equipe…') : OFF()) + '</p>', [[T('Vale', 'OK'), 'w']]);
+    // without a connection: why, what the team is good for, try again
+    const d = M.sheet('<h2>' + T('Equipo', 'Team') + '</h2><div class="sk-why"><img src="art/city/team.webp" alt=""><p class="tm-wait">' + (busy ? T('Cargando tu equipo…', 'Loading your team…', 'Carregando sua equipe…') : OFF()) + '</p><p class="tm-sub">' +
+      T('Tu equipo puede recuperar las manzanas que te quiten. Un barrio entero de tu equipo da más alquiler.', 'Your team can win back the blocks others take from you. A whole district held by your team pays more rent.', 'Sua equipe pode recuperar os quarteirões que tirarem de você. Um bairro inteiro da sua equipe dá mais aluguel.') + '</p></div>',
+    [[T('Reintentar', 'Try again', 'Tentar de novo'), 'g', () => open(), true], [T('Invitar a un amigo', 'Invite a friend', 'Convidar um amigo'), '', invite], [T('Vale', 'OK'), 'w']], { cls: 'tm-sheet' });
     waitP = d && busy ? d.querySelector('.tm-wait') : null;
   }
   function loaded() {   // the answer came, or it never will
@@ -654,15 +660,15 @@
     const night = view.team && n ? T('Tu equipo. ', 'Your team. ', 'Sua equipe. ') + nightWords(n) : '';
     const sosTxt = r ? T(esc(r.nick) + ' necesita ayuda en ' + esc(nameOf(r)), esc(r.nick) + ' needs help at ' + esc(nameOf(r))) : '';
     const lost = (view.lost || []).length ? T('Tu equipo puede recuperar tus manzanas perdidas', 'Your team can win back the blocks you lost', 'Sua equipe pode recuperar os quarteirões que você perdeu') : '';
-    const parts = [night, sosTxt, lost].filter(Boolean);
-    if (!parts.length) return '';
-    return '<div class="tm-rep">' + dot(teamCol || '#8d887a') + '<span>' + parts.join('<br>') + '</span><button type="button" class="tm-go" data-team="1">' + T('Equipo', 'Team') + '</button></div>';
+    const say = sosTxt || lost || night;   // one thing in the news, the most urgent; the team's panel has the rest
+    if (!say) return '';
+    return '<div class="tm-rep">' + dot(teamCol || '#8d887a') + '<span>' + say + '</span><button type="button" class="tm-go" data-team="1">' + T('Equipo', 'Team') + '</button></div>';
   }
   M.on('sheet:open', (e) => {
     const d = M.$('sheet') && M.$('sheet').firstElementChild;
     if (!d || !e || !e.opt || e.opt.cls !== 'wo-sheet') return;
     if (!d.querySelector('.tm-rep')) {
-      const line = reportLine(), h = d.querySelector('h2');
+      const line = reportLine(), h = d.querySelector('.sk-sub') || d.querySelector('.sk-h') || d.querySelector('h2');
       if (line && h) h.insertAdjacentHTML('afterend', line);   // eslint-disable-line no-unsanitized/method -- reportLine() esc()'s every name
     }
     const b = d.querySelector('.tm-rep [data-team]');

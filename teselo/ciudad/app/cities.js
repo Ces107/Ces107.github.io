@@ -213,8 +213,11 @@
     }
     wait[id] = [[done, fail]];
     const s = document.createElement('script');
+    let left = 1;
     s.src = 'city/' + id + '.js';
     const end = () => {
+      if (--left > 0) return;
+      late();
       const q = wait[id] || [];
       delete wait[id];
       if (D[id]) clean(D[id]);
@@ -224,8 +227,19 @@
         else if (!D[id] && f) f(id);
       }
     };
+    // 1.9.0 L6: a file that neither comes nor fails: 12 s, then as one that failed (without its second file the city opens as it is)
+    const late = window.TzEnds.clock(12000, () => { left = 1; end(); }, 'city_file');
     s.onload = end;
     s.onerror = end;
+    // 1.9.0: its real ground (streets, parks, water) beside it, in its own file; without that file the city is whole too
+    if (M.ground && !(window.CITY_GROUND && window.CITY_GROUND[id])) {
+      const e = document.createElement('script');
+      left = 2;
+      e.src = 'city/' + id + '.g.js';
+      e.onload = end;
+      e.onerror = end;
+      document.head.appendChild(e);
+    }
     document.head.appendChild(s);
   }
   // core's failure path (says so, emits 'city:fail', opens the picker): M.cityFail when core exports it, else setCity
@@ -287,7 +301,7 @@
     return '<button class="' + cls + '" type="button" data-city="' + c.id + '"' + tint + '>' +
       (c.em ? img('ci-em', emblem(c.id), 40) : '<i class="ci-em"></i>') +
       '<span class="ci-nm">' + esc(cityName(c)) + (tr ? '<small>' + esc(tr) + '</small>' : '') + '</span>' +
-      badgeHtml(c.id) + (c.gene ? img('ci-ge', 'art/genes/' + c.gene + '.webp', 28) : '') + '</button>';
+      badgeHtml(c.id) + '</button>';
   }
   const hay = (c) => fold([c.es, c.en, c.pt, cname(c.cc), (CN[c.cc] || []).join(' '), c.cc].join(' '));
   const PIN = '<svg viewBox="0 0 24 24"><path d="M12 1.8c-4.2 0-7.4 3.2-7.4 7.3 0 5.3 6.2 11.6 6.5 11.9.5.5 1.3.5 1.8 0 .3-.3 6.5-6.6 6.5-11.9 0-4.1-3.2-7.3-7.4-7.3zm0 4.6a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6z"/></svg>';

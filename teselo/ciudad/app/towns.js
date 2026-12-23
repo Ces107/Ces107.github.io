@@ -17,6 +17,7 @@
   const T = (es, en, pt) => M.T(es, en, pt);
   const credit = '© OpenStreetMap contributors · Overture Maps Foundation · GeoNames';
   const mem = {};   // id -> data, this session
+  const ASK_MORE = 864e5;   // a town whose missing houses the server does not know yet: asked again after a day
   const int = (v) => (Number.isFinite(+v) ? Math.trunc(+v) : 0);
 
   // ---------------- the index of my towns: sv.towns = {idx: {id: {name, cc, n, at}}} ----------------
@@ -43,13 +44,7 @@
   let dbp = null;
   function db() {
     if (dbp) return dbp;
-    dbp = new Promise((ok, no) => {
-      if (!window.indexedDB) { no(new Error('no idb')); return; }
-      const r = window.indexedDB.open('teselo_towns', 1);
-      r.onupgradeneeded = () => { r.result.createObjectStore('c'); };
-      r.onsuccess = () => ok(r.result);
-      r.onerror = () => no(r.error);
-    });
+    dbp = window.TzEnds.store('teselo_towns', 1, (d) => { d.createObjectStore('c'); }, 'towns');
     dbp.catch(() => { dbp = null; });
     return dbp;
   }
@@ -60,7 +55,7 @@
     tx.onabort = () => no(tx.error);
   }
   function store(mode, fn) {
-    return db().then((d) => new Promise((ok, no) => txDone(d, mode, fn, ok, no)));
+    return db().then((d) => window.TzEnds.wait(new Promise((ok, no) => txDone(d, mode, fn, ok, no)), 8000, () => { dbp = null; throw new Error('store late'); }, 'towns'));
   }
   const idbGet = (id) => store('readonly', (s) => s.get(id)).catch(() => null);
   const idbPut = (id, txt) => store('readwrite', (s) => s.put(txt, id)).catch(() => null);
@@ -105,8 +100,22 @@
   function fetchData(id) {
     return call('GET', '/v1/city/data/' + id, {}).then((d) => {
       if (!d || !d.K || !d.B) throw Object.assign(new Error('bad data'), { why: 'fail' });
-      return d;
+      return more(id, d);
     });
+  }
+  /* a town built before 1.9.0 lacks its houses round a courtyard. The town never changes (its block numbers are in saves): those houses come
+     apart and stay in this phone's copy as d.h, which houses.js puts in as k.more. d.ha = when the server last had no answer. Never fails */
+  function more(id, d) {
+    if (d.h || Date.now() - (d.ha || 0) < ASK_MORE) return Promise.resolve(d);
+    return call('GET', '/v1/city/more/' + id, {}).then((j) => {
+      if (j && Array.isArray(j.h)) d.h = j.h; else d.ha = Date.now();
+      return d;
+    }).catch(() => d);
+  }
+  // an old copy opens at once, as it is; its missing houses are asked for behind it and are there the next time it opens
+  function later(id, d) {
+    if (d.h || Date.now() - (d.ha || 0) < ASK_MORE) return;
+    more(id, d).then(() => { if (d.h || d.ha) keep(id, d); });
   }
 
   // ---------------- the progress sheet ----------------
@@ -246,6 +255,7 @@
     if (hint && hint.name) learn(id, hint.name);
     const nm = name(id) || T('Tu pueblo', 'Your town', 'Sua cidade');
     cached(id).then((d) => {
+      if (d && d.K) later(id, d);
       if (my !== ask) return;
       if (!d || !d.K) download(my, id, then, nm);
       else if (onMap()) use(id, d, then);

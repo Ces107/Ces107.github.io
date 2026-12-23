@@ -1,77 +1,38 @@
-/* Teselo 1.5.0 «Ciudad» street life (S11 owns this file): trees, street lamps and slow cars in the streets between the
- * blocks. Art: Kenney Racing Pack (CC0, www.kenney.nl) cut into art/props/ (cars atlas 4 models x 5 colours, 4 trees,
- * a headlight beam). API: M.props (end of file); journal coord/v140/S11-assets.md.
+/* Teselo «Ciudad» street life: trees, street lamps, squares, slow cars and people in the streets between the blocks. All are
+ * cells of scape.js's sheet, drawn at the map's own angle (1.9.0; they were flat pictures seen from above).
  *
  * Streets: the city files carry blocks, not streets. The blocks' boxes (C.K x0..y1, the grid is turned to the axes)
  * are painted on a grid of ~2.5 m; a distance transform gives every free cell its distance to the nearest block; the
  * ridge of that field across a street (a cell farther from the blocks than both of its neighbours across) is the
  * street's centre line. Straight ridge runs of 40 m or more are the lanes. Trees go on the pavements of the wide
- * streets, lamps on most streets, cars drive on the right of each lane.
+ * streets, lamps on most streets, cars drive on the right of each lane, people walk on its pavements. Where no block is
+ * near (scape.js paints it green): groves, and a fountain or a kiosk in the middle of the open places.
+ * With the city's real ground (M.C.G, scape.js SC.real) the lanes are its own streets, the trees stand in its parks and along the
+ * streets of 12 m or more, the fountain and the kiosk on its squares; the distance field only says how near a block is.
  * Drawing: between the buildings, in the renderer's own back-to-front order (M.bldAfter is wrapped: after building b,
  * every prop in front of b and behind the next building is drawn), so a tall block hides the street behind it.
- * Ground shadows and the lamps' pools of light go in the under layer (one path each). Night (look.js's own window
- * fade, M.look.th.winA): lamps light up, fewer cars, headlights and tail lights.
- * Motion: cars drive only for a while after the player touches the map (cfg.liveMs) at ~30 frames a second, then
- * they stop where they are (no idle animation: battery, S5's rule). Reduced motion: they never move.
- * Cost: a few hundred props at most, culled; positions projected with M.Pin into one scratch pair; the order of the
- * static props is sorted only when the camera turns; the cars (about 20) by insertion each frame. No allocation in a
- * frame. */
+ * The lamps' pools of light go in the under layer. Night (M.look.th.winA): lamps light up, fewer cars, headlights.
+ * Motion: cars and people move only for a while after the player touches the map (cfg.liveMs) at ~30 frames a second, then
+ * they stop where they are (no idle animation: battery). Reduced motion: they never move.
+ * Cost: what stands still is in core.js's ready picture. Over it, each frame: about 30 small pictures, culled; only the
+ * ones with something in front of them take the longer way (cut out on a sheet of their own). */
 (function () {
   'use strict';
   const M = window.M;
   if (!M) return;
   const PR = M.props = M.props || {};
   /* HQ may tune it: live config 'city.props' (M.B.cfg) */
-  const CFG = { on: true, cars: 22, trees: 240, lamps: 90, lamps3d: 420, liveMs: 15000, fps: 30, carNight: 0.45 };
+  const CFG = { on: true, cars: 18, people: 14, trees: 240, parks: 620, yards: 200, lamps: 90, lamps3d: 420, liveMs: 15000, fps: 30, carNight: 0.45 };
   PR.cfg = CFG;
   const kick = () => { if (M.kick) M.kick(); };
   const reduce = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 
   /* sizes in metres (a little larger than life so they read at the home zoom, ~1 px a metre) */
-  const CAR_L = 6.2, TREE_D = 7.5, TREE_H = 4.4, LAMP_H = 6.8, POOL_R = 8;
+  const CAR_L = 5.4, MAN_H = 2.5, TREE_R = 3.4, TREE_H = 5.2, LAMP_H = 6.8, POOL_R = 8, REC = 5;   // REC: numbers a prop takes in a list (x, y, kind, variant, size)
   const HW_MIN = 3.5, HW_MAX = 24, RUN_MIN = 40, CELLS_MAX = 420000;
-  const CW = 32, CH = 56, NCOL = 5, NMOD = 4;   // cars atlas cells (front = up), columns = colours, rows = models
+  const NCOL = 5, NMAN = 6;             // colours of the cars and of the people on scape.js's sheet
+  const EDGE = 72;                      // metres of country around the city
 
-  /* ---------------------------------------------------------------- art (loaded once, never waited for) ---------- */
-  const IM = {};
-  function img(name) {
-    let im = IM[name];
-    if (!im) {
-      im = new Image();
-      im.decoding = 'async';
-      im.onload = kick;
-      im.src = 'art/props/' + name + '.webp';
-      IM[name] = im;
-    }
-    return im.complete && im.naturalWidth ? im : null;
-  }
-  /* the hour's tint of the sprites: a copy of each atlas pulled toward the night blue (as look.js tints the
-     buildings), redrawn only when the hour's step changes (a few times an hour) */
-  const TINT = { cars: null, trees: null };
-  function tinted(name, d) {
-    const src = img(name);
-    if (!src) return null;
-    if (d >= 0.98) return src;
-    let cv = TINT[name];
-    if (!cv) {
-      try { cv = TINT[name] = document.createElement('canvas'); } catch (e) { return src; }
-      cv.width = src.naturalWidth; cv.height = src.naturalHeight; cv.dirty = '';
-    }
-    const key = Math.round(d * 20) + ':' + src.naturalWidth;
-    if (cv.dirty !== key) {
-      const c = cv.getContext('2d');
-      c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
-      c.clearRect(0, 0, cv.width, cv.height);
-      c.drawImage(src, 0, 0);
-      c.globalCompositeOperation = 'source-atop';
-      c.globalAlpha = 0.62 * (1 - d);
-      c.fillStyle = '#16223a';
-      c.fillRect(0, 0, cv.width, cv.height);
-      c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
-      cv.dirty = key;
-    }
-    return cv;
-  }
   /* a soft warm light (lamp pools, halos): drawn once on a small canvas */
   let glowCv = null;
   function glow() {
@@ -106,6 +67,7 @@
   function field(C) {
     const K = (C && C.K) || [], bb = bounds(K);
     if (!bb) return null;
+    bb.x0 -= EDGE; bb.y0 -= EDGE; bb.x1 += EDGE; bb.y1 += EDGE;
     const g = Math.max(2.5, Math.sqrt((bb.x1 - bb.x0 + 20) * (bb.y1 - bb.y0 + 20) / CELLS_MAX));
     const nx = Math.ceil((bb.x1 - bb.x0) / g) + 5, ny = Math.ceil((bb.y1 - bb.y0) / g) + 5;
     const S = { g, ox: bb.x0 - 2 * g, oy: bb.y0 - 2 * g, nx, ny, dist: new Uint16Array(nx * ny).fill(60000), lanes: [], lo: HW_MIN * 3 / g, hi: HW_MAX * 3 / g };
@@ -206,7 +168,7 @@
     for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.codePointAt(i), 16777619);
     return h >>> 0;
   }
-  /* static props in typed arrays: kind 0 tree / 1 lamp, variant, size factor, depth (for the camera's turn), order */
+  /* static props in typed arrays: kind 0 tree / 1 lamp / 3 a fountain or a kiosk, variant, size factor, depth (for the camera's turn), order */
   let nS = 0, SX = null, SY = null, SKD = null, SV = null, SZ = null, SD = null, SO = null;
   /* cars: one object each (made at load, mutated in a frame) */
   const cars = [];
@@ -231,17 +193,17 @@
   }
   // props along both pavements of a lane. o = {off: metres from the centre line, step: metres between two, skip: the
   // chance to leave a gap, ends: metres kept clear at the lane's ends (crossings), clear: least distance to a block,
-  // gap: least distance to another prop, kind, cap}; the variant comes from pick(R)
+  // gap: least distance to another prop, kind, size, cap}; the variant comes from pick(R)
   function along(S0, L, o, R, grid, out, pick) {
     const nxv = -L.uy, nyv = L.ux;
     for (let side = -1; side <= 1; side += 2) {
       for (let s = o.ends + R() * o.step * 0.5; s < L.len - o.ends; s += o.step * (0.85 + R() * 0.3)) {
-        if (out.length >= o.cap * 4) return;
+        if (out.length >= o.cap * REC) return;
         if (R() < o.skip) continue;
         const x = L.ax + L.ux * s + nxv * o.off * side, y = L.ay + L.uy * s + nyv * o.off * side;
         if (clearOf(S0, x, y) < o.clear || near(grid, 6, x, y, o.gap)) continue;
         put(grid, 6, x, y);
-        out.push(x, y, o.kind, pick(R));
+        out.push(x, y, o.kind, pick(R), o.size * (0.88 + R() * 0.24));
       }
     }
   }
@@ -290,12 +252,12 @@
     const n = Math.max(1, Math.round(len / 34));
     for (let j = 0; j < n; j++) {
       const s = (j + 0.5) / n * len, x = ex + ux * s, y = ey + uy * s;
-      if (out.length >= CFG.lamps3d * 4 || clearOf(S0, x, y) < 0.5 || near(grid, 6, x, y, 6) || nearLamp(out, x, y)) continue;
+      if (out.length >= CFG.lamps3d * REC || clearOf(S0, x, y) < 0.5 || near(grid, 6, x, y, 6) || nearLamp(out, x, y)) continue;
       put(grid, 6, x, y);
-      out.push(x, y, 1, 0);
+      out.push(x, y, 1, 0, 1);
     }
   }
-  // the 3D city lights every street: also along the edges of the blocks no lane runs by
+  // the city in real light lights every street: also along the edges of the blocks no lane runs by
   function blockLamps(grid, lp) {
     for (const k of (M.C && M.C.K) || []) {
       const w = k.x1 - k.x0, h = k.y1 - k.y0;
@@ -303,53 +265,158 @@
     }
   }
   function nearLamp(out, x, y) {
-    for (let i = 0; i < out.length; i += 4) if (Math.abs(out[i] - x) + Math.abs(out[i + 1] - y) < 20) return true;
+    for (let i = 0; i < out.length; i += REC) if (Math.abs(out[i] - x) + Math.abs(out[i + 1] - y) < 20) return true;
     return false;
   }
-  // trees, lamps and cars on a city's lanes (deterministic per city id)
+  /* the open ground: points of a loose grid farther from every block than a street is wide -> [[x, y, metres to a block]] */
+  function openGround(S0) {
+    const out = [], far = (M.scape ? M.scape.STREET : 11) + 4, r = rng(11);
+    for (let y = S0.oy + 6; y < S0.oy + (S0.ny - 2) * S0.g; y += 11) {
+      for (let x = S0.ox + 6; x < S0.ox + (S0.nx - 2) * S0.g; x += 11) {
+        const X = x + r() * 7, Y = y + r() * 7, d = clearOf(S0, X, Y);
+        if (d > far && d < 1000) out.push([X, Y, d]);
+      }
+    }
+    return out;
+  }
+  // at most n of them, from the whole list
+  const thin = (l, n) => { const step = Math.max(1, l.length / n); return Array.from({ length: Math.min(n, l.length) }, (_, i) => l[Math.floor(i * step)]); };
+  // a fountain or a kiosk in the middle of the open places between blocks, the nearest to the city's centre first; six at most
+  function squares(open, grid, out) {
+    const c = M.ctr || [0, 0], l = open.filter((o) => o[2] > 17 && o[2] < 44).sort((a, b) => Math.hypot(a[0] - c[0], a[1] - c[1]) - 6 * a[2] - Math.hypot(b[0] - c[0], b[1] - c[1]) + 6 * b[2]);
+    for (const [x, y] of l) {
+      if (out.length >= 6 * REC) return;
+      let free = true;
+      for (let i = 0; i < out.length; i += REC) if (Math.hypot(out[i] - x, out[i + 1] - y) < 150) free = false;
+      if (!free) continue;
+      for (const [u, v] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) put(grid, 6, x + u, y + v);   // no tree on it
+      out.push(x, y, 3, (out.length / REC) % 2, 1);
+    }
+  }
+  // trees in groups, not in rows: some 60 m squares have many, others few
+  function groves(open, R, grid, out, tree) {
+    const most = out.length / REC + CFG.parks, p = Math.min(0.6, 1.3 * CFG.parks / Math.max(1, open.length)), rnd = M.scape ? M.scape.rnd : () => 0.6;
+    for (const [x, y] of open) {
+      if (out.length / REC >= most) return;
+      const thick = rnd(Math.floor(x / 60), Math.floor(y / 60)) > 0.45 ? 1.5 : 0.3;
+      if (R() > p * thick || near(grid, 6, x, y, 5.5)) continue;
+      put(grid, 6, x, y);
+      out.push(x, y, 0, tree(R), 1.05 + R() * 0.55);
+    }
+  }
+  // the blocks' inner gardens: inside the outline of the block, clear of its houses
+  function gardens(R, grid, out, tree) {
+    const SC = M.scape, C = M.C, most = out.length / REC + CFG.yards;
+    if (!SC || !C) return;
+    for (const k of C.K) {
+      const h = SC.ring(k.i), bs = (k.b || []).map((i) => C.B[i]).filter((b) => b && b.p);
+      for (let t = 0; h.length > 3 && t < 7; t++) {
+        const x = k.x0 + (k.x1 - k.x0) * R(), y = k.y0 + (k.y1 - k.y0) * R();
+        if (out.length / REC >= most) return;
+        if (!SC.inside(h, x, y) || near(grid, 6, x, y, 5) || bs.some((b) => SC.inside(b.p, x, y) || SC.edgeDist(b.p, x, y) < 3)) continue;
+        put(grid, 6, x, y);
+        out.push(x, y, 0, R() < 0.3 ? 5 : tree(R), 0.7 + R() * 0.2);
+      }
+    }
+  }
+  /* ---- the same from the real ground (scape.js SC.real, M.C.G) ---- */
+  // its streets as lanes: hw = from the middle to the far side of the pavement; ped: people only
+  function realLanes(R) {
+    const w = (M.scape && M.scape.WALK) || 3;
+    return R.runs.filter((u) => u.len >= RUN_MIN).map((u) => ({ ax: u.ax, ay: u.ay, bx: u.bx, by: u.by, ux: u.ux, uy: u.uy, len: u.len, w: u.w, ped: u.w <= 5, hw: u.w / 2 + (u.w <= 5 ? 1 : w) })).sort((a, b) => b.len - a.len);
+  }
+  const pairs = (a) => { const o = []; for (let i = 0; i + 1 < a.length; i += 2) o.push([a[i] / 10, a[i + 1] / 10]); if (o.length) o.push(o[0]); return o; };
+  function boxed(p) {
+    const r = { p, x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+    for (const [x, y] of p) { r.x0 = Math.min(r.x0, x); r.y0 = Math.min(r.y0, y); r.x1 = Math.max(r.x1, x); r.y1 = Math.max(r.y1, y); }
+    return r;
+  }
+  const holds = (l, x, y) => l.some((q) => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1 && M.scape.inside(q.p, x, y));
+  // points of a loose grid inside the parks, off their streets and out of the water -> [[x, y, metres to the park's edge, at most 24]]
+  function parkGround(D) {
+    const out = [], r = rng(11), wet = D.w.map((a) => boxed(pairs(a)));
+    for (const q of D.g.map((a) => boxed(pairs(a)))) {
+      for (let y = q.y0 + 2; y < q.y1; y += 9) {
+        for (let x = q.x0 + 2; x < q.x1; x += 9) {
+          const X = x + r() * 6, Y = y + r() * 6;
+          if (!M.scape.inside(q.p, X, Y) || M.scape.roadGap(X, Y) < 2.6 || holds(wet, X, Y)) continue;
+          const d = M.scape.edgeDist(q.p, X, Y);
+          if (d > 1.6) out.push([X, Y, Math.min(24, d)]);
+        }
+      }
+    }
+    return out;
+  }
+  // a fountain or a kiosk in the middle of the real squares, the largest first; six at most
+  function realSquares(D, grid, out) {
+    const l = D.s.map((a) => boxed(pairs(a))).filter((q) => q.x1 - q.x0 > 22 && q.y1 - q.y0 > 22).sort((a, b) => (b.x1 - b.x0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.y1 - a.y0));
+    for (const q of l) {
+      if (out.length >= 6 * REC) return;
+      const x = (q.x0 + q.x1) / 2, y = (q.y0 + q.y1) / 2;
+      if (!M.scape.inside(q.p, x, y) || M.scape.edgeDist(q.p, x, y) < 9 || M.scape.roadGap(x, y) < 7 || clearOf(S, x, y) < 7) continue;
+      for (const [u, v] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) put(grid, 6, x + u, y + v);
+      out.push(x, y, 3, (out.length / REC) % 2, 1);
+    }
+  }
+  // -> { lanes, open: where trees may stand in groups, lawn: patches of another green }
+  function realGround(R) {
+    const D = M.C.G, park = parkGround(D);
+    let open = park;
+    if (D.c) {                            // where the sea is, nobody knows: that meadow keeps its trees, off the streets and the water
+      const wet = D.w.map((a) => boxed(pairs(a)));
+      open = park.concat(openGround(S).filter(([x, y]) => M.scape.roadGap(x, y) > 3 && !holds(wet, x, y)));
+    }
+    return { lanes: realLanes(R), open, lawn: thin(park.filter((o) => o[2] > 7), 200).map((o) => [o[0], o[1], o[2] - 3]) };
+  }
+  /* the kinds of tree: four round ones (one with oranges) and a fifth by the place: palms where it is warm, else cypresses */
+  const HIGH = new Set(['bogota', 'lapaz', 'quito', 'mexico', 'puebla', 'guatemala', 'queretaro']);   // warm on the globe, cool on their mountains
+  let TREES = [];
+  function treePick() {
+    const w = M.look && M.look.where ? M.look.where() : null, warm = !!w && Math.abs(w[0]) < 39.7 && !HIGH.has(M.sv && M.sv.city), p = warm ? 0.3 : 0.14;
+    TREES = ['tree0', 'tree1', 'tree2', 'tree3', warm ? 'palm' : 'cypress', 'bush'];
+    return (r) => (r() < p ? 4 : Math.floor(r() * 4));
+  }
+  const PLACE = ['fountain', 'kiosk'];
+  // trees, lamps, cars and people on a city's lanes (deterministic per city id)
   function populate(S0, id, t0) {
     S = S0;
-    const R = rng(seedOf(id));
-    lanes = S.lanes;
-    const grid = new Map(), tr = [], lp = [];
-    // lamps first (sparse, on most streets), then trees on the wide ones (the avenues first: lanes are longest first)
-    const treeO = { off: 0, step: 12, skip: 0.25, ends: 7, clear: 1.4, gap: 4.6, kind: 0, cap: CFG.trees };
-    const lampO = { off: 0, step: 30, skip: 0.15, ends: 8, clear: 0.6, gap: 3, kind: 1, cap: Math.max(CFG.lamps, CFG.lamps3d) };
-    for (const L of lanes) {
-      if (L.hw < 4) continue;
-      lampO.off = L.hw - 1.1;
-      along(S, L, lampO, R, grid, lp, () => 0);
-    }
-    for (const L of lanes) {
-      if (L.hw < 6.5) continue;
-      treeO.off = L.hw - 2.3;
-      along(S, L, treeO, R, grid, tr, (r) => Math.floor(r() * 4));
-    }
+    const R = rng(seedOf(id)), real = !M.old && M.scape && M.scape.real ? M.scape.real() : null, G = real ? realGround(real) : null;
+    lanes = G ? G.lanes : S.lanes;
+    const grid = new Map(), tr = [], lp = [], sq = [], tree = treePick();
+    // the squares, then the lamps (sparse, on most streets), then the trees: the wide streets (the avenues first: lanes are
+    // longest first), the open ground, the blocks' inner gardens
+    const treeO = { off: 0, step: 12, skip: 0.25, ends: 9, clear: 1.4, gap: 4.6, kind: 0, size: 0.66, cap: CFG.trees };
+    const lampO = { off: 0, step: 30, skip: 0.15, ends: 8, clear: 0.6, gap: 3, kind: 1, size: 1, cap: Math.max(CFG.lamps, CFG.lamps3d) };
+    const bare = M.old ? [] : null, open = bare || (G ? G.open : openGround(S));
+    if (G) realSquares(M.C.G, grid, sq); else squares(open, grid, sq);
+    for (const L of lanes.filter((l) => l.hw >= 4)) { lampO.off = L.hw - 1.1; along(S, L, lampO, R, grid, lp, () => 0); }
+    for (const L of lanes.filter((l) => (G ? l.w >= 12 : l.hw >= 6.5))) { treeO.off = L.hw - 2.1; along(S, L, treeO, R, grid, tr, tree); }
+    groves(open, R, grid, tr, tree);
+    gardens(R, grid, tr, tree);
     blockLamps(grid, lp);
-    const nT = Math.min(CFG.trees, tr.length / 4), nL = lp.length / 4;
-    nS = nT + nL;
+    if (M.scape) M.scape.streets(lanes, G ? G.lawn : thin(open.filter((o) => o[2] > 24), 260).map((o) => [o[0], o[1], Math.min(24, o[2] - 12)]));
+    const all = [...tr, ...sq, ...lp], first = (tr.length + sq.length) / REC;
+    nS = all.length / REC;
     SX = new Float32Array(nS); SY = new Float32Array(nS); SKD = new Uint8Array(nS); SV = new Uint8Array(nS);
     SZ = new Float32Array(nS); SD = new Float32Array(nS); SO = new Uint16Array(nS);
     for (let i = 0; i < nS; i++) {
-      const a = i < nT ? tr : lp, q = (i < nT ? i : i - nT) * 4;
-      SX[i] = a[q]; SY[i] = a[q + 1]; SKD[i] = i >= nT + CFG.lamps ? 2 : a[q + 2];   // kind 2: a lamp only the 3D city shows (the 2D map keeps its budget)
-      SV[i] = a[q + 3]; SZ[i] = 0.8 + R() * 0.4; SO[i] = i;
+      const q = i * REC;
+      SX[i] = all[q]; SY[i] = all[q + 1]; SKD[i] = i >= first + CFG.lamps ? 2 : all[q + 2];   // kind 2: a lamp only the city in real light shows (the painted map keeps its budget)
+      SV[i] = all[q + 3]; SZ[i] = all[q + 4]; SO[i] = i;
     }
     // cars: lanes picked by length; one speed per lane and direction (no car runs through the one ahead)
     laneW = new Float32Array(lanes.length);
     lanes.forEach((L, i) => { laneTot += L.len; laneW[i] = laneTot; });
-    const nC = Math.min(CFG.cars, Math.round(laneTot / 70));
-    for (let i = 0; i < nC; i++) {
-      const c = { l: 0, dir: 1, s: 0, v: 6, m: Math.floor(R() * NMOD), col: Math.floor(R() * NCOL), night: R() < CFG.carNight, x: 0, y: 0, ux: 1, uy: 0, a: 0, d: 0 };
+    const nC = Math.min(CFG.cars, Math.round(laneTot / 70)), nP = Math.min(CFG.people, Math.round(laneTot / 60));
+    for (let i = 0; i < nC + nP; i++) {
+      const man = i >= nC, c = { man, l: 0, dir: 1, s: 0, v: 6, col: Math.floor(R() * (man ? NMAN : NCOL)), side: R() < 0.5 ? 1 : -1, night: R() < CFG.carNight, x: 0, y: 0, ux: 1, uy: 0, a: 0, d: 0 };
       cars.push(c);
       spawn(c, R, true);
     }
     rOrd = Number.NaN;
     buildMs = Math.round(performance.now() - t0);
-    ver++;
     M.emit('props:ready', { id });
   }
-  let ver = 0;   // goes up with every built city (the 3D meshes follow it)
   const RR = rng(7);
   function laneSpeed(l, dir) { return 4.5 + ((Math.imul(l * 2 + (dir > 0 ? 1 : 0), 2654435761) >>> 0) % 1000) / 1000 * 4; }
   // a lane by length (a car is likelier on a long avenue)
@@ -359,7 +426,8 @@
     return l;
   }
   function freeAt(c, l, dir, s) {
-    for (const o of cars) if (o !== c && o.l === l && o.dir === dir && Math.abs(o.s - s) < 11) return false;
+    if (c.man) return true;
+    for (const o of cars) if (o !== c && !o.man && o.l === l && o.dir === dir && Math.abs(o.s - s) < 11) return false;
     return true;
   }
   // a car onto a lane (at load: anywhere along it; later: at its start, after a gap from the car ahead)
@@ -368,17 +436,17 @@
     if (!lanes.length) return;
     for (let tries = 0; tries < 6; tries++) {
       const l = laneAt(R() * laneTot), L = lanes[l], dir = R() < 0.5 ? 1 : -1, s = anywhere ? R() * L.len : 0;
-      if (!freeAt(c, l, dir, s)) continue;
-      c.l = l; c.dir = dir; c.s = s; c.v = laneSpeed(l, dir);
+      if ((L.ped && !c.man) || !freeAt(c, l, dir, s)) continue;
+      c.l = l; c.dir = dir; c.s = s; c.v = c.man ? 1 + c.col * 0.12 : laneSpeed(l, dir);
       place(c);
       return;
     }
   }
-  // world position, heading and fade of a car from its lane and distance; drives on the right
+  // world position, heading and fade of a car from its lane and distance (it drives on the right); a person: on a pavement
   function place(c) {
     const L = lanes[c.l];
     if (!L) return;
-    const off = Math.min(2.4, L.hw * 0.34), ux = L.ux * c.dir, uy = L.uy * c.dir;
+    const off = c.man ? Math.max(1, L.hw - 1.7) * c.side : Math.min(2.6, L.hw * 0.34), ux = L.ux * c.dir, uy = L.uy * c.dir;
     const sx = c.dir > 0 ? L.ax : L.bx, sy = c.dir > 0 ? L.ay : L.by;
     c.ux = ux; c.uy = uy;
     c.x = sx + ux * c.s - uy * off;
@@ -397,7 +465,7 @@
 
   /* ---------------------------------------------------------------- the frame ---------------------------------------- */
   const q = [0, 0], q2 = [0, 0];
-  const F = { on: false, c: 1, s: 0, ct: 1, st: 0, z: 1, dpr: 1, al: 1, night: 0, d: 1, si: 0, ci: 0, sh: '', W: 0, H: 0, ox: 0, oy: 0, still: false };
+  const F = { on: false, c: 1, s: 0, ct: 1, st: 0, z: 1, al: 1, night: 0, si: 0, ci: 0, W: 0, H: 0, still: false };
   let lastMove = 0, rOrd = Number.NaN, lastT = 0, liveUntil = 0, timer = 0;
   const CO = new Uint8Array(256), CD = new Float32Array(256);
   const bySD = (a, b) => SD[a] - SD[b];
@@ -405,9 +473,7 @@
   function onMap() { return M.scene === 'map' || (M.scene === 'sheet' && M.under === 'map'); }
   function theme() {
     const th = M.look && M.look.th;
-    F.d = th && typeof th.d === 'number' ? th.d : 1;
     F.night = th && typeof th.winA === 'number' ? th.winA : 0;
-    F.sh = (th && th.shCol) || 'rgba(6,18,28,0.2)';
   }
   // the cars from far to near
   function sortCars() {
@@ -429,7 +495,6 @@
     F.al = hide ? Math.min(1, fl * 1.2) : 1;
     F.c = Math.cos(cam.r); F.s = Math.sin(cam.r); F.ct = Math.cos(cam.t); F.st = Math.sin(cam.t); F.z = cam.z;
     F.W = M.W; F.H = M.H;
-    F.dpr = M.cv && M.W ? M.cv.width / M.W : 1;
     theme();
     F.still = !!M.still;   // core paints its ready picture of the map: no cars in it, they are drawn over it (live)
     if (!F.still) {
@@ -447,147 +512,14 @@
     F.on = true;
   }
   function off(pad) { return q[0] < -pad || q[0] > F.W + pad || q[1] < -pad || q[1] > F.H + pad; }
-  // under the buildings: the trees' soft shadows (one path) and, at night, the lamps' pools of light
+  // under the buildings: at night, the lamps' pools of light
   function under(g, now) {
     begin(now);
     if (!F.on) return;
-    if (gl3()) { frame3d(); F.on = false; return; }
+    if (M.light && M.light.on) { F.on = false; return; }   // it has its own
     const ga = g.globalAlpha;
-    shadows(g);
     if (F.night > 0.03) pools(g);
     g.globalAlpha = ga;
-  }
-  /* ---------------------------------------------------------------- the same props in the 3D city (gl.js) ----------- */
-  const gl3 = () => !!(M.gl && M.gl.on && M.gl.three && M.gl.scene);
-  const D3 = { scene: null, ver: -1, all: [], cars: null, lights: null, halo: null, moved: -1, night: -1 };
-  // a box or a gem as triangles in one list: P positions, C colours (the normals come from the faces)
-  function box3(P, C, [x0, x1, y0, y1, z0, z1], c) {
-    const v = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
-    for (const f of [[4, 7, 6, 5], [0, 4, 5, 1], [2, 6, 7, 3], [1, 5, 6, 2], [3, 7, 4, 0]]) {
-      for (const j of [0, 1, 2, 0, 2, 3]) { P.push(...v[f[j]]); C.push(...c); }
-    }
-  }
-  function gem3(T, P, C, [r, sy, y, x, z], c) {
-    const a = new T.IcosahedronGeometry(r, 0).getAttribute('position');
-    for (let i = 0; i < a.count; i++) { P.push(a.getX(i) + x, a.getY(i) * sy + y, a.getZ(i) + z); C.push(...c); }
-  }
-  function geo3(T, P, C) {
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3));
-    g.setAttribute('color', new T.BufferAttribute(new Float32Array(C), 3));
-    g.computeVertexNormals();
-    return g;
-  }
-  function inst3(T, geo, mat, n, shadow) {
-    const m = new T.InstancedMesh(geo, mat, Math.max(1, n));
-    m.count = n; m.frustumCulled = false; m.castShadow = !!shadow;
-    M.gl.scene.add(m);
-    D3.all.push(m);
-    return m;
-  }
-  function drop3() {
-    for (const m of D3.all) {
-      if (m.parent) m.parent.remove(m);
-      m.geometry.dispose(); m.material.dispose();
-      if (m.dispose) m.dispose();
-    }
-    D3.all = []; D3.cars = null; D3.lights = null; D3.halo = null; D3.moved = -1; D3.night = -1;
-  }
-  const GREENS = ['#4f9d63', '#6bb06a', '#3f8a68', '#86b85c'], PAINT = ['#d9574a', '#f0f0ea', '#3c79b8', '#e8b23c', '#4a5560'];
-  const HALO_VS = 'uniform float uPx;\nvarying float vF;\nvoid main() {\n  vec4 mv = modelViewMatrix * vec4(position, 1.0);\n  gl_Position = projectionMatrix * mv;\n' +
-    '  gl_PointSize = clamp(uPx * 7.0 / -mv.z, 5.0, 60.0);\n}';
-  const HALO_FS = 'uniform float uNight;\nvoid main() {\n  float d = length(gl_PointCoord - 0.5) * 2.0;\n  float a = max(0.0, 1.0 - d);\n' +
-    '  gl_FragColor = vec4(vec3(1.0, 0.74, 0.38) * (a * a * 0.5 + smoothstep(0.72, 0.9, a)) * uNight, 1.0);\n}';
-  function build3d() {
-    const T = M.gl.three, tr = [], lp = [];
-    drop3();
-    D3.scene = M.gl.scene; D3.ver = ver;
-    for (let i = 0; i < nS; i++) (SKD[i] === 0 ? tr : lp).push(i);
-    const lam = () => new T.MeshLambertMaterial({ vertexColors: true }), m4 = new T.Matrix4(), col = new T.Color();
-    let P = [], C = [];
-    box3(P, C, [-0.35, 0.35, 0, 2.6, -0.35, 0.35], [0.16, 0.09, 0.05]);
-    gem3(T, P, C, [3.1, 0.95, 4.7, 0, 0], [1, 1, 1]);
-    gem3(T, P, C, [2.1, 0.9, 6.9, 0.5, -0.3], [1.15, 1.15, 1.1]);
-    const trees = inst3(T, geo3(T, P, C), lam(), tr.length, true);
-    tr.forEach((i, z) => {
-      const k = SZ[i];
-      m4.makeRotationY(i * 2.4).scale(new T.Vector3(k, k, k)).setPosition(SX[i], 0, SY[i]);
-      trees.setMatrixAt(z, m4);
-      trees.setColorAt(z, col.set(GREENS[SV[i] % GREENS.length]));
-    });
-    P = []; C = [];
-    box3(P, C, [-0.16, 0.16, 0, LAMP_H, -0.16, 0.16], [0.03, 0.05, 0.07]);
-    box3(P, C, [-0.5, 0.5, LAMP_H - 0.2, LAMP_H + 0.4, -0.5, 0.5], [0.5, 0.45, 0.35]);
-    const lamps = inst3(T, geo3(T, P, C), lam(), lp.length, false), at = new Float32Array(lp.length * 3);
-    lp.forEach((i, z) => {
-      lamps.setMatrixAt(z, m4.makeTranslation(SX[i], 0, SY[i]));
-      at[z * 3] = SX[i]; at[z * 3 + 1] = LAMP_H + 0.2; at[z * 3 + 2] = SY[i];
-    });
-    const hg = new T.BufferGeometry();
-    hg.setAttribute('position', new T.BufferAttribute(at, 3));
-    D3.halo = new T.Points(hg, new T.ShaderMaterial({ uniforms: { uNight: { value: 0 }, uPx: { value: 1 } }, vertexShader: HALO_VS, fragmentShader: HALO_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
-    D3.halo.frustumCulled = false; D3.halo.renderOrder = 3;
-    M.gl.scene.add(D3.halo);
-    D3.all.push(D3.halo);
-    // cars: +x is forward; the body in the car's paint, a dark cabin
-    P = []; C = [];
-    const h = CAR_L / 2;
-    box3(P, C, [-h, h, 0.35, 1.5, -1.25, 1.25], [1, 1, 1]);
-    box3(P, C, [-h * 0.6, h * 0.35, 1.5, 2.4, -1.05, 1.05], [0.07, 0.1, 0.13]);
-    D3.cars = inst3(T, geo3(T, P, C), lam(), cars.length, false);
-    cars.forEach((c, z) => D3.cars.setColorAt(z, col.set(PAINT[c.col % PAINT.length])));
-    // their lights: two lamps each end and a fading beam on the street, added to the picture
-    P = []; C = [];
-    for (const s of [-0.8, 0.8]) {
-      box3(P, C, [h, h + 0.2, 0.7, 1.2, s - 0.35, s + 0.35], [1, 0.9, 0.65]);
-      box3(P, C, [-h - 0.2, -h, 0.7, 1.2, s - 0.35, s + 0.35], [1, 0.05, 0.03]);
-    }
-    const w = [0.42, 0.34, 0.2], o = [0, 0, 0];
-    for (const [x, z, c] of [[h, -1, w], [h, 1, w], [h + 13, 3.4, o], [h, -1, w], [h + 13, 3.4, o], [h + 13, -3.4, o]]) { P.push(x, 0.4, z); C.push(...c); }
-    D3.lights = inst3(T, geo3(T, P, C), new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: false }), cars.length, false);
-    M.gl.touch(true);
-  }
-  // before gl.js draws: the cars' places (only when they moved) and the lamps by the hour
-  function frame3d() {
-    if (D3.scene !== M.gl.scene || D3.ver !== ver) build3d();
-    if (F.night !== D3.night) {
-      D3.night = F.night;
-      D3.halo.material.uniforms.uNight.value = F.night; D3.halo.visible = F.night > 0.03;
-      D3.lights.material.color.setScalar(F.night); D3.lights.visible = F.night > 0.05;
-      M.gl.touch();
-      D3.moved = -1;
-    }
-    const px = M.H / 2 * M.gl.camera.projectionMatrix.elements[5] * M.gl.renderer.getPixelRatio();   // px of a metre at 1 m from the eye
-    D3.halo.material.uniforms.uPx.value = px;
-    if (D3.moved === lastMove) return;
-    D3.moved = lastMove;
-    const A = D3.cars.instanceMatrix.array, B = D3.lights.instanceMatrix.array;
-    for (const [i, c] of cars.entries()) {
-      const q0 = i * 16, k = c.a * (c.night ? 1 : 1 - F.night), on = k > 0.03 ? k : 0;
-      A[q0] = c.ux * on; A[q0 + 2] = c.uy * on; A[q0 + 5] = on; A[q0 + 8] = -c.uy * on; A[q0 + 10] = c.ux * on;
-      A[q0 + 12] = c.x; A[q0 + 14] = c.y; A[q0 + 15] = 1;
-    }
-    B.set(A);
-    D3.cars.instanceMatrix.needsUpdate = true; D3.lights.instanceMatrix.needsUpdate = true;
-    M.gl.touch();
-  }
-  function shadows(g) {
-    const z = F.z;
-    g.globalAlpha = F.al;
-    g.fillStyle = F.sh;
-    g.beginPath();
-    let any = false;
-    for (let i = 0; i < nS; i++) {
-      if (SKD[i] !== 0) continue;
-      M.Pin(SX[i], SY[i], 0, q);
-      const r = Math.max(2.5, TREE_D * 0.5 * SZ[i] * z);
-      if (off(r * 2)) continue;
-      const cx = q[0] + r * 0.35, cy = q[1] + r * 0.12;
-      g.moveTo(cx + r, cy);
-      g.ellipse(cx, cy, r, Math.max(1, r * F.ct), 0, 0, 6.2832);
-      any = true;
-    }
-    if (any) g.fill();
   }
   function pools(g) {
     const gl = glow();
@@ -618,30 +550,24 @@
   function flush(g, limit) {
     if (!F.on) return;
     const ga = g.globalAlpha, nC = F.still ? 0 : Math.min(cars.length, 256);
-    let drew = false, car = false;
+    let drew = false;
     for (;;) {
       const sd = F.si < nS ? SD[SO[F.si]] : Infinity, cd = F.ci < nC ? CD[CO[F.ci]] : Infinity;
       const m = Math.min(sd, cd);
       if (m === Infinity || m >= limit) break;
       if (sd <= cd) drawStatic(g, SO[F.si++]);
-      else { drawCar(g, cars[CO[F.ci++]]); car = true; }
+      else drawCar(g, cars[CO[F.ci++]]);
       drew = true;
     }
-    if (car) g.setTransform(F.dpr, 0, 0, F.dpr, 0, 0);   // a car draws in the ground plane's own transform
     if (drew) g.globalAlpha = ga;
   }
   function drawStatic(g, i) {
     if (SKD[i] === 2) return;
     const z = F.z;
     M.Pin(SX[i], SY[i], 0, q);
-    if (SKD[i] === 0) {
-      const r = Math.min(70, Math.max(3, TREE_D * 0.5 * SZ[i] * z)), lift = TREE_H * F.st * z;
-      if (off(r + lift)) return;
-      const im = tinted('trees', F.d);
-      if (!im) return;
-      const v = SV[i], cell = im.height || 64;
+    if (SKD[i] !== 1) {
       g.globalAlpha = F.al;
-      g.drawImage(im, v * cell, 0, cell, cell, q[0] - r, q[1] - lift - r * (0.55 + 0.45 * F.ct), r * 2, r * 2 * (0.55 + 0.45 * F.ct));
+      if (M.scape) M.scape.sprite(g, SKD[i] === 3 ? PLACE[SV[i]] : TREES[SV[i]], q[0], q[1], SZ[i]);
       return;
     }
     // a lamp: a thin post, a head that lights up at night
@@ -659,35 +585,23 @@
     g.fillStyle = F.night > 0.3 ? '#ffe7a8' : '#53646e';
     g.fillRect(q[0] - hr, q[1] - h - hr * 0.6, hr * 2, hr * 1.2);
   }
+  // how large it is drawn: from afar a little larger than life, or nobody would see it
+  const sizeOf = (c) => (c.man ? Math.min(2.2, Math.max(1, 5.5 / (MAN_H * F.z))) : Math.min(1.7, Math.max(1, 9 / (CAR_L * F.z))));
   function drawCar(g, c) {
-    const dayA = c.night ? 1 : 1 - F.night * 0.85, a = F.al * c.a * dayA;
+    const SC = M.scape, a = F.al * c.a * (c.night ? 1 : 1 - F.night * 0.85) * (SC ? SC.flat() : 0);
     if (a < 0.03) return;
     M.Pin(c.x, c.y, 0, q);
     if (off(30)) return;
-    const im = tinted('cars', F.d);
-    if (!im) return;
-    const z = F.z, len = Math.min(CAR_L * 1.7, Math.max(CAR_L, 7 / z)), k = len / CH;
-    // the ground plane's own linear map (world metres -> screen px) applied to the sprite's axes: x = the car's right,
-    // y = its back (the sprite's front is up), so the car lies flat on the street at any turn or tilt of the camera
-    const nx = -c.uy, ny = c.ux, cz = F.c * z, sz = F.s * z, cz2 = F.c * F.ct * z, sz2 = F.s * F.ct * z;
-    const A = k * (cz * nx - sz * ny), B = k * (sz2 * nx + cz2 * ny);
-    const Cc = -k * (cz * c.ux - sz * c.uy), D = -k * (sz2 * c.ux + cz2 * c.uy);
-    const p = F.dpr;
-    g.setTransform(p * A, p * B, p * Cc, p * D, p * (q[0] - F.ox), p * (q[1] - F.oy));
+    const k = sizeOf(c);
     g.globalAlpha = a;
-    g.drawImage(im, c.col * CW, c.m * CH, CW, CH, -CW / 2, -CH / 2, CW, CH);
-    if (F.night > 0.05) {
-      const beam = img('beam');
-      g.globalAlpha = a * F.night * 0.8;
-      if (beam) g.drawImage(beam, -CW * 0.42, -CH / 2 - CH * 0.95, CW * 0.84, CH);
-      g.globalAlpha = a * F.night;
-      g.fillStyle = '#fff2c4';
-      g.fillRect(-CW * 0.36, -CH / 2 + 1, CW * 0.2, 4);
-      g.fillRect(CW * 0.16, -CH / 2 + 1, CW * 0.2, 4);
-      g.fillStyle = '#ff4a3a';
-      g.fillRect(-CW * 0.38, CH / 2 - 4, CW * 0.18, 3);
-      g.fillRect(CW * 0.2, CH / 2 - 4, CW * 0.18, 3);
+    if (!c.man && F.night > 0.05) {                          // its light on the road ahead
+      const gl = glow(), r = 6 * k * F.z;
+      M.Pin(c.x + c.ux * 6 * k, c.y + c.uy * 6 * k, 0, q2);
+      g.globalAlpha = a * F.night * 0.75;
+      if (gl) g.drawImage(gl, q2[0] - r, q2[1] - r * F.ct, r * 2, r * 2 * F.ct);
+      g.globalAlpha = a;
     }
+    SC.sprite(g, c.man ? 'man' + c.col : 'car' + c.col + SC.carDir(c.ux, c.uy), q[0], q[1], k);
   }
   /* wraps M.bldAfter (look.js's, or any wrapper made before boot) ONCE, on 'boot': after building b, the props between
      b and the next building. Never re-hooked (a module that wraps after props would otherwise be wrapped back into a
@@ -733,8 +647,8 @@
   }
 
   /* ---------------------------------------------------------------- the cars over the map's ready picture (core.js) ---
-     The picture has the city without its cars. Each car is drawn on a small sheet of its own, what stands in front of it
-     (buildings, tree crowns) is cut out of it, and the rest goes on the screen */
+     The picture has the city without its cars and people. One with nothing in front of it goes straight on the screen; any other
+     is drawn on a small sheet of its own, what stands in front (buildings, tree crowns) is cut out of it, and the rest goes on */
   const SH = { cv: null, g: null }, SHR = 52, p0 = [0, 0], p1 = [0, 0], p2 = [0, 0];
   function hides(g, b, f) {   // building b as a solid shape: its roof and the walls that face the camera
     const h = b.h * f, n = b.p.length, sg = b.sg || 1;
@@ -756,51 +670,59 @@
     return b.rd;
   }
   // what is painted after the car and may lie over it
-  const inFront = [];
+  let inFront = [];
   function frontOf(c, len) {
-    const v = depth(c.x, c.y), u = c.x * F.c - c.y * F.s, slope = F.st / Math.max(0.2, F.ct);
-    inFront.length = 0;
+    const v = depth(c.x, c.y), u = c.x * F.c - c.y * F.s, slope = F.st / Math.max(0.2, F.ct), key = M.C, o = c.fr;
+    if (o && o.key === key && o.r === M.cam.r && o.t === M.cam.t && Math.abs(o.x - c.x) + Math.abs(o.y - c.y) < 1.5 && performance.now() - o.at < 2000) { inFront = o.l; return v; }
+    const l = [];
     for (const b of M.order) {
       const dv = b.m[0] * F.s + b.m[1] * F.c - v;
       if (dv <= 0 || dv > 260) continue;
       const r = radOf(b) + len, st = M.styleOf(b.k), f = st ? st.h : 0.22;
-      if (Math.abs(b.m[0] * F.c - b.m[1] * F.s - u) < r && dv < r + b.h * f * slope) inFront.push(b, f);
+      if (Math.abs(b.m[0] * F.c - b.m[1] * F.s - u) < r && dv < r + b.h * f * slope) l.push(b, f);
     }
+    c.fr = { key, r: M.cam.r, t: M.cam.t, x: c.x, y: c.y, at: performance.now(), l };
+    inFront = l;
     return v;
   }
+  // the trees in front of it -> how many (g = null only counts)
   function crowns(g, c, v) {
-    let any = false;
-    g.beginPath();
+    let n = 0;
+    if (g) g.beginPath();
     for (let i = 0; i < nS; i++) {
-      if (SKD[i] !== 0 || SD[i] <= v || Math.abs(SX[i] - c.x) > 16 || Math.abs(SY[i] - c.y) > 16) continue;
-      const r = Math.min(70, Math.max(3, TREE_D * 0.5 * SZ[i] * F.z)) * 0.86;
+      if (SKD[i] !== 0 || SD[i] <= v || SV[i] > 3 || Math.abs(SX[i] - c.x) > 16 || Math.abs(SY[i] - c.y) > 16) continue;
+      n++;
+      if (!g) continue;
+      const r = TREE_R * SZ[i] * F.z;
       M.Pin(SX[i], SY[i], 0, p0);
-      const y = p0[1] - TREE_H * F.st * F.z;
-      g.moveTo(p0[0] + r, y); g.ellipse(p0[0], y, r, r * (0.55 + 0.45 * F.ct), 0, 0, 6.2832);
-      any = true;
+      const y = p0[1] - TREE_H * SZ[i] * F.st * F.z;
+      g.moveTo(p0[0] + r, y); g.arc(p0[0], y, r, 0, 6.2832);
     }
-    if (any) g.fill();
+    if (g && n) g.fill();
+    return n;
   }
   function liveCar(g, c, dpr) {
     M.Pin(c.x, c.y, 0, q);
     if (off(30) || c.a < 0.03) return;
-    const len = Math.min(CAR_L * 1.7, Math.max(CAR_L, 7 / F.z)), v = frontOf(c, len * 1.5), x = Math.round(q[0]) - SHR, y = Math.round(q[1]) - SHR, s = SH.g;
+    const v = frontOf(c, c.man ? 3 : CAR_L * 1.7);
+    if (!inFront.length && !crowns(null, c, v)) { drawCar(g, c); return; }
+    const x = Math.round(q[0]) - SHR, y = Math.round(q[1]) - SHR, s = SH.g;
     s.setTransform(1, 0, 0, 1, 0, 0);
     s.globalAlpha = 1; s.globalCompositeOperation = 'source-over';
     s.clearRect(0, 0, SH.cv.width, SH.cv.height);
-    F.ox = x; F.oy = y;
-    drawCar(s, c);
-    F.ox = 0; F.oy = 0;
     s.setTransform(dpr, 0, 0, dpr, -x * dpr, -y * dpr);
+    drawCar(s, c);
     s.globalAlpha = 1; s.globalCompositeOperation = 'destination-out'; s.fillStyle = '#000';
     for (let i = 0; i < inFront.length; i += 2) hides(s, inFront[i], inFront[i + 1]);
     crowns(s, c, v);
+    g.globalAlpha = 1;
     g.drawImage(SH.cv, x, y, SHR * 2, SHR * 2);
   }
   function live(g, now, dpr) {
-    if (!CFG.on || !S || !SKD || !cars.length) return;
+    if (!CFG.on || !S || !SKD || !cars.length || !M.scape) return;
     const was = { ...F }, cam = M.cam;
-    F.al = 1; F.c = Math.cos(cam.r); F.s = Math.sin(cam.r); F.ct = Math.cos(cam.t); F.st = Math.sin(cam.t); F.z = cam.z; F.W = M.W; F.H = M.H; F.dpr = dpr;
+    F.al = 1; F.c = Math.cos(cam.r); F.s = Math.sin(cam.r); F.ct = Math.cos(cam.t); F.st = Math.sin(cam.t); F.z = cam.z; F.W = M.W; F.H = M.H;
+    M.scape.aim(dpr);
     theme();
     const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000));
     lastT = now;
@@ -809,9 +731,9 @@
     const side = Math.ceil(SHR * 2 * dpr);
     if (SH.cv.width !== side) { SH.cv.width = side; SH.cv.height = side; }
     const ga = g.globalAlpha;
-    g.globalAlpha = 1;
     try { for (const c of cars) liveCar(g, c, dpr); } finally { g.globalAlpha = ga; Object.assign(F, was); }
   }
+  if (M.on) M.on('rest', () => { if (SH.cv) SH.cv.width = SH.cv.height = 0; });   // made again by the next car
   PR.live = live;
   PR.F = F;
 
@@ -827,8 +749,8 @@
     }, Math.round(1000 / Math.max(5, CFG.fps)));
   }
   function wake(ms) {
-    if (reduce || !CFG.on) return;
-    liveUntil = Math.max(liveUntil, performance.now() + (ms || CFG.liveMs));
+    if (reduce || !CFG.on || M.body === 'light') return;   // nothing moves in the street there
+    liveUntil = Math.max(liveUntil, performance.now() + (ms || (M.light && M.light.on ? 20000 : CFG.liveMs)));
     pump();
   }
 
@@ -837,8 +759,12 @@
     try {
       if (M.B && typeof M.B.cfg === 'function') Object.assign(CFG, M.B.cfg('city.props', CFG));
     } catch (e) { /* the shipped numbers stay */ }
+    if (M.old) Object.assign(CFG, { cars: Math.min(CFG.cars, 22), people: 0, parks: 0, yards: 0 });           // the map of 1.8.1
+    else if (M.tier === 'mid') Object.assign(CFG, { cars: Math.min(CFG.cars, 10), people: Math.min(CFG.people, 5), parks: Math.min(CFG.parks, 260), yards: Math.min(CFG.yards, 80) });
+    if (M.body === 'light') Object.assign(CFG, { cars: 0, people: 0 });
   }
-  under.own3d = true;   // gl.js: not a ground mark
+  under.own3d = true;   // not a mark on the ground (core.js, light/engine.js)
+  under.still = true;   // the lamps' light is in core's ready picture
   mapLayer.still = true;   // trees and lamps stand still: they are part of core's ready picture
   if (M.layers) {
     if (Array.isArray(M.layers.under)) M.layers.under.push(under);
@@ -858,7 +784,6 @@
         reset();
       }
     });
-    M.on('gl:drop', () => { drop3(); D3.scene = null; });   // gl.js gave the scene up: its meshes go too
     M.on('resume', () => wake());
     M.on('sheet:close', () => wake(6000));
     M.on('duel:done', () => wake());
@@ -872,7 +797,15 @@
   PR.streets = streets;              // pure: (C) -> {lanes, dist, ...}; node-checkable
   PR.lanes = () => lanes;
   PR.stats = () => ({ lanes: lanes.length, km: Math.round(laneTot) / 1000, trees: SKD ? SKD.filter((k) => k === 0).length : 0, lamps: SKD ? SKD.filter((k) => k === 1).length : 0, cars: cars.length, ms: buildMs });
-  PR.items = () => ({ n: nS, x: SX, y: SY, kind: SKD, cars });   // debug / design shots
+  PR.items = () => ({ n: nS, x: SX, y: SY, kind: SKD, v: SV, size: SZ, cars });   // light/city.js, light/engine.js
+  // the cars drive for a while after the last touch (light/engine.js, once a frame) -> did they move
+  PR.step = (now) => {
+    const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000));
+    lastT = now;
+    if (reduce || now >= liveUntil || !(onMap() || M.scene === 'walk')) return false;
+    stepCars(dt); lastMove = now;
+    return true;
+  };
   PR.under = under;
   PR.after = after;
   if (Array.isArray(M.loaded)) M.loaded.push('props');

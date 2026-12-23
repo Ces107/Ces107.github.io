@@ -18,12 +18,12 @@
   const LV = [0, 30, 80, 150, 250, 400, 600, 900, 1300, 1800];
   // chips: bought once with coins, unlocked by level. The server's city_sim.py honours the same ids
   const CHIPS = [
-    { id: 'first', lvl: 2, cost: 300, n: ['Empieza con ventaja', 'Head start', 'Começa com vantagem'], d: ['Empieza cada duelo con 2 casillas puestas', 'Starts every duel with 2 squares already placed', 'Começa cada duelo com 2 casas já colocadas'] },
-    { id: 'gold', lvl: 3, cost: 400, n: ['Ve el oro', 'Sees gold'], d: ['Va antes a las casillas de oro', 'Goes for gold squares first'] },
-    { id: 'guard', lvl: 4, cost: 500, n: ['Guardia', 'Guard'], d: ['Empieza con 2 casillas más cuando defiende', 'Starts with 2 more squares when it defends', 'Começa com 2 casas a mais quando defende'] },
-    { id: 'fast', lvl: 5, cost: 600, n: ['Una pieza más', 'One more piece', 'Uma peça a mais'], d: ['Tiene una pieza más para elegir', 'Has one more piece to choose from', 'Tem uma peça a mais para escolher'] },
-    { id: 'wide', lvl: 6, cost: 800, n: ['Piensa mejor', 'Thinks better', 'Pensa melhor'], d: ['Elige mejor dónde pone cada pieza', 'Picks a better place for each piece', 'Escolhe melhor onde colocar cada peça'] },
-    { id: 'steal', lvl: 7, cost: 900, n: ['Roba una casilla', 'Steals a square', 'Rouba uma casa'], d: ['Le quita una casilla al rival en cada duelo', 'Takes one square from the rival in every duel', 'Tira uma casa do rival em cada duelo'] },
+    { id: 'first', pic: 'genes/grow', lvl: 2, cost: 300, n: ['Empieza con ventaja', 'Head start', 'Começa com vantagem'], d: ['Empieza cada duelo con 2 casillas puestas', 'Starts every duel with 2 squares already placed', 'Começa cada duelo com 2 casas já colocadas'] },
+    { id: 'gold', pic: 'genes/gold', lvl: 3, cost: 400, n: ['Ve el oro', 'Sees gold'], d: ['Va antes a las casillas de oro', 'Goes for gold squares first'] },
+    { id: 'guard', pic: 'city/shield', lvl: 4, cost: 500, n: ['Guardia', 'Guard'], d: ['Empieza con 2 casillas más cuando defiende', 'Starts with 2 more squares when it defends', 'Começa com 2 casas a mais quando defende'] },
+    { id: 'fast', pic: 'genes/lines', lvl: 5, cost: 600, n: ['Una pieza más', 'One more piece', 'Uma peça a mais'], d: ['Tiene una pieza más para elegir', 'Has one more piece to choose from', 'Tem uma peça a mais para escolher'] },
+    { id: 'wide', pic: 'robots/wise', lvl: 6, cost: 800, n: ['Piensa mejor', 'Thinks better', 'Pensa melhor'], d: ['Elige mejor dónde pone cada pieza', 'Picks a better place for each piece', 'Escolhe melhor onde colocar cada peça'] },
+    { id: 'steal', pic: 'genes/steal', lvl: 7, cost: 900, n: ['Roba una casilla', 'Steals a square', 'Rouba uma casa'], d: ['Le quita una casilla al rival en cada duelo', 'Takes one square from the rival in every duel', 'Tira uma casa do rival em cada duelo'] },
   ];
   const CHIP = {};
   for (const c of CHIPS) CHIP[c.id] = c;
@@ -620,37 +620,57 @@
   }
 
   // ---------------- the robot page ----------------
+  // an upgrade as a card: its picture, its name, and its price, its level's lock or a tick. A tap tells what it does (one line and,
+  // when it can be bought, the button)
+  const TICK = '<svg class="ro-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.8l5 5L19.5 7.2"/></svg>';
+  const picOf = (c) => '<img src="art/' + c.pic + '.webp" alt="" draggable="false">';
+  const nameOf = (c) => T(c.n[0], c.n[1], c.n[2]);
+  const can = (c) => !owns(c.id) && lvl() >= c.lvl;
   function chipHtml(c) {
-    const own = owns(c.id), locked = lvl() < c.lvl;
-    let tail = '<b class="ro-coin">' + c.cost + '</b>';
-    if (own) tail = '<b class="ro-ok">✓</b>';
-    else if (locked) tail = '<b class="ro-lock">' + T('Nivel ', 'Level ') + c.lvl + '</b>';
-    return '<button type="button" class="ro-chip' + (own ? ' ro-own' : '') + (locked ? ' ro-locked' : '') + '" data-chip="' + c.id + '"' + (own || locked ? ' disabled' : '') +
-      '><span><b>' + T(c.n[0], c.n[1], c.n[2]) + '</b><small>' + T(c.d[0], c.d[1], c.d[2]) + '</small></span>' + tail + '</button>';
+    const own = owns(c.id), locked = !own && lvl() < c.lvl;
+    let tail = '<b class="ro-coin">' + c.cost + M.eurHtml(c.cost) + '</b>';
+    if (own) tail = '<b class="ro-ok">' + TICK + '</b>';
+    else if (locked) tail = '<b class="ro-lock"><img src="art/duel/lock.webp" alt="">' + T('Nivel ', 'Level ', 'Nível ') + c.lvl + '</b>';
+    return '<button type="button" class="ro-chip' + (own ? ' ro-own' : '') + (locked ? ' ro-locked' : '') + '" data-chip="' + c.id + '">' + picOf(c) + '<span>' + nameOf(c) + '</span>' + tail + '</button>';
+  }
+  function oneHtml(c) {
+    return '<p><b>' + nameOf(c) + '</b>' + T(c.d[0], c.d[1], c.d[2]) + '</p>' + (can(c) ? '<button type="button" class="ro-buy" data-buy="' + c.id + '">' + T('Comprar', 'Buy') + '<b class="ro-coin">' + c.cost + M.eurHtml(c.cost) + '</b></button>' : '');
   }
   const pieces = (n) => (n === 1 ? ['1 pieza', '1 more piece', '1 peça'] : [n + ' piezas', n + ' more pieces', n + ' peças']);
-  function headHtml() {
-    const l = lvl(), nx = nextLv();
-    let need = T('Nivel máximo', 'Top level');
-    if (nx && nx.k === 'n') need = T('Pon ' + pieces(nx.left)[0] + ' más para que suba al nivel ' + (l + 1), 'Place ' + pieces(nx.left)[1] + ' to take it to level ' + (l + 1), 'Coloque mais ' + pieces(nx.left)[2] + ' para ele subir ao nível ' + (l + 1));
-    else if (nx) need = T('Juega más duelos para que suba al nivel ' + (l + 1), 'Play more duels to take it to level ' + (l + 1), 'Jogue mais duelos para ele subir ao nível ' + (l + 1));
-    if (!ready()) need = T('Pon ' + pieces(READY - st.n)[0] + ' más para que aprenda a jugar', 'Place ' + pieces(READY - st.n)[1] + ' so it learns to play', 'Coloque mais ' + pieces(READY - st.n)[2] + ' para ele aprender a jogar');
-    let u = nx ? nx.u : 1;
-    if (!ready()) u = st.n / READY;
-    return '<div class="ro-head"><span class="ro-face"><img src="' + face() + '" alt=""><b class="ro-lv">' + l + '</b></span><div><h2>' + T('Tu robot', 'Your robot') + '</h2><small>' +
-      T('Nivel ', 'Level ') + l + '</small></div></div>' +
-      '<div class="ro-meter"><u style="width:' + Math.round(Math.max(0, Math.min(1, u)) * 100) + '%"></u></div><small class="ro-need">' + need + '</small>';
+  // how far the next level is, in one line, and how full its bar
+  function needOf(l, nx) {
+    if (!ready()) return [T('Pon ' + pieces(READY - st.n)[0] + ' más para que aprenda a jugar', 'Place ' + pieces(READY - st.n)[1] + ' so it learns to play', 'Coloque mais ' + pieces(READY - st.n)[2] + ' para ele aprender a jogar'), st.n / READY];
+    if (!nx) return [T('Nivel máximo', 'Top level'), 1];
+    if (nx.k === 'n') return [T('Pon ' + pieces(nx.left)[0] + ' más para que suba al nivel ' + (l + 1), 'Place ' + pieces(nx.left)[1] + ' to take it to level ' + (l + 1), 'Coloque mais ' + pieces(nx.left)[2] + ' para ele subir ao nível ' + (l + 1)), nx.u];
+    return [T('Juega más duelos para que suba al nivel ' + (l + 1), 'Play more duels to take it to level ' + (l + 1), 'Jogue mais duelos para ele subir ao nível ' + (l + 1)), nx.u];
   }
+  // what the next level brings: the upgrade it unlocks, playing beside you from level 3, else a better game
+  function giftOf(l) {
+    const c = CHIPS.find((x) => x.lvl === l), a = [];
+    if (c && !owns(c.id)) a.push([picOf(c), nameOf(c)]);
+    if (l === 3) a.push(['<img src="' + face() + '" alt="">', T('Juega a tu lado contra otros robots', 'Plays beside you against other robots', 'Joga ao seu lado contra outros robôs')]);
+    if (!a.length) a.push(['<img src="art/robots/wise.webp" alt="">', T('Juega un poco mejor', 'Plays a little better', 'Joga um pouco melhor')]);
+    return '<div class="ro-gift"><b>' + T('Nivel ', 'Level ', 'Nível ') + l + '</b>' + a.map((x) => '<span>' + x[0] + x[1] + '</span>').join('') + '</div>';
+  }
+  // the title stays at the top while the page scrolls: nothing passes under the close
+  const topHtml = (t, cls) => '<div class="ro-title' + (cls || '') + '"><h2 class="du-won"><span>' + t + '</span></h2></div>';
+  function headHtml() {
+    const l = lvl(), need = needOf(l, nextLv());
+    return topHtml(T('Tu robot', 'Your robot'), ' ro-gold') + '<div class="ro-stage"><img class="ro-big" src="' + face() + '" alt="" draggable="false"></div>' +
+      '<div class="ro-lvl"><b class="ro-lv" aria-label="' + T('Nivel ', 'Level ', 'Nível ') + l + '">' + l + '</b><div class="ro-meter"><u style="width:' + Math.round(Math.max(0, Math.min(1, need[1])) * 100) + '%"></u></div>' + (l < 10 ? '<b class="ro-lv ro-nx">' + (l + 1) + '</b>' : '') + '</div>' +
+      '<p class="ro-need">' + need[0] + '</p>' + (l < 10 ? giftOf(l + 1) : '');
+  }
+  const first = () => CHIPS.find(can) || CHIPS.find((c) => !owns(c.id)) || CHIPS[0];
+  let sel = '';   // the card that is open
   function pageHtml() {
-    return '<div class="ro">' + headHtml() + ladderHtml() +
-      '<label class="ro-sw"><input type="checkbox" id="ro-auto"' + (st.auto ? ' checked' : '') + (ready() ? '' : ' disabled') + '><span>' +
-      T('Mi robot juega los duelos por mí', 'My robot plays my duels for me', 'Meu robô joga os duelos por mim') + '</span></label>' +
-      '<div class="ro-chips">' + CHIPS.map(chipHtml).join('') + '</div>' +
-      '<p class="ro-foot">' + T('Con cada mejora tu robot también juega un poco mejor.', 'Every upgrade also makes your robot play a little better.', 'Com cada melhoria seu robô também joga um pouco melhor.') + '</p>' +
+    if (!CHIP[sel]) sel = first().id;
+    return '<div class="ro">' + headHtml() +
+      '<label class="ro-sw' + (ready() ? '' : ' ro-off') + '"><span>' + T('Mi robot juega los duelos por mí', 'My robot plays my duels for me', 'Meu robô joga os duelos por mim') + '</span><input type="checkbox" id="ro-auto"' + (st.auto ? ' checked' : '') + (ready() ? '' : ' disabled') + '></label>' +
+      '<div class="ro-chips">' + CHIPS.map(chipHtml).join('') + '</div><div class="ro-one"></div>' + ladderHtml() +
       '<details class="ro-more"><summary>' + T('Tus jugadas guardadas', 'Your saved moves') + '</summary>' +
       '<p>' + T('Tu robot aprende de tus jugadas, y se quedan en este teléfono.', 'Your robot learns from your moves, and they stay on this phone.', 'Seu robô aprende com suas jogadas, e elas ficam neste telefone.') + '</p>' +
       '<button type="button" class="ro-del" id="ro-del">' + T('Borrar jugadas guardadas', 'Delete saved moves') + '</button></details>' +
-      '<p class="ro-foot">' + T('Tu robot defiende tus manzanas cuando no estás.', 'Your robot defends your blocks while you are away.', 'Seu robô defende seus quarteirões quando você não está.') + '</p></div>';
+      '<p class="ro-foot">' + T('Tu robot defiende tus manzanas cuando no estás', 'Your robot defends your blocks while you are away', 'Seu robô defende seus quarteirões quando você não está') + '</p></div>';
   }
   function delMoves(e) {
     e.stopPropagation();
@@ -660,20 +680,32 @@
     page();
     M.toast(T('Jugadas borradas. Tu robot conserva lo que ya ha aprendido.', 'Moves deleted. Your robot keeps what it has already learned.', 'Jogadas apagadas. Seu robô mantém o que já aprendeu.'), 3200);
   }
+  // the open card: its line under the cards, with the button when it can be bought
+  function pickChip(d, id) {
+    const one = d.querySelector('.ro-one');
+    sel = id;
+    for (const el of d.querySelectorAll('[data-chip]')) el.classList.toggle('ro-sel', el.dataset.chip === id);
+    if (!one || !CHIP[id]) return;
+    one.innerHTML = oneHtml(CHIP[id]);   // eslint-disable-line no-unsanitized/property -- our own names and numbers
+    one.style.setProperty('--at', String((CHIPS.indexOf(CHIP[id]) % 3 + 0.5) / 3 * 100) + '%');
+    const b = one.querySelector('[data-buy]');
+    if (b) b.addEventListener('click', (e) => { e.stopPropagation(); if (buy(id)) page(); });
+  }
   function bind(d) {
     if (!d) return;
-    for (const el of d.querySelectorAll('[data-chip]')) el.addEventListener('click', (e) => { e.stopPropagation(); if (buy(el.dataset.chip)) page(); });
+    for (const el of d.querySelectorAll('[data-chip]')) el.addEventListener('click', (e) => { e.stopPropagation(); if (M.sfx) M.sfx('tap'); pickChip(d, el.dataset.chip); });
+    pickChip(d, sel);
     const au = d.querySelector('#ro-auto');
     if (au) au.addEventListener('change', () => { st.auto = au.checked && ready(); M.saveSoon(); });
     const del = d.querySelector('#ro-del');
     if (del) del.addEventListener('click', delMoves);
   }
   function page() {
-    const watch = ready() && (M.play || []).length ? [T('Ver a tu robot jugar', 'Watch your robot play'), 'w', spar] : null;
-    const teach = (M.play || []).length ? [T('Enseñar a tu robot', 'Teach your robot', 'Ensinar seu robô'), 'w', gym] : null;
+    const watch = ready() && (M.play || []).length ? [T('Verlo jugar', 'Watch it play', 'Ver jogar'), 'w', spar] : null;
+    const teach = (M.play || []).length ? [T('Enseñarle jugadas', 'Teach it moves', 'Ensinar jogadas'), 'w', gym] : null;
     const train = M.duel && M.duel.practice && (M.play || []).length ? [T('Entrenar', 'Train'), 'g', () => M.duel.practice()] : null;   // S4: a duel against it
     const bo = M.money && M.money.boostButton ? M.money.boostButton(() => page()) : null;   // S8: tonight's extra attacks
-    const d = M.sheet(pageHtml(), [bo, teach, train, watch, [T('Vale', 'OK'), '']], { cls: 'ro-sheet' });
+    const d = M.sheet(pageHtml(), [train, bo, teach, watch, [T('Vale', 'OK'), '']], { cls: 'ro-sheet ro-page' });
     bind(d);
     ladderFill(d);
   }
@@ -723,7 +755,7 @@
       const b = document.createElement('button');
       b.type = 'button';
       if (M.look && M.look.ICON) b.innerHTML = M.look.ICON.play;   // eslint-disable-line no-unsanitized/property -- our own icon markup
-      else b.textContent = '▶';
+      else b.textContent = T('Ver', 'Watch');
       b.setAttribute('aria-label', T('Ver la pelea', 'Watch the fight', 'Ver a luta'));
       b.addEventListener('click', (ev) => { ev.stopPropagation(); watchFight(e); });
       li.appendChild(b);
@@ -1417,14 +1449,14 @@
   function gymTap(e) {
     if (!GY.no || !GY.q) return;
     const G = GY.q.G, b = gymBox(G), r = GY.cv.getBoundingClientRect();
-    const z = G.at(Math.floor((e.clientX - r.left - b.x) / b.s), Math.floor((e.clientY - r.top - b.y) / b.s));
+    const z = G.at(Math.floor((e.clientX - r.left - GY.cv.clientLeft - b.x) / b.s), Math.floor((e.clientY - r.top - GY.cv.clientTop - b.y) / b.s));
     if (z >= 0) gymPick(GY.q.shown.findIndex((o) => (cellsOf(G, o.p, o.i, o.j) || []).includes(z)));
   }
   function gymText() {
     const d = GY.d;
     if (!d) return;
     d.querySelector('.ro-gym-msg').textContent = GY.no ? T('¿Dónde la pondrías tú?', 'Where would you put it?', 'Onde você a colocaria?')
-      : T('Tu robot pondría aquí la pieza amarilla. ¿Tú también?', 'Your robot would put the yellow piece here. Would you?', 'Seu robô colocaria a peça amarela aqui. Você também?');
+      : T('Yo pondría aquí la pieza amarilla. ¿Tú también?', 'I would put the yellow piece here. Would you?', 'Eu colocaria a peça amarela aqui. Você também?');
     d.querySelector('.ro-gym-ask').hidden = GY.no;
     d.querySelector('.ro-gym-pick').hidden = !GY.no;
     d.querySelectorAll('.ro-gym-pick [data-k]').forEach((b) => { b.disabled = !GY.q || !GY.q.shown[Number(b.dataset.k)]; });
@@ -1435,33 +1467,25 @@
     const w = GY.cv.clientWidth, h = GY.cv.clientHeight, s = Math.min((w - 20) / G.nx, (h - 20) / G.ny, 52);
     return { x: (w - s * G.nx) / 2, y: (h - s * G.ny) / 2, s };
   }
-  // a tile as the duel draws it: a darker lip and a gloss
-  function gymTile(g, x, y, s, c, lip) {
-    const p = Math.max(1, s * 0.035), box = (a, b, w, h, r, col) => {
-      g.fillStyle = col;
-      g.beginPath();
-      if (g.roundRect) g.roundRect(a, b, w, h, r);
-      else g.rect(a, b, w, h);
-      g.fill();
-    };
-    box(x + p, y + p, s - 2 * p, s - 2 * p, s * 0.14, lip);
-    box(x + p, y + p, s - 2 * p, s - 2 * p - s * 0.1, s * 0.14, c);
-    if (c !== '#e8dcc4') box(x + s * 0.16, y + s * 0.12, s * 0.68, s * 0.16, s * 0.08, 'rgba(255,255,255,.34)');
-  }
-  const GYM_TILE = [['#e8dcc4', '#d8c9ab'], ['#5fd0b3', '#2b8a72'], ['#a39e90', '#6c685e']];   // empty, mine, the rival's
+  // the duel's own tiles and squares (duel.js M.duel.paint)
+  const paint = () => (M.duel && M.duel.paint) || null;
+  function gymPut(g, x, y, s, f) { g.save(); g.translate(x, y); g.textAlign = 'center'; g.textBaseline = 'middle'; f(g, s, s); g.restore(); }
   function gymCell(g, G, z, b) {
-    const x = b.x + G.cells[z][0] * b.s, y = b.y + G.cells[z][1] * b.s, t = GYM_TILE[G.s[z]] || GYM_TILE[0], ice = !G.s[z] && G.ice[z];
-    gymTile(g, x, y, b.s, ice ? '#bfe3f2' : t[0], ice ? '#7fb3c8' : t[1]);
-    if (G.gold[z]) { g.fillStyle = '#ffd257'; g.beginPath(); g.arc(x + b.s / 2, y + b.s / 2, b.s * 0.2, 0, 7); g.fill(); g.fillStyle = '#b8862a'; g.beginPath(); g.arc(x + b.s / 2, y + b.s / 2, b.s * 0.09, 0, 7); g.fill(); }
+    const P = paint(), x = b.x + G.cells[z][0] * b.s, y = b.y + G.cells[z][1] * b.s, who = G.s[z];
+    if (who) gymPut(g, x, y, b.s, (c, w, h) => P.tile(c, w, h, who === 1 ? P.mine[0] : P.grey, who === 2));
+    else if (G.ice[z]) gymPut(g, x, y, b.s, P.ice);
+    else { P.well(g, x, y, b.s, b.s); if (G.gold[z]) gymPut(g, x, y, b.s, P.gold); }
   }
   function gymPiece(g, G, o, b, n) {
-    const cs = cellsOf(G, o.p, o.i, o.j) || [];
-    for (const z of cs) gymTile(g, b.x + G.cells[z][0] * b.s, b.y + G.cells[z][1] * b.s, b.s, '#ffd257', '#b8862a');
+    const P = paint(), cs = cellsOf(G, o.p, o.i, o.j) || [];
+    for (const z of cs) gymPut(g, b.x + G.cells[z][0] * b.s, b.y + G.cells[z][1] * b.s, b.s, (c, w, h) => P.tile(c, w, h, '#ffc52e', false));
     if (!n || !cs.length) return;
-    const c = G.cells[cs[0]], x = b.x + (c[0] + 0.5) * b.s, y = b.y + (c[1] + 0.5) * b.s;
-    g.fillStyle = '#24211d';
-    g.beginPath(); g.arc(x, y, b.s * 0.32, 0, 7); g.fill();
-    g.fillStyle = '#fffaf0';
+    const c = G.cells[cs[0]], x = b.x + (c[0] + 0.5) * b.s, y = b.y + (c[1] + 0.46) * b.s;
+    g.fillStyle = '#fff';
+    g.beginPath(); g.arc(x, y, b.s * 0.36, 0, 7); g.fill();
+    g.fillStyle = '#14594a';
+    g.beginPath(); g.arc(x, y, b.s * 0.3, 0, 7); g.fill();
+    g.fillStyle = '#fff';
     g.font = '600 ' + Math.round(b.s * 0.42) + 'px "GK Fredoka",sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -1470,7 +1494,7 @@
   // drawn once a question or an answer: nothing moves on this paper
   function gymDraw() {
     const cv = GY.cv, G = GY.q && GY.q.G;
-    if (!cv || !cv.isConnected || !G) return;
+    if (!cv || !cv.isConnected || !G || !paint()) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
     if (!w || !h) { requestAnimationFrame(gymDraw); return; }   // the paper is not laid out yet
     cv.width = Math.round(w * dpr);
@@ -1489,9 +1513,9 @@
     GY.cv = null;
     GY.d = null;
     trainSoon();
-    const msg = '<div class="ro ro-gym-end"><img src="' + face() + '" alt=""><h2>' + T('Tu robot ha aprendido de ti', 'Your robot has learned from you', 'Seu robô aprendeu com você') + '</h2><p>' +
-      T('Ha acertado ' + ok + ' de ' + n + ' jugadas.', 'It guessed ' + ok + ' of ' + n + ' moves right.', 'Ele acertou ' + ok + ' de ' + n + ' jogadas.') + '</p></div>';
-    M.sheet(msg, [[T('Otra vez', 'Again'), 'g', gym], [T('Volver', 'Back', 'Voltar'), 'w', page]], { cls: 'ro-sheet' });
+    const msg = '<div class="ro ro-gym-end du-win"><h2 class="du-won"><span>' + T('Tu robot ha aprendido', 'Your robot has learned', 'Seu robô aprendeu') + '</span></h2><img class="ro-big" src="' + face() + '" alt=""><p class="ro-gym-dots">' +
+      '<i class="ro-on"></i>'.repeat(ok) + '<i></i>'.repeat(Math.max(0, n - ok)) + '</p><p>' + T('Ha acertado ' + ok + ' de ' + n + ' jugadas', 'It guessed ' + ok + ' of ' + n + ' moves right', 'Ele acertou ' + ok + ' de ' + n + ' jogadas') + '</p></div>';
+    M.sheet(msg, [[T('Otra vez', 'Again'), 'g', gym], [T('Volver', 'Back', 'Voltar'), 'w', page]], { cls: 'ro-sheet ro-page' });
   }
   M.on('sheet:close', () => { GY.q = null; GY.cv = null; GY.d = null; });   // the X, back or a tap outside end the lesson too: no result sheet over a duel
   function gym() {
@@ -1501,12 +1525,12 @@
     GY.cv = null;
     if (!gymAsk()) { M.toast(T('Ahora no puedes enseñar a tu robot', 'You cannot teach your robot right now', 'Agora não dá para ensinar seu robô'), 2200); return; }
     const q = GY.q, pick = [0, 1, 2].map((k) => '<button type="button" data-k="' + k + '">' + (k + 1) + '</button>').join('');
-    const html = '<div class="ro ro-gym"><div class="ro-gym-top"><img src="' + face() + '" alt=""><div><h2>' + T('Enseña a tu robot', 'Teach your robot', 'Ensine seu robô') + '</h2><p class="ro-gym-dots">' +
-      '<i></i>'.repeat(GYM_N) + '</p></div></div><p class="ro-gym-msg"></p><canvas class="ro-gym-cv"></canvas>' +
+    const html = '<div class="ro ro-gym">' + topHtml(T('Enseña a tu robot', 'Teach your robot', 'Ensine seu robô')) + '<p class="ro-gym-dots">' +
+      '<i></i>'.repeat(GYM_N) + '</p><div class="ro-say"><img src="' + face() + '" alt=""><p class="ro-gym-msg"></p></div><canvas class="ro-gym-cv"></canvas>' +
       '<p class="ro-gym-key"><i class="ro-k1"></i>' + T('tuyas', 'yours', 'suas') + '<i class="ro-k2"></i>' + T('del rival', "the rival's", 'do rival') + '</p>' +
       '<div class="ro-gym-ans"><div class="ro-gym-ask"><button type="button" class="ro-no">No</button><button type="button" class="ro-yes">' + T('Sí', 'Yes', 'Sim') + '</button></div>' +
       '<div class="ro-gym-pick" hidden>' + pick + '<button type="button" class="ro-none">' + T('Ninguno', 'None', 'Nenhum') + '</button></div></div></div>';
-    const d = M.sheet(html, [[T('Volver', 'Back', 'Voltar'), 'w', page]], { cls: 'ro-sheet ro-lesson' });
+    const d = M.sheet(html, [[T('Volver', 'Back', 'Voltar'), 'w', page]], { cls: 'ro-sheet ro-page ro-lesson' });
     if (!d) return;
     GY.q = q;   // opening the paper closes the one before it, and that empties the question
     GY.d = d;
@@ -1525,7 +1549,6 @@
   // o = {cells: [[i, j]], log: [tenths, square, side, ...], gold: [squares], title, a: {nick, color}, b: {nick, color},
   //      score: [a, b] (the server's final points)}. The log gives every piece a second of its own, a cleared line half more, so
   // the turns are seen one by one; the whole fight plays in about 8 s. «Otra vez» starts it again.
-  const RP_EMPTY = '#121a1b';
   const RP = { cv: null, box: null, o: null, t0: 0, sides: null, pop: null, gold: null, bank: [0, 0, 0], n: 0, nx: 1, ny: 1, k: 0, run: false };
   function rpReset(now) {
     RP.sides.fill(0);
@@ -1549,10 +1572,10 @@
   }
   function rpCell(g, z, x, y, s, now) {
     const sd = RP.sides[z], u = Math.min(1, (now - RP.pop[z]) / 220), k = 1 + 0.25 * Math.sin(u * Math.PI);
-    g.fillStyle = [RP_EMPTY, RP.o.a.color, RP.o.b.color][sd] || RP_EMPTY;
-    const w = (s - 3) * (sd ? k : 1);
-    g.fillRect(x + (s - w) / 2, y + (s - w) / 2, w, w);
-    if (RP.gold[z]) { g.fillStyle = '#ffd257'; g.beginPath(); g.arc(x + s / 2, y + s / 2, s * 0.18, 0, 7); g.fill(); }
+    const P = paint(), w = s * (sd ? k : 1), d = (s - w) / 2;
+    if (!P) return;
+    if (!sd) { P.well(g, x, y, s, s); if (RP.gold[z]) gymPut(g, x, y, s, P.gold); return; }
+    gymPut(g, x + d, y + d, w, (c, a, b) => P.tile(c, a, b, (sd === 1 ? RP.o.a : RP.o.b).color, sd === 2));
   }
   function rpScore() {
     let a = RP.bank[1], b = RP.bank[2];
@@ -1572,18 +1595,22 @@
     g.clearRect(0, 0, cv.clientWidth, cv.clientHeight);
     RP.o.cells.forEach((c, z) => rpCell(g, z, c[0] * s, c[1] * s, s, now));
     const done = RP.k + 2 >= RP.o.log.length, sc = done && RP.o.score ? RP.o.score : rpScore();
-    if (RP.box) RP.box.textContent = sc[0] + ' – ' + sc[1];
+    if (RP.box) {
+      RP.box.querySelector('.du-me').textContent = String(sc[0]);
+      RP.box.querySelector('.du-rv').textContent = String(sc[1]);
+      RP.box.style.setProperty('--cut', Math.max(36, Math.min(64, sc[0] + sc[1] ? sc[0] / (sc[0] + sc[1]) * 100 : 50)).toFixed(1) + '%');
+    }
     // keep drawing while squares change and 300 ms after the last one (its pop eases out), then stop
     const lastPop = done ? Math.max(...RP.pop) : now;
     RP.run = now - lastPop < 300;
     if (RP.run) requestAnimationFrame(rpFrame);
   }
-  const RP_COL = { a: '#3f8fc9', b: '#8d887a' };
+  const RP_COL = { a: '#23ab8b', b: '#8e99a9' };
   function rpSide(x, d) {
     const ok = x && /^#[0-9a-f]{6}$/i.test(x.color || ''), f = x && String(x.face || '');
-    return { nick: (x && x.nick) || '', color: ok ? x.color : RP_COL[d], face: /^art\/robots\/[a-z]+\.webp$/.test(f) ? f : '' };
+    return { nick: (x && x.nick) || '', color: ok ? x.color : RP_COL[d], face: /^art\/(robots|duel)\/[a-z]+\.webp$/.test(f) ? f : '' };
   }
-  const rpFace = (x) => (x.face ? '<img class="ro-rp-face" src="' + x.face + '" alt="">' : '');
+  const rpFace = (x) => (x.face ? '<img class="du-face" src="' + x.face + '" alt="">' : '<i class="du-face"></i>');
   function replay(o) {
     if (!o || !Array.isArray(o.cells) || !o.cells.length || !Array.isArray(o.log)) return;
     RP.o = { cells: o.cells, log: o.log, score: o.score, a: rpSide(o.a, 'a'), b: rpSide(o.b, 'b') };
@@ -1594,20 +1621,18 @@
     RP.pop = new Float64Array(RP.n);
     RP.gold = new Uint8Array(RP.n);
     for (const z of o.gold || []) if (z >= 0 && z < RP.n) RP.gold[z] = 1;
-    const head = '<h2>' + M.esc(o.title || T('La pelea de esta noche', "Tonight's fight")) + '</h2><div class="ro-rp-who"><b class="ro-rp-a">' + rpFace(RP.o.a) + '<i style="background:' +
-      RP.o.a.color + '"></i>' + M.esc(RP.o.a.nick) + '</b><b class="ro-rp-b">' + M.esc(RP.o.b.nick) + '<i style="background:' + RP.o.b.color + '"></i>' +
-      rpFace(RP.o.b) + '</b></div>' +
-      '<canvas class="ro-rp-cv"></canvas><p class="ro-rp-sc"></p>';
+    const head = topHtml(M.esc(o.title || T('La pelea de esta noche', "Tonight's fight", 'A luta desta noite'))) + '<div class="du-vs ro-rp-vs" style="--me:' + RP.o.a.color + ';--rv:' + RP.o.b.color + ';--cut:50%">' +
+      rpFace(RP.o.a) + '<b class="du-me">0</b><b class="du-rv">0</b>' + rpFace(RP.o.b) + '</div><p class="ro-rp-who"><b>' + M.esc(RP.o.a.nick) + '</b><b>' + M.esc(RP.o.b.nick) + '</b></p><canvas class="ro-rp-cv"></canvas>';
     const sh = M.share && M.share.replayButton ? M.share.replayButton(o) : null;   // S10: this fight as a GIF
-    const d = M.sheet(head, [[T('Otra vez', 'Again'), 'w', () => rpReset(performance.now()), true], sh, [T('Vale', 'OK'), '', o.back || null]], { cls: 'ro-sheet' });
+    const d = M.sheet(head, [[T('Otra vez', 'Again'), 'w', () => rpReset(performance.now()), true], sh, [T('Vale', 'OK'), '', o.back || null]], { cls: 'ro-sheet ro-page ro-replay' });
     if (!d) return;
-    const cv = d.querySelector('.ro-rp-cv'), wpx = Math.max(120, d.clientWidth - 36 || 300), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cv = d.querySelector('.ro-rp-cv'), high = Math.min(window.innerHeight * 0.42, 340), wpx = Math.round(Math.min(Math.max(120, d.clientWidth - 60 || 300), high * RP.nx / RP.ny)), dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.style.width = wpx + 'px';
     cv.style.height = Math.round(wpx * RP.ny / RP.nx) + 'px';
     cv.width = Math.round(wpx * dpr);
     cv.height = Math.round(wpx * RP.ny / RP.nx * dpr);
     RP.cv = cv;
-    RP.box = d.querySelector('.ro-rp-sc');
+    RP.box = d.querySelector('.ro-rp-vs');
     RP.run = false;
     rpReset(performance.now());
   }
@@ -1644,9 +1669,9 @@
     if (!ks.length) return;
     const k = ks[Math.floor(Math.random() * ks.length)], seed = 'spar' + Date.now(), rv = rival();
     const r = sim(k.cells, today(), me(), rv ? rv.robot : GREY_BOT, seed, true);
-    const b = rv ? { nick: T('El robot de ', "Robot of ") + rv.nick, color: rv.color, face: face(rv.robot) } : { nick: T('Robot gris', 'Grey robot', 'Robô cinza'), color: '#8d887a' };
+    const b = rv ? { nick: T('El robot de ', "Robot of ") + rv.nick, color: rv.color, face: face(rv.robot) } : { nick: T('Robot gris', 'Grey robot', 'Robô cinza'), color: RP_COL.b, face: 'art/duel/grey.webp' };
     replay({ cells: k.cells, log: r.log, gold: r.gold, score: [r.a, r.b], title: (k.names && k.names[0]) || T('Manzana ', 'Block ') + (k.i + 1),
-      a: { nick: T('Tu robot', 'Your robot'), color: '#3f8fc9', face: face() }, b, back: page });
+      a: { nick: T('Tu robot', 'Your robot'), color: RP_COL.a, face: face() }, b, back: page });
   }
 
   // this duel's guesses, for the results screen: «tu robot acertó 7 de 12»

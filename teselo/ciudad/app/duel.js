@@ -11,6 +11,13 @@
   const M = window.M;
   if (!M) { return; }
   const T = M.T, TAU = Math.PI * 2, NB = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  // the looks of the pages round a duel and of the robot's
+  (function looks() {
+    const l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = 'duel190.css';
+    if (document.head) { document.head.appendChild(l); }
+  })();
   // random numbers: Math.random, or during the seeded parts of the boss of the day one of its streams (same board, same
   // gold / ice / wind, same piece shapes for everybody that day)
   let RAND = Math.random;
@@ -30,15 +37,12 @@
     RAND = G.rs[s];
     try { return fn(); } finally { RAND = o; }
   }
-  // the game's own board (mundo.css tokens, look.js tiles): cream cells on teal-blue streets, my pieces in the mint /
-  // blue / teal pastels, the rival in its owner's colour, gold coins, white words outlined in ink
-  const PC = ['#5fd0b3', '#86a8d8', '#59c3e2'], ME_TAKE = '#e5b567', ME_GROW = '#2a9d84', ME_ARM = '#f5a01a', ME_TXT = '#c9f5e8', ME_BAR = '#5fd0b3';
-  const INK = '#24211d', INK_T = '#33302b', MUTE = '#5f5748', PANEL = '#fffaf0', RIM = '#d3c09a', GOLD_D = '#c87d0e', RED = '#e0533d', TEAL_D = '#17695a';
-  const GREY = '#a39e90', EMPTY = '#e8dcc4', BASE = '#2a5566', CHIP = '#6a4a33', CREAM = '#fffaf0', GOLD = '#ffd257', ICE = '#bfe3f2', HOT = '#ff8a5c', BOSS = '#7b6a48', STOP = '#5a5f5c', STONE = '#cbbd9f', STONE_D = '#8f8068';
+  // my pieces in the game's own tile colours, the rival's all in its owner's one colour; white words outlined in ink
+  const PC = ['#1fa99a', '#5590f0', '#eb9600', '#ef7444', '#9873ee', '#ec5a92', '#5aae3c'], ME_TAKE = '#f2b632', ME_GROW = '#1fa99a', ME_TXT = '#c9f5e8';
+  const INK = '#24211d', INK_B = '#4a2c17', GREY = '#8e99a9', EMPTY = '#e8dcc4', BASE = '#2a5566', CREAM = '#fffaf0', GOLD = '#ffd257', ICE = '#bfe3f2', HOT = '#ff8a5c', STONE = '#cbbd9f';
   const FONT = '"GK Fredoka",ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",Roboto,sans-serif';
-  const F14 = '600 14px ' + FONT, F16 = '600 16px ' + FONT, F18 = '600 18px ' + FONT, F22 = '600 22px ' + FONT, F30 = '600 30px ' + FONT, F56 = '600 56px ' + FONT;
   const BOMB = [[0, 0], [1, 0], [0, 1], [1, 1]];
-  const ROUNDS = 10, ROUNDS_FIRST = 6, ROUNDS_TAG = 7, GOLDEN_ROUNDS = 2, FLY_MS = 480, WIN_MS = 1000, LOSS_MS = 650;
+  const ROUNDS = 10, ROUNDS_FIRST = 6, ROUNDS_TAG = 7, GOLDEN_ROUNDS = 2, FLY_MS = 480, OPEN_MS = 220, WIN_MS = 1000, LOSS_MS = 650;
   // the director: sv.duel.d3 is how well the rivals of this player play, 0 to 3 (strength() says what a number means). It goes
   // up after a win and down after a loss, the loss further, so it settles where the player wins dirTarget() of his duels.
   // d2, the pace of the 60 s duels until 1.7.0, is not carried over: speed says nothing about how somebody thinks
@@ -70,8 +74,7 @@
     try { B.haptic(p); } catch (e) { M.report('haptic', e); }
   }
   const BUZZ_LINE = [14, 40, 22], BUZZ_WIN = [18, 45, 18, 45, 26, 70, 60];
-  const DK = {}, LT = {};
-  const dk = (c) => DK[c] || (DK[c] = M.shade(c, 0.62));
+  const LT = {};
   const lt = (c) => LT[c] || (LT[c] = M.shade(c, 1.25));
 
   // the safe areas (a notch, the gesture bar), read once per duel from a probe styled in mundo.css (S4 fence)
@@ -123,7 +126,13 @@
     }
     return c.map((p) => [p[0] - a, p[1] - b]);
   }
-  const rivalCol = () => (G.opp && G.opp.color) || GREY;
+  const rivalCol = () => G.rcol;
+  function colourOf(opp) { return opp.kind !== 'grey' && /^#[\da-f]{6}$/i.test(opp.color || '') ? opp.color : GREY; }
+  // my colours in this duel: the ones nobody can take for the rival's
+  function apart(a, b) {
+    const x = Number.parseInt(a.slice(1), 16), y = Number.parseInt(b.slice(1), 16), d = (s) => ((x >> s) & 255) - ((y >> s) & 255);
+    return Math.hypot(d(16), d(8), d(0)) > 95;
+  }
   function freeCount() {
     let nf = 0;
     for (let z = 0; z < G.n; z++) {
@@ -153,7 +162,7 @@
     const nf = freeCount();
     if (!nf) { return null; }
     const any = !!G.rs, st = G.cells[any ? rnd(G.n) : G.tmp[rnd(nf)]], len = G.sizes[(G.dealt[who] - 1) % G.sizes.length];   // seeded: the shape never depends on the board
-    return mk(norm(grow(st, len, any)), who === 1 ? PC[rnd(PC.length)] : rivalCol());
+    return mk(norm(grow(st, len, any)), who === 1 ? G.mine[rnd(G.mine.length)] : rivalCol());
   }
   const deal = (who) => seeded(who, () => dealRaw(who));
   // both sides get pieces of the same sizes in the same order: nobody wins because of bigger pieces
@@ -166,7 +175,7 @@
     let q = p;
     for (let t = 0; t < 12 && !(q && anyFit(q, who)); t++) { q = deal(who); }
     if (q && anyFit(q, who)) { return q; }
-    q = mk([[0, 0]], who === 1 ? PC[0] : rivalCol());
+    q = mk([[0, 0]], who === 1 ? G.mine[0] : rivalCol());
     return anyFit(q, who) ? q : null;
   }
   // can piece p go with its corner at (i, j) for side who? A scratch record, nothing allocated
@@ -383,8 +392,12 @@
       const v = value(z);
       if (G.s[z] === 1) { a += v; } else if (G.s[z] === 2) { b += v; } else { e++; }
     }
-    if (a !== G.a) { G.ta = String(a); }
-    if (b !== G.b) { G.tb = String(b); }
+    if (a !== G.a || b !== G.b) {   // the numbers on screen go up (or down) to it
+      const now = performance.now(), c = G.cnt;
+      countUp(now);
+      c.t = now; c.a = G.va; c.b = G.vb;
+      awake(c.d + 60);
+    }
     G.a = a;
     G.b = b;
     G.e = e;
@@ -396,13 +409,14 @@
     G.lead = who;
     if (!was || was === who || G.over || G.round < 2 || now - G.leadAt < 6000) { return; }
     G.leadAt = now;
-    if (who === 1) { float(T('¡Vas por delante!', 'You take the lead!', 'Você está na frente!'), M.W / 2, G.Z.y + 6, ME_TXT, true); } else { float(T('El rival va ganando', 'The rival is ahead', 'O rival está na frente'), M.W / 2, G.Z.y + 6, HOT); }
+    if (now < G.note.t + G.note.ms) { return; }   // never over news that has not been read
+    if (who === 1) { note(T('¡Vas por delante!', 'You take the lead!', 'Você está na frente!'), ME_TXT); } else { note(T('El rival va ganando', 'The rival is ahead', 'O rival está na frente'), HOT); }
   }
 
   // ---------------- juice: floating words and flying squares, fixed pools ----------------
   const FL = [], FY = [];
-  for (let k = 0; k < 8; k++) { FL.push({ t: -1, ms: 1000, x: 0, y: 0, s: '', col: CREAM, big: false }); }
-  for (let k = 0; k < 48; k++) { FY.push({ t: -1, x0: 0, y0: 0, side: 1, col: CREAM }); }
+  for (let k = 0; k < 8; k++) { FL.push({ t: -1, ms: 1000, x: 0, y: 0, s: '', pts: '', col: CREAM, big: false }); }
+  for (let k = 0; k < 48; k++) { FY.push({ t: -1, x0: 0, y0: 0, side: 1, col: CREAM, bot: false }); }
   function oldest(pool) {
     let f = pool[0];
     for (const q of pool) {
@@ -410,13 +424,14 @@
     }
     return f;
   }
-  function float(s, x, y, col, big) {
-    const f = oldest(FL), now = performance.now();
+  // pts: its points, a line under it
+  function float(s, x, y, col, big, pts) {
+    const f = oldest(FL), now = performance.now(), own = pts ? 70 : 36;
     let yy = y;   // two words at once never sit on each other: the new one goes under
     for (let t = 0; t < FL.length; t++) {
       for (const o of FL) {
-        const oy = o.y - (now - o.t) * 44 / o.ms;
-        if (o !== f && o.t > 0 && now - o.t < o.ms * 0.9 && Math.abs(oy - yy) < 32) { yy = oy + 34; }
+        const oy = o.y - (now - o.t) * 34 / o.ms, gap = o.pts ? 74 : 38;
+        if (o !== f && o.t > 0 && now - o.t < o.ms * 0.9 && oy - yy < own && yy - oy < gap) { yy = oy + gap; }
       }
     }
     f.t = now;
@@ -426,6 +441,14 @@
     f.s = s;
     f.col = col || CREAM;
     f.big = !!big;
+    f.pts = pts || '';
+    awake(f.ms + 40);
+  }
+  // news in a sentence: one line on a plate at the board's lower edge
+  function note(s, col) {
+    const n = G.note;
+    n.s = s; n.col = col || CREAM; n.t = performance.now(); n.ms = Math.max(1600, 800 + 45 * s.length);
+    awake(n.ms + 40);
   }
   function flyer(z, side, t) {
     const f = oldest(FY), c = G.cells[z], Z = G.Z;
@@ -434,6 +457,7 @@
     f.y0 = Z.y + (c[1] + 0.5) * Z.h;
     f.side = side;
     f.col = G.col[z];
+    f.bot = G.s[z] === 2;
   }
   function cellXY(i, j) { const Z = G.Z; return [Z.x + (i + 0.5) * Z.w, Z.y + (j + 0.5) * Z.h]; }
 
@@ -533,6 +557,7 @@
       G.clr[z] = 0;
       G.wv[z] = sweptAt(z);
       G.wc[z] = G.col[z];
+      G.ws[z] = G.s[z];
       if (G.s[z]) {
         G.bank[who] += value(z) * k2;
         flyer(z, who, G.wv[z]);
@@ -554,7 +579,13 @@
 
   // a rule just did something: its picture under the clock swells for a moment, so the eye learns which picture does what
   const FIRE = {}, FIRE_MS = 500;
-  function fire(id, now) { if (has(id)) { FIRE[id] = now; } }
+  // the first time a rule of this duel does something, its line is said too (help)
+  function fire(id, now) {
+    if (!has(id)) { return; }
+    FIRE[id] = now;
+    awake(FIRE_MS + 60);
+    if (G.tell.includes(id) && !G.said['h' + id]) { G.said['h' + id] = 1; help(id, now + 1200); }
+  }
   function swell(id, now) {
     const u = (now - (FIRE[id] || -1e9)) / FIRE_MS;
     return u >= 0 && u < 1 ? 1 + 0.55 * Math.sin(u * Math.PI) : 1;
@@ -589,13 +620,10 @@
   }
   // the hand let go here: how far the piece is from its place, on the screen
   function liftFrom(x, y, p, i, j) {
-    const Z = G.Z, P = G.press;
+    const Z = G.Z;
     LIFT.ms = CALM ? 0 : DROP_MS;
     LIFT.x = x - Z.x - (i + p.w / 2) * Z.w;
     LIFT.y = y - Z.y - (j + p.h / 2) * Z.h;
-    P.t = performance.now();
-    P.x = x - LIFT.x;
-    P.y = y - LIFT.y;
   }
   // ---------------- a placement ----------------
   const PUT = { took: 0, gold: 0, cracked: 0, cleared: 0, stole: 0, m: 0, tower: 0, i: 0, j: 0 };
@@ -613,6 +641,7 @@
       G.brk[z] = G.crk[z];
       G.pop[z] = now;
       G.wc[z] = p.col;
+      G.ws[z] = who;
       weigh(z, p, PUT.i, PUT.j);
       PUT.cracked++;
       PUT.tower += G.tw[z];
@@ -643,7 +672,7 @@
   }
   // gene surround: a rival square whose neighbours are all mine (two at least) turns mine
   function surround(who, now) {
-    const tc = who === 1 ? ME_TAKE : lt(rivalCol());
+    const tc = who === 1 ? ME_TAKE : rivalCol();
     for (let z = 0; z < G.n; z++) {
       if (G.s[z] === 3 - who && surrounded(z, who)) {
         take(z, who, now + 90, tc);
@@ -652,10 +681,9 @@
       }
     }
   }
-  function lineWord(lines, cb, bonus) {
-    if (cb >= 2) { return T('Combo ×', 'Combo ×') + cb + '  +' + bonus; }
-    if (lines > 1) { return T('¡Doble línea! +', 'Double line! +') + bonus; }
-    return T('¡Línea! +', 'Line! +') + bonus;
+  function lineWord(lines, cb) {
+    if (cb >= 2) { return T('¡Combo ×', 'Combo ×', 'Combo ×') + cb + '!'; }
+    return lines > 1 ? T('¡Doble línea!', 'Double line!', 'Linha dupla!') : T('¡Línea!', 'Line!', 'Linha!');
   }
   // the closer gets the whole line (won) and 2 points a line × the combo (its pieces in a row that complete one)
   function afterLines(who, lines, won, now, xy) {
@@ -664,23 +692,23 @@
     G.ln[who] += lines;
     const cb = G.combo[who], bonus = 2 * lines * cb;
     G.bank[who] += bonus;
-    float(lineWord(lines, cb, won + bonus), xy[0], xy[1] - 10, who === 1 ? GOLD : lt(rivalCol()), who === 1 && (cb >= 2 || lines > 1));   // the rival's words stay small
+    float(lineWord(lines, cb), xy[0], xy[1] - 10, who === 1 ? GOLD : lt(rivalCol()), who === 1 && (cb >= 2 || lines > 1), '+' + (won + bonus));   // the rival's words stay small
     sfx('clear', lines, cb);
     if (who === 1) { buzz(cb >= 2 || lines > 1 ? BUZZ_LINE : 12); }
     if (cb < 2 && lines < 2) { return; }
-    if (who === 1) { fever(xy); }
+    if (who === 1) { fever(); }
     if (has('double')) {
       G.combo[who] = 0;
-      doubleTurn(who, now, xy);
+      doubleTurn(who, now);
     }
   }
   // two pieces in a row that complete a line (or two lines with one piece): my next two pieces count double
   const FEVER_N = 2;
-  function fever(xy) {
+  function fever() {
     if (G.left <= 1 && !G.tag) { return; }   // no piece left to count double
     G.fever = FEVER_N;
     G.fevers++;
-    float(T('Tus 2 próximas piezas valen doble', 'Your next 2 pieces count double', 'Suas 2 próximas peças valem o dobro'), M.W / 2, xy[1] + 40, HOT, true);
+    note(T('Tus 2 próximas piezas valen doble', 'Your next 2 pieces count double', 'Suas 2 próximas peças valem o dobro'), GOLD);
     sfx('powerup');
   }
   function crackWord(who, xy) {
@@ -689,7 +717,7 @@
     if (who !== 1) { return; }
     if (tower && !G.towSaid) {
       G.towSaid = true;
-      float(T('Pon otra pieza en la torre', 'Put another piece on the tower', 'Coloque outra peça na torre'), xy[0], xy[1] + 16, STONE);
+      note(T('Pon otra pieza en la torre', 'Put another piece on the tower', 'Coloque outra peça na torre'), STONE);
     } else if (!tower && !G.iceSaid) {
       G.iceSaid = true;
       float(T('Hielo roto', 'Ice cracked'), xy[0], xy[1] + 16, ICE);
@@ -715,6 +743,7 @@
   }
   function put(p, i, j, who, now) {
     G.puts++;
+    awake(LIFT.ms + 1400);   // the fall, the squash, the sweep and the squares on their way to the score
     PUT.cracked = 0;
     PUT.tower = 0;
     PUT.cleared = 0;
@@ -741,15 +770,15 @@
     if (!G.e) { finish(now); }
   }
   // gene double: two pieces in a row that complete a line -> the rival misses its next turn; the rival's: it places one more now
-  function doubleTurn(who, now, xy) {
+  function doubleTurn(who, now) {
     if (who === 1 && noMoreTurns()) { return; }
     fire('double', now);
     if (who === 1) {
       G.skip++;
-      float(T('¡El rival pierde un turno!', 'The rival misses a turn!', 'O rival perde um turno!'), xy[0], xy[1] + 22, GOLD, true);
+      note(T('¡El rival pierde un turno!', 'The rival misses a turn!', 'O rival perde um turno!'), GOLD);
     } else {
       G.togo++;
-      float(T('El rival juega dos veces', 'The rival plays twice', 'O rival joga duas vezes'), xy[0], xy[1] + 22, CREAM);
+      note(T('El rival juega dos veces', 'The rival plays twice', 'O rival joga duas vezes'), HOT);
     }
     sfx('zap');
   }
@@ -816,12 +845,14 @@
     }
     if (!q) { return null; }
     if (tired > 0) { G.eased++; }
-    G.rh[G.rh.indexOf(q.p)] = deal(2);
+    G.from = G.rh.indexOf(q.p);
+    G.rh[G.from] = deal(2);
     return q;
   }
   function rivalMove(now) {
     let q = mirrorMove();
     const mirror = !!q;
+    G.from = 0;
     if (!q) { q = ownMove(); }
     if (!q) { G.togo = 0; turnOf(1, now); return; }   // nothing goes anywhere: its turn passes
     let wi = q.i, wj = q.j;
@@ -830,16 +861,21 @@
       if (fits(q.p, q.i + G.wind[0], q.j + G.wind[1], 2)) { wi = q.i + G.wind[0]; wj = q.j + G.wind[1]; }
     }
     const Z = G.Z;
-    G.rmv = { q, wi, wj, mirror, t: now, d: 700, x0: G.rarm.x, y0: G.rarm.y,
+    G.rmv = { q, wi, wj, mirror, t: now, d: 700, x0: heldX(G.from, 2), y0: heldY(),
       x1: Z.x + (q.i + q.p.w / 2) * Z.w, y1: Z.y + (q.j + q.p.h / 2) * Z.h, x2: Z.x + (wi + q.p.w / 2) * Z.w, y2: Z.y + (wj + q.p.h / 2) * Z.h };
+  }
+  function laid(p, i, j, x, y, now) {
+    leave(G.gone[2], x, y, p, now);
+    G.last2 = { t: now, c: p.bomb ? [] : p.c.map((c) => [c[0] + i, c[1] + j]) };
+    put(p, i, j, 2, now);
   }
   function rivalLand(now) {
     const m = G.rmv, q = m.q;
     G.rmv = null;
     if (fits(q.p, m.wi, m.wj, 2)) {
       if (m.mirror) { fire('mirror', now); ruleWord('mirror', T('El rival te copia', 'The rival copies you', 'O rival copia você'), cellXY(m.wi + q.p.w / 2 - 0.5, m.wj + q.p.h / 2 - 0.5), 2); }
-      put(q.p, m.wi, m.wj, 2, now);
-    } else if (fits(q.p, q.i, q.j, 2)) { put(q.p, q.i, q.j, 2, now); }
+      laid(q.p, m.wi, m.wj, m.x2, m.y2, now);
+    } else if (fits(q.p, q.i, q.j, 2)) { laid(q.p, q.i, q.j, m.x1, m.y1, now); }
     if (G.over) { return; }
     G.togo--;
     if (G.togo > 0) { G.next = now + 550; } else { turnOf(1, now); }
@@ -883,13 +919,13 @@
   }
 
   // ---------------- tag team: my robot (level 3+) plays with me against another player's robot: after each of my pieces it
-  // places one from its own two-piece tray (top left) for my side; the rival places two a turn, the win ×1.5 ----------------
+  // places one from its own two pieces (under my face) for my side; the rival places two a turn, the win ×1.5 ----------------
   function robotLvl() {
     try { return M.robot && M.robot.lvl ? Number(M.robot.lvl()) || 0 : 0; } catch (e) { M.report('robot.lvl', e); return 0; }
   }
   function tagOK(o, ftue) { return !ftue && o.kind === 'robot' && !o.practice && !!(M.robot && M.robot.choose) && robotLvl() >= TAG_LVL; }
   function setTag(on) {
-    G.tag = on ? { hand: [deal(1), deal(1)], mv: null, next: 0, go: false, x: 70, y: restY(), n: 0 } : null;
+    G.tag = on ? { hand: [deal(1), deal(1)], mv: null, next: 0, go: false, x: heldX(0, 1), y: heldY(), n: 0 } : null;
     SD.tag = !!on;
     if (G.who === 2) { G.togo = on ? 2 : 1; }
     setRounds(on ? ROUNDS_TAG : ROUNDS);
@@ -901,14 +937,16 @@
     const q = robotMove(t.hand);
     if (!q) { t.go = false; endRound(now); return; }
     const Z = G.Z;
-    t.hand[t.hand.indexOf(q.p)] = deal(1);
-    t.mv = { q, t: now, d: 460, x0: t.x, y0: t.y, x1: Z.x + (q.i + q.p.w / 2) * Z.w, y1: Z.y + (q.j + q.p.h / 2) * Z.h };
+    const from = t.hand.indexOf(q.p);
+    t.hand[from] = deal(1);
+    t.mv = { q, t: now, d: 460, x0: heldX(from, 1), y0: heldY(), x1: Z.x + (q.i + q.p.w / 2) * Z.w, y1: Z.y + (q.j + q.p.h / 2) * Z.h };
   }
   function tagTick(now) {
     const t = G.tag;
     if (!t || !t.go) { return; }
     if (t.mv && now - t.mv.t > t.mv.d) {
       const q = t.mv.q;
+      leave(G.gone[1], t.mv.x1, t.mv.y1, q.p, now);
       t.mv = null;
       t.go = false;
       if (fits(q.p, q.i, q.j, 1)) { t.n++; put(q.p, q.i, q.j, 1, now); }
@@ -917,13 +955,12 @@
     }
     if (!t.mv && now > t.next) { tagMove(now); }
   }
-  // the toggle, bottom left, until the first piece lands; my robot's choice is remembered (sv.duel.tag)
-  function tagRect() { return { x: 12, y: restY() + 22, w: 132, h: 38 }; }   // where its tray will rest (top left)
+  // the toggle, under my side of the scores, until the first piece lands; my robot's choice is remembered (sv.duel.tag)
+  function tagRect() { return { x: LY.x + 14, y: LY.ry + 6, w: 158, h: LY.rh }; }   // where its pieces will be
   const tagOpen = () => G.tagOK && !G.puts && !G.over;
   function inTag(e) {
     if (!tagOpen()) { return false; }
-    const r = tagRect();
-    return e.clientX >= r.x && e.clientX <= r.x + r.w && e.clientY >= r.y && e.clientY <= r.y + r.h;
+    return inRect(e, tagRect(), 8);
   }
 
   // ---------------- the hand ----------------
@@ -935,13 +972,11 @@
       if (!p || !busy(p)) { G.hand[k] = fitted(p, 1); }
     }
   }
-  const slotX = (k) => M.W * (k + 0.5) / G.R.hand;
-  // the first duel's words go under the tray, clear of its tallest piece and of the hand; where a navigation bar leaves no
-  // room for that, the tray sits a little higher
-  const hintY = () => Math.min(M.H * 0.93, M.H - SAB - 16);
-  const slotY = () => (G && G.ftue ? Math.min(M.H * 0.815, hintY() - 15 - Math.max(M.H * TRAY_H / 2, 42)) : Math.min(M.H * 0.815, M.H - SAB - 60 - M.H * TRAY_H / 2));   // on a short screen the pieces stay above the row of helpers
-  const TRAY_H = 0.15;   // the tallest a tray piece is drawn, of the screen
-  const trayScale = (p, Z) => Math.min(0.7, M.W / G.R.hand * 0.8 / (p.w * Z.w), M.H * TRAY_H / (p.h * Z.h));
+  const padW = () => (LY.w - 36) / G.R.hand;
+  const slotX = (k) => LY.x + 18 + padW() * (k + 0.5);
+  const slotY = () => LY.ty + LY.th / 2;
+  const hintY = () => LY.fy + LY.fh / 2 - 6;   // the first duel's words stand in the place of the helpers
+  const trayScale = (p, Z) => Math.min(0.72, (padW() - 16) / (p.w * Z.w), (LY.th - 30) / (p.h * Z.h));
   // FTUE: where the hand shows the drag (the best spot for one piece of the tray)
   function hintFor() {
     const o = options(G.hand, 1, 60), q = o.length ? greyPick(o, 1, GW) : null;
@@ -949,23 +984,6 @@
   }
 
   // ---------------- start ----------------
-  // world -> screen into out (core's Pin allocates nothing; P is the fallback)
-  function proj(x, y, out) {
-    if (M.Pin) { return M.Pin(x, y, 0, out); }
-    const p = M.P(x, y, 0);
-    out[0] = p[0];
-    out[1] = p[1];
-    return out;
-  }
-  const PA = [0, 0], PB = [0, 0];
-  function geo() {
-    const k = G.k, a = proj(k.x0, k.y0, PA), b = proj(k.x1, k.y1, PB), Z = G.Z;
-    Z.x = a[0];
-    Z.y = a[1];
-    Z.w = (b[0] - a[0]) / G.nx;
-    Z.h = (b[1] - a[1]) / G.ny;
-    return Z;
-  }
   function genesOf(k, R, ftue, boss, jefe) {
     if (ftue) { return []; }
     const known = M.rules && M.rules.GENES;
@@ -983,24 +1001,25 @@
     return { nx, ny, id, rowOK, colOK };
   }
   function state(k, opp, on, R, ftue, boss) {
-    const n = k.cells.length, gr = grid(k);
+    const n = k.cells.length, gr = grid(k), rcol = colourOf(opp);
     return {
       k, opp, n, cells: k.cells, on, ftue, boss, ...gr,
       R: { min: ftue ? 2 : R.min, max: ftue ? 4 : R.max, hand: ftue ? 3 : R.hand, riv: R.riv || 1 },
       rule: { ...R, on: [...on] },
       s: new Uint8Array(n), col: new Array(n).fill(EMPTY), pop: new Float64Array(n), crk: new Float64Array(n), brk: new Float64Array(n), fall: new Float32Array(n), ox: new Float32Array(n), oy: new Float32Array(n), mx: new Float32Array(n), by: new Float32Array(n), wt: new Float32Array(n), late: new Int16Array(n),
-      press: { t: -1e9, x: 0, y: 0 }, ease: 0, eased: 0, tire: 0, said: {}, ln: [0, 0, 0],
+      rcol, me: apart(ME_VS, rcol) ? ME_VS : '#3f7fe0', mine: PC.filter((p) => apart(p, rcol)), rel: worn(), ws: new Uint8Array(n), note: { t: -1e9, ms: 1, s: '', col: CREAM }, cnt: { t: 0, d: 700, a: 0, b: 0 }, va: 0, vb: 0, seen: [], born: [], from: 0, live: 0, rest: false,
+      gone: [null, { t: -1e9, x: 0, y: 0 }, { t: -1e9, x: 0, y: 0 }], last2: { t: 0, c: [] }, names: null, stage: null, sign: null, wait: false, warm: 0, card: null, prize: 0, risen: false, shownN: 0, ease: 0, eased: 0, tire: 0, said: {}, ln: [0, 0, 0],
       gold: new Uint8Array(n), ice: new Uint8Array(n), tw: new Uint8Array(n), mods: [], towSaid: false,
-      fever: 0, fevers: 0, lead: 0, leadAt: -1e9, ko: false, hold: 0, introTo: 1e12, shown: false, wv: new Float64Array(n).fill(-1e9), wc: new Array(n).fill(EMPTY), cardAt: 0, cardMs: 0, tell: [], help: '', helpTo: 0, paid2: 0, ahead: false, gd: 1e9, gs: '', fresh: 0, back: null, ot: false, stars: 0, starNew: false, puts: 0, tagOK: false, used: {}, adBoost: false, run: 0, mult: 1, multS: '', runS: '', bonusParts: [], autoAt: 0, autoN: 0, tag: null, street: 0, x2: new Uint8Array(n), tmp: new Int16Array(n), clr: new Uint8Array(n),
+      fever: 0, fevers: 0, lead: 0, leadAt: -1e9, ko: false, hold: 0, introTo: 1e12, shown: false, wv: new Float64Array(n).fill(-1e9), wc: new Array(n).fill(EMPTY), cardAt: 0, cardMs: 0, tell: [], help: '', helpTo: 0, paid2: 0, ahead: false, back: null, ot: false, stars: 0, starNew: false, puts: 0, tagOK: false, used: {}, adBoost: false, run: 0, mult: 1, bonusParts: [], autoAt: 0, autoN: 0, tag: null, street: 0, x2: new Uint8Array(n), tmp: new Int16Array(n), clr: new Uint8Array(n),
       rt: new Uint8Array(gr.ny), ct: new Uint8Array(gr.nx), xs: new Int16Array(n + 8), ys: new Int16Array(n + 8),
-      bank: [0, 0, 0], a: 0, b: 0, e: n, ta: '0', tb: '0', ua: 0.5, pa: 0, pb: 0,
+      bank: [0, 0, 0], a: 0, b: 0, e: n, pa: 0, pb: 0,
       dealt: [0, 0, 0], combo: [0, 0, 0], hand: [], mq: null,
       time: 60, el: 0, sizes: [], total: 0, left: 0, round: 0, who: 0, togo: 0, skip: 0, solo: false, turnAt: 0, endAt: 0, pend: null, more: null, headN: 0, rh: [], hold2: 1, tact: 0, dir0: 0, thV: 0, thKey: -1, thN: 0, thr: new Uint8Array(gr.ny), thc: new Uint8Array(gr.nx), over: false, ready: false, res: null, sent: false, cont: 0, placed: 0, secs: 0,
       next: 0, last: 0, golden: false, gap: null,
-      auto: false, mv: null, rmv: null, dirty: true, hint: null, iceSaid: false, leftS: '',
+      auto: false, mv: null, rmv: null, dirty: true, hint: null, iceSaid: false,
       arm: { x: M.W * 0.1, y: M.H * 0.7 }, rarm: { x: M.W * 0.86, y: M.H * 0.15 }, Z: { x: 0, y: 0, w: 1, h: 1 }, al: 1,
-      fp: null, fpKey: Number.NaN, t0: performance.now(), wind: null, gust: false, gustT: -1e9, cl: null,
-      gw: opp.w && opp.w.length >= 6 && opp.kind !== 'robot' ? opp.w : GW, rname: '', rnameW: 0, rface: null, mface: null, chip: false, chipS: '',
+      t0: performance.now(), wind: null, gust: false, gustT: -1e9, cl: null,
+      gw: opp.w && opp.w.length >= 6 && opp.kind !== 'robot' ? opp.w : GW, rface: null, mface: null, chip: false,
       has: (g) => on.includes(g), at: (i, j) => at(i, j), options: (hand, who, max) => options(hand, who, max),
     };
   }
@@ -1115,8 +1134,6 @@
     if (gr) { out.push(gr); }
   }
   const MODS = {
-    turns: [T('Por turnos', 'Turn by turn', 'Por turnos'), T('Primero pone el rival, luego tú. Sin prisa', 'The rival places first, then you. No hurry', 'Primeiro o rival, depois você. Sem pressa')],
-    close: [T('Completa filas y columnas', 'Complete rows and columns', 'Complete filas e colunas'), T('Quien la completa gana todas sus casillas', 'Whoever completes one wins all its squares', 'Quem completa ganha todas as casas')],
     lm: [T('Monumento', 'Landmark'), T('Sus casillas valen ×3', 'Its squares are worth ×3')],
     tall: [T('Torres', 'Towers'), T('Cada torre necesita dos piezas', 'Each tower needs two pieces', 'Cada torre precisa de duas peças')],
     old: [T('Casco antiguo', 'Old town'), T('Piezas pequeñas', 'Small pieces')],
@@ -1164,13 +1181,14 @@
     return mine.length;
   }
   // ---- faces (art/robots/<name>.webp): a player's robot shows its face (robot.js M.robot.face), a landmark the boss
-  // face; grey has none, it is the machine. Loaded once, drawn only when ready (never waited on) ----
+  // face; grey its own. Loaded once, drawn only when ready (never waited on) ----
   const FACES = {};
   function faceImg(path) {
     if (!path) { return null; }
     if (!FACES[path]) {
       FACES[path] = new Image();
       FACES[path].decoding = 'async';
+      FACES[path].onload = () => { if (G) { M.kick(); } };   // a duel at rest is drawn once more
       FACES[path].src = path;
     }
     const im = FACES[path];
@@ -1185,7 +1203,9 @@
   }
   function faceSrc(opp, boss) {
     if (boss) { return 'art/robots/boss.webp'; }
-    if (opp.kind !== 'robot') { return null; }
+    if (opp.kind === 'guardian') { return 'art/robots/shield.webp'; }
+    if (opp.kind !== 'robot') { return 'art/duel/grey.webp'; }
+    if (opp.practice) { return myFace() || 'art/robots/calm.webp'; }   // my own robot, with its own face
     return robotFace(opp) || facePath(opp.face) || 'art/robots/calm.webp';
   }
   function myFace() { return M.robot && M.robot.face ? robotFace() : null; }
@@ -1203,13 +1223,15 @@
     if (G.ftue) { begin(now); } else { G.hold = G.introTo; }
     M.kick();
   }
-  // the rival waits for the first touch: the time to read the card
+  // the rival waits for the first touch: the time to look at the card
   function introMs() {
-    if (G.fresh) { return Math.min(6500, 1800 + 1400 * G.fresh); }
-    return G.tagOK ? 2500 : 1200;
+    const n = rulesNow().length;
+    if (!n && !G.prize) { return 700; }
+    return 1700 + 450 * n + (introNote() ? 700 : 0);
   }
   function begin(now) {
     G.hold = 0;
+    G.introTo = Math.min(G.introTo, now + 200);   // the card goes
     G.last = now;
     if ((G.tag || G.auto) && M.robot && M.robot.owns && M.robot.owns('first')) { headStart(1, 2); score(); }
     turnOf(G.ftue ? 1 : 2, now);   // the very first duel starts with the player's own piece
@@ -1218,7 +1240,6 @@
   function setLeft(n) {
     G.left = n;
     G.time = 60 * Math.max(0, n) / Math.max(1, G.total);   // the measure robot.js and music.js read: 60 at the start, 0 at the end
-    G.leftS = String(Math.max(0, n));
   }
 
   // ---------------- turns ----------------
@@ -1226,6 +1247,7 @@
     if (!G || G.over) { return; }
     G.turnAt = now;
     G.thV++;
+    awake(700);
     if (who === 2 && (G.solo || G.skip > 0)) {
       if (!G.solo) { G.skip--; }
       turnOf(1, now);
@@ -1235,29 +1257,32 @@
     if (who === 2) {
       G.togo = G.tag ? 2 : 1;
       G.next = now + 450;
-      if (G.wind && (G.round + 1) % 3 === 0) { G.gust = true; G.gustT = now; fire('wind', now); sfx('whoosh'); }
+      if (G.wind && (G.round + 1) % 3 === 0) { G.gust = true; G.gustT = now; awake(GUST_MS + 60); fire('wind', now); sfx('whoosh'); }
       return;
     }
     G.autoAt = 0;
     refill();
     if (!G.hand.some(Boolean)) {   // no square left where anything goes: my turn passes
-      float(T('No te cabe ninguna pieza', 'None of your pieces fit', 'Nenhuma peça sua cabe'), M.W / 2, G.Z.y + G.Z.h * G.ny / 2, CREAM);
+      note(T('No te cabe ninguna pieza', 'None of your pieces fit', 'Nenhuma peça sua cabe'), CREAM);
       afterMine(now);
       return;
     }
-    turnWord();
+    turnWord(now);
     if (G.pend) { landPend(now); }
   }
-  // the first duels say whose turn it is; the last piece says how far the block is (a near miss is the reason to try again)
-  function turnWord() {
-    const y = G.Z.y + G.Z.h * G.ny + 26, d = G.b - G.a;
+  // the last piece says how far the block is (a near miss is the reason to try again); at my first turn, a rule that never
+  // does anything by itself is said
+  const QUIET = ['fog', 'lm', 'old', 'big'];
+  function turnWord(now) {
+    const n = G.b - G.a + 1;
     if (G.left === 1 && !G.ftue && G.round) {
-      if (d >= 0) {
-        const n = d + 1;
-        float(n === 1 ? T('Última pieza: te falta 1 punto', 'Last piece: you need 1 point', 'Última peça: falta 1 ponto')
-          : T('Última pieza: te faltan ' + n + ' puntos', 'Last piece: you need ' + n + ' points', 'Última peça: faltam ' + n + ' pontos'), M.W / 2, y, HOT, true);
-      } else { float(T('Última pieza: vas ganando', 'Last piece: you are winning', 'Última peça: você está ganhando'), M.W / 2, y, ME_TXT, true); }
-    } else if (SD.win + SD.lose < 3 && G.round < 3 && G.puts) { float(T('Te toca', 'Your turn', 'Sua vez'), M.W / 2, y, CREAM); }
+      if (n > 0) {
+        note(n === 1 ? T('Última pieza: te falta 1 punto', 'Last piece: you need 1 point', 'Última peça: falta 1 ponto')
+          : T('Última pieza: te faltan ' + n + ' puntos', 'Last piece: you need ' + n + ' points', 'Última peça: faltam ' + n + ' pontos'), HOT);
+      } else { note(T('Última pieza: vas ganando', 'Last piece: you are winning', 'Última peça: você está ganhando'), ME_TXT); }
+    }
+    const id = G.round || G.said.quiet ? '' : QUIET.find((q) => G.tell.includes(q));
+    if (id) { G.said.quiet = 1; help(id, now + 400); }
   }
   // my piece is down: my robot's next in a tag duel, else the round is over
   function afterMine(now) {
@@ -1277,7 +1302,7 @@
     if (has('golden') && G.left === GOLDEN_ROUNDS && !G.golden) {
       G.golden = true;
       fire('golden', now);
-      float(T('Las 2 últimas piezas valen doble', 'The last 2 pieces count double', 'As 2 últimas peças valem o dobro'), M.W / 2, G.Z.y + G.Z.h * G.ny / 2, GOLD, true);
+      note(T('Las 2 últimas piezas valen doble', 'The last 2 pieces count double', 'As 2 últimas peças valem o dobro'), GOLD);
       sfx('powerup');
     }
     G.dirty = true;
@@ -1317,11 +1342,10 @@
     for (let i = 0; i < G.hold2; i++) { G.rh.push(deal(2)); }
     G.tagOK = tagOK(o, ftue);
     if (G.tagOK && SD.tag !== false) { setTag(true); }
-    G.tell = (ftue ? [] : ['turns', 'close', ...G.on, ...G.mods]).filter((g) => !known(g)).slice(0, TELL_MAX);
-    G.fresh = G.tell.length;
+    G.tell = (ftue ? [] : [...G.on, ...G.mods]).filter((g) => !known(g)).slice(0, TELL_MAX);
   }
-  // a rule is explained on the card of two duels, three rules a card at most (the others wait for the next duel: five rows
-  // cannot be read in five seconds). A card closed at once counts a quarter. A tap on its picture says it again
+  // a rule is new for two duels, three rules a duel at most: its picture is on the card and its line comes the first time it
+  // does something. A card closed at once counts a quarter. A tap on its picture says it again
   const TELL_MAX = 3, READ_MS = 1500;
   if (!SD.seen || typeof SD.seen !== 'object') { SD.seen = {}; }
   const known = (g) => (SD.seen[g] || 0) >= 2;
@@ -1347,9 +1371,11 @@
     if (boss) { o.boss = true; }   // meta.js pays a landmark ×1.5
     if (RUN && RUN.ks[RUN.i] !== k) { runStop(); }   // another duel from the map: the run is over
     const jefe = !ftue && !!o.jefe;
-    G = state(k, o, genesOf(k, R, ftue, boss, jefe), R, ftue, boss);
-    setup(o, ftue, boss, jefe);
     drag = null;
+    keptTrim();
+    G = state(k, o, genesOf(k, R, ftue, boss, jefe), R, ftue, boss);
+    layout();
+    setup(o, ftue, boss, jefe);
     for (const f of FL) { f.t = -1; }
     for (const id of G.on) { FIRE[id] = -1e9; }
     for (const f of FY) { f.t = -1; }
@@ -1360,7 +1386,7 @@
     M.cur = k;
     M.go('duel');
     M.emit('duel:start', { k, opp: o });
-    M.fly(M.boardCam(k), () => arrive(k), atBoard(k) ? 60 : FLY_MS);
+    M.fly(M.boardCam(k), () => arrive(k), atBoard(k) ? 60 : OPEN_MS);
   }
 
   // ---------------- each frame ----------------
@@ -1371,6 +1397,7 @@
   function myTick(now) {
     if (G.mv && now - G.mv.t > G.mv.d) {
       const q = G.mv.q;
+      leave(G.gone[1], G.mv.x1, G.mv.y1, q.p, now);
       G.mv = null;
       if (fits(q.p, q.i, q.j, 1)) {
         G.hand[G.hand.indexOf(q.p)] = null;
@@ -1401,18 +1428,22 @@
     if (mineNow() && !drag && !G.mv && !G.pend && !G.hand.some(Boolean)) { turnOf(1, performance.now()); }   // nothing goes anywhere any more: my turn passes
   }
   const TICKS = [rivalTick, myTick, tagTick];
+  // -> does the duel need another frame (moving). While I think it does not: the next one comes with my touch
   function step(now) {
     if (!G) { return false; }
     if (M.scene !== 'duel') { return !!G.res && now - G.res.t < 2000; }   // a sheet over a running duel pauses it
+    if (G.warm < 16) { warm(); }
     if (!G.ready) { return true; }
-    if (G.over) { return now - G.res.t < 2000; }
+    if (G.over) { return now < G.live; }
     if (G.adWait && now - G.adWait < 12e4) { return true; }   // the 2 min: a video that never answers does not hold it for ever
-    if (now - G.last > 400) { shiftTimers(now - G.last - 100); G.last = now - 100; }   // away: every timer waits
+    if (!G.rest && now - G.last > 400) { shiftTimers(now - G.last - 100); G.last = now - 100; }   // away: every timer waits
     if (G.hold && waitTouch(now)) { return true; }
-    G.el += now - G.last;
+    G.el += Math.min(60000, now - G.last);   // at rest the time I think counts, the phone in a pocket does not
     G.last = now;
     runTicks(now);
-    return true;
+    const on = !!G && moving(now);
+    if (G) { G.rest = !on; }
+    return on;
   }
   function runTicks(now) {
     for (const f of TICKS) {
@@ -1431,7 +1462,7 @@
     G.solo = false;
     setLeft(1);
     G.golden = true;
-    float(T('Empate: una pieza más, vale doble', 'A draw: one more piece, it counts double', 'Empate: mais uma peça, vale o dobro'), M.W / 2, G.Z.y + G.Z.h * G.ny / 2, GOLD, true);
+    note(T('Empate: una pieza más, vale doble', 'A draw: one more piece, it counts double', 'Empate: mais uma peça, vale o dobro'), GOLD);
     sfx('powerup');
     turnOf(2, now);
     G.next = now + 1100;
@@ -1443,6 +1474,7 @@
     c.pj = c.j;
     c.mt = now;
     c.n++;
+    awake(520);
     c.dx = bounce(c.i, c.dx, c.w, G.nx);
     c.i = Math.max(0, Math.min(G.nx - c.w, c.i + c.dx));
     if (c.n % 3 === 0) {
@@ -1508,6 +1540,7 @@
     G.secs = Math.round(G.el / 1000);
     G.ko = won && G.a - G.b >= 20 && G.a >= G.b * 2.5;
     G.res = { t: now || performance.now(), won };
+    awake(2100);
     if (won && !G.opp.practice) { starsAt(); }
     G.dir0 = SD.d3;
     if (!G.practice && !G.ftue && !G.opp.jefe && !G.auto && !G.autoN) { SD.d3 = Math.max(0, Math.min(DMAX, SD.d3 + dirStep(won))); }   // ~62 % won
@@ -1541,10 +1574,13 @@
     G.best = Number(SD.best[key]) || 0;
     if (G.a > G.best && !G.practice) { SD.best[key] = G.a; }
   }
+  const STAR = 'M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.7l-6.3 3.5L7 14.1 1.8 9.2l7.1-.9z';
   function starsHtml() {
     if (!G.stars) { return ''; }
-    return '<p class="du-stars">' + '★'.repeat(G.stars) + '<i>' + '★'.repeat(3 - G.stars) + '</i>' +
-      (G.starNew ? ' <small>' + T('¡Mejor que antes!', 'Better than before!') + '</small>' : '') + '</p>';
+    let h = '';
+    for (let k = 0; k < 3; k++) { h += '<svg class="' + (k < G.stars ? 'du-on' : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + STAR + '"/></svg>'; }
+    return '<div class="du-stars" role="img" aria-label="' + T(G.stars + ' de 3 estrellas', G.stars + ' of 3 stars', G.stars + ' de 3 estrelas') + '">' + h + '</div>' +
+      (G.starNew ? '<p class="du-small">' + T('¡Mejor que antes!', 'Better than before!', 'Melhor que antes!') + '</p>' : '');
   }
   function afterFinish(g0, won) {
     if (G !== g0 || G.shown || !G.over) { return; }
@@ -1567,6 +1603,17 @@
     if (won && G) { bonusPay(); }
     if (won && g0.opp.jefe) { jefeTell(g0); }
   }
+  // the result's paper went away with no button of its own (another module closed it): the board has nothing left to say, so the map
+  // comes back. G.wait: a video or a break of ours is up, and its answer decides
+  function bareClose() {
+    const g0 = G;
+    if (!g0 || !g0.over || !g0.shown) { return; }
+    setTimeout(() => {
+      if (G !== g0 || !g0.over || g0.wait || M.scene !== 'duel' || (M.sheetOpen && M.sheetOpen())) { return; }
+      toMap();
+    }, 0);
+  }
+  M.on('sheet:close', bareClose);
   function homeDone(k, won) {
     M.emit('duel:done', { k, won });
   }
@@ -1714,6 +1761,8 @@
     if (!o || o.kind === 'grey') { return T('Siguiente manzana', 'Next block'); }
     return M.esc(T('Siguiente: ', 'Next: ', 'Próximo: ') + rivalName(o));
   }
+  // what the next block pays, in words: «×1.5» alone does not say of what
+  const nextPay = (nx) => { const p = Math.round((nx - 1) * 100); return T('+' + p + ' % de monedas', '+' + p + '% coins', '+' + p + '% de moedas'); };
   function runNextK() {
     if (G.ftue) { return null; }
     if (RUN) { return runAhead(); }
@@ -1740,8 +1789,10 @@
   // «Sigue la racha ▶»: a rewarded skip over the lost block, once a run, the multiplier kept
   function canSigue() { return !!(RUN && !RUN.sigue && RUN.ks[RUN.i + 1] && (M.money && M.money.rwOk ? M.money.rwOk('run') : M.B && M.B.rewarded)); }
   function sigue(g0) {
+    g0.wait = true;
     try {
       M.B.rewarded((ok) => {
+        g0.wait = false;
         if (G !== g0) { return; }
         if (!ok) { lossSheet(); return; }
         RUN.sigue = true;
@@ -1751,30 +1802,22 @@
       }, 'city_run');
     } catch (e) {
       M.report('rewarded', e);
+      g0.wait = false;
       lossSheet();
     }
   }
-  // the street's blocks as dots: taken, this one, still ahead
-  function runDots() {
-    if (!RUN && !G.street) { return ''; }
-    const ks = RUN ? RUN.ks : G.street, i = RUN ? RUN.i : 0;
-    let s = '';
-    for (let n = 0; n < ks.length; n++) {
-      let c = '○';
-      if (n < i) { c = RUN && RUN.miss === n ? '✕' : '●'; } else if (n === i) { c = '◉'; }
-      s += c;
-    }
-    return s;
+  function runWord(won, n, of) {
+    if (n === of) { return T('Has ganado las ' + n + ' manzanas seguidas', 'You won all ' + n + ' blocks in a row', 'Você ganhou os ' + n + ' quarteirões seguidos'); }
+    if (won) { return T('Llevas ' + n + ' de ' + of + ' manzanas: cada una paga más', n + ' of ' + of + ' blocks won: each one pays more', n + ' de ' + of + ' quarteirões: cada um paga mais'); }
+    return T('Has ganado ' + n + ' de ' + of + ' manzanas', 'You won ' + n + ' of ' + of + ' blocks', 'Você ganhou ' + n + ' de ' + of + ' quarteirões');
   }
   function runHtml(won) {
-    const d = runDots();
-    if (!d) { return ''; }
-    const last = RUN && !RUN.ks[RUN.i + 1];
-    const all = (RUN ? RUN.ks : G.street).length, i = RUN ? RUN.i : 0, n = i + (won ? 1 : 0) - (RUN && RUN.miss >= 0 && RUN.miss < i ? 1 : 0);
+    if (!RUN && !G.street) { return ''; }
+    const ks = RUN ? RUN.ks : G.street, i = RUN ? RUN.i : 0, miss = RUN ? RUN.miss : -1, n = i + (won ? 1 : 0) - (miss >= 0 && miss < i ? 1 : 0);
     if (!n) { return ''; }
-    const t = won && last && n === all ? T('Has ganado toda la calle', 'You won the whole street', 'Você ganhou a rua inteira')
-      : T('Has ganado ' + n + ' de las ' + all + ' manzanas de la calle', 'You won ' + n + ' of the ' + all + ' blocks in the street', 'Você ganhou ' + n + ' dos ' + all + ' quarteirões da rua');
-    return '<p class="du-run"><b>' + M.esc(t) + '</b></p>';
+    let dots = '';
+    for (let q = 0; q < ks.length; q++) { dots += '<i class="' + ((q < i || (q === i && won)) && q !== miss ? 'du-on' : '') + '"></i>'; }
+    return '<p class="du-run"><span>' + dots + '</span>' + M.esc(runWord(won, n, ks.length)) + '</p>';
   }
   // what a run (and a tag duel) adds to the win's pay: meta.js pays the block, duel.js adds the rest on top
   function bonusPay() {
@@ -1799,8 +1842,7 @@
     G.mult = (G.run > 0 ? runX() : 1) * (G.tag ? TAG_X : 1) * (G.jefe ? JEFE_X : 1);
     G.bonusParts = multParts();
     G.prize = G.opp.practice ? 0 : Math.round(prizeOf(G.k, G.opp) * G.mult);
-    G.multS = G.mult > 1 ? '×' + (Math.round(G.mult * 100) / 100) : '';
-    G.runS = '';
+    G.card = null;
   }
 
   // ---------------- «Jefe de la ciudad»: once a day per city a boss sits on one landmark (the same one on every phone:
@@ -1901,26 +1943,26 @@
     g.save();
     g.globalAlpha = a;
     if (im) { g.drawImage(im, p[0] - 24, p[1] - 52, 48, 48); }
-    g.font = F16; g.textAlign = 'center'; g.textBaseline = 'middle';
-    olText(g, T('Jefe', 'Boss'), p[0], p[1] + 6, GOLD);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    word(g, T('Jefe', 'Boss'), p[0], p[1] + 6, 16, GOLD);
     g.restore();
     return !im || (!!JA && JA.more());   // until the face has loaded
   }
   function jefeHtml(k) {
-    const name = (k.names && k.names[0]) || T('Manzana ', 'Block ') + (k.i + 1);
+    const name = streetName(k) || T('Manzana ', 'Block ', 'Quarteirão ') + (k.i + 1);
     let who = !JF.ok ? '' : T('El primero que lo venza hoy gana ' + JEFE_FIRST + ' monedas más', 'The first to beat it today gets ' + JEFE_FIRST + ' extra coins', 'O primeiro a vencê-lo hoje ganha mais ' + JEFE_FIRST + ' moedas');
     if (JF.by) { who = T(JF.by + ' lo venció primero hoy', JF.by + ' beat it first today', JF.by + ' o venceu primeiro hoje'); }
-    const top = JF.top.map((r) => '<li>' + M.esc(String(r.nick || '?')) + ' <b>' + Math.trunc(Number(r.me) || 0) + '–' + Math.trunc(Number(r.rv) || 0) + '</b></li>').join('');
-    return '<div class="du-res du-jefe"><img class="du-face" src="art/robots/boss.webp" alt="" draggable="false"><h2 class="du-won">' + T('Jefe de la ciudad', 'City boss') + '</h2>' +
-      '<p>' + M.esc(name) + '<br><small>' + T('Juega muy bien. Si lo vences hoy, cobras ×' + JEFE_X + ' monedas.', 'It plays very well. Beat it today and you get ×' + JEFE_X + ' coins.', 'Ele joga muito bem. Se você o vencer hoje, recebe ×' + JEFE_X + ' moedas.') + '</small></p>' +
-      (who ? '<p class="du-coins"><small>' + M.esc(who) + '</small></p>' : '') + (top ? '<ol class="du-top">' + top + '</ol>' : '') + '</div>';
+    const top = JF.top.map((r) => '<li><span>' + M.esc(String(r.nick || '?')) + '</span><b>' + Math.trunc(Number(r.me) || 0) + '–' + Math.trunc(Number(r.rv) || 0) + '</b></li>').join('');
+    return '<div class="du-res du-win du-jefe">' + title(T('Jefe de la ciudad', 'City boss', 'Chefe da cidade')) + '<img class="du-big" src="art/robots/boss.webp" alt="" draggable="false"><p class="du-plate"><span>' + M.esc(name) + '</span></p>' +
+      '<p class="du-coins"><i></i><b>×' + JEFE_X + '</b></p><p>' + T('Juega muy bien. Véncelo hoy y ganas ' + JEFE_X + ' veces más monedas', 'It plays very well. Beat it today and win ' + JEFE_X + ' times the coins', 'Ele joga muito bem. Vença hoje e ganhe ' + JEFE_X + ' vezes mais moedas') + '</p>' +
+      (who ? '<p class="du-small">' + M.esc(who) + '</p>' : '') + (top ? '<ol class="du-top">' + top + '</ol>' : '') + '</div>';
   }
   function jefeSheet(k) {
     const open = () => M.sheet(jefeHtml(k), [
       [T('Luchar', 'Fight'), 'g', () => start(k, { kind: 'grey', boss: true, jefe: true, nick: T('Jefe de la ciudad', 'City boss') })],
       M.gift ? M.gift.button(k, true) : null,
       [T('Mapa', 'Map'), 'w'],
-    ].filter(Boolean));
+    ].filter(Boolean), { cls: 'du-end' });
     const d = open();
     // the answer redraws the boss's own sheet, never another one opened meanwhile
     jefeAsk().then(() => { if (d && d.querySelector('.du-jefe') && M.sheetOpen && M.sheetOpen() && !G && JF.k === k) { open(); } });
@@ -1937,7 +1979,7 @@
   // ---------------- practice against my own robot: any block, nothing won or lost, my robot learns from every piece ----------------
   function practiceOpp() {
     const r = robotMe() || {};
-    return { kind: 'robot', practice: true, nick: T('Tu robot', 'Your robot'), color: '#7fb3a3', w: r.w, wg: r.wg, pace: r.pace, lvl: r.lvl || 1, chips: r.chips || [], floors: 0, def: 0 };
+    return { kind: 'robot', practice: true, nick: T('Tu robot', 'Your robot'), color: '#9b7fd6', w: r.w, wg: r.wg, pace: r.pace, lvl: r.lvl || 1, chips: r.chips || [], floors: 0, def: 0 };
   }
   function practiceBlock() {
     const c = M.cam || { x: 0, y: 0 };
@@ -1955,13 +1997,15 @@
     start(b, practiceOpp());
     return true;
   }
+  // ---- the result, once: the title on its ribbon, the block rising (or who kept it), both faces and scores, what it paid
+  const END = (g0, back) => ({ cls: 'du-end', back: () => { if (G === g0) { back(); } } });
   function practiceSheet() {
     const g0 = G, won = G.a > G.b;
-    M.sheet('<div class="du-res">' + scoreHtml() + '<p>' + M.esc(won ? T('Le has ganado a tu robot.', 'You beat your robot.') : T('Tu robot te ha ganado.', 'Your robot beat you.')) +
-      '<br><small>' + T('Era un entrenamiento: no ganas ni pierdes manzanas.', 'This was practice: you win or lose no blocks.', 'Era um treino: você não ganha nem perde quarteirões.') + '</small></p>' + extrasHtml() + '</div>', [
+    endShow(M.sheet('<div class="du-res' + (won ? ' du-win' : '') + '">' + title(won ? T('Has ganado a tu robot', 'You beat your robot', 'Você venceu seu robô') : T('Tu robot te ha ganado', 'Your robot beat you', 'Seu robô venceu você')) + scoreHtml() +
+      '<p class="du-small">' + T('Es un entrenamiento: no ganas ni pierdes manzanas', 'This is practice: you win or lose no blocks', 'É um treino: você não ganha nem perde quarteirões') + '</p></div>', [
       [T('Otra vez', 'Again'), 'g', () => again(g0)],
       [T('Mapa', 'Map'), 'w', () => leaveFrom(g0)],
-    ], { back: () => { if (G === g0) { toMap(); } } });
+    ], END(g0, toMap)), won);
   }
   function rivalName(o) {
     if ((o.kind === 'guardian' || o.jefe) && o.nick) { return o.nick; }
@@ -1970,87 +2014,133 @@
     if (o.kind === 'robot') { return T('Robot de ' + (o.nick || '?'), (o.nick || '?') + '\'s robot'); }
     return T('Robot gris', 'Grey robot', 'Robô cinza');
   }
-  function lossHead(a, b, who) {
-    const d = b - a;
+  // under a face there is room for one or two words
+  function rivalShort() {
+    const o = G.opp;
+    if (o.jefe) { return T('Jefe', 'Boss', 'Chefe'); }
+    if (o.practice) { return T('Tu robot', 'Your robot', 'Seu robô'); }
+    if (o.kind === 'robot' || o.kind === 'guardian') { return String(o.nick || '?'); }
+    return G.boss ? bossName() : T('Robot gris', 'Grey robot', 'Robô cinza');
+  }
+  const title = (s) => '<h2 class="du-won"><span>' + M.esc(s) + '</span></h2>';
+  const near8 = () => G.b - G.a <= Math.max(2, Math.round((G.a + G.b) * 0.08));
+  function lossHead() {
+    const d = G.b - G.a;
     if (d === 0) { return T('¡Empate!', 'A draw!', 'Empate!'); }
-    if (d <= Math.max(2, Math.round((a + b) * 0.08))) { return T(d === 1 ? 'Has perdido por 1 punto' : 'Has perdido por ' + d + ' puntos', d === 1 ? 'You lost by 1 point' : 'You lost by ' + d + ' points', d === 1 ? 'Você perdeu por 1 ponto' : 'Você perdeu por ' + d + ' pontos'); }
-    return who;
+    if (!near8()) { return T('Has perdido', 'You lost', 'Você perdeu'); }
+    return d === 1 ? T('Has perdido por 1 punto', 'You lost by 1 point', 'Você perdeu por 1 ponto') : T('Has perdido por ' + d + ' puntos', 'You lost by ' + d + ' points', 'Você perdeu por ' + d + ' pontos');
   }
   function scoreHtml() {
-    const a = G.a, b = G.b, tot = Math.max(1, a + b);
-    return '<div class="du-score"><b class="du-me">' + a + '</b><span>–</span><b class="du-rv">' + b + '</b></div>' +
-      '<div class="du-bar"><u class="du-me" style="width:' + (a / tot * 100).toFixed(1) + '%"></u><u class="du-rv" style="width:' + (b / tot * 100).toFixed(1) +
-      '%;background:' + M.esc(rivalCol()) + '"></u></div>';
+    const a = G.a, b = G.b, img = (src) => '<img class="du-face" src="' + M.esc(src) + '" alt="" draggable="false">';
+    return '<div class="du-vs" style="--me:' + G.me + ';--rv:' + M.esc(rivalCol()) + ';--cut:' + Math.max(36, Math.min(64, a + b ? a / (a + b) * 100 : 50)).toFixed(1) + '%">' + img(G.mface || CALM_FACE) + '<b class="du-me">' + a + '</b><b class="du-rv">' + b + '</b>' + img(G.rface || GREY_FACE) + '</div>';
   }
-  const faceTag = () => (G.rface ? '<img class="du-face" src="' + M.esc(G.rface) + '" alt="" draggable="false">' : '');
-  // what this duel paid (meta.js sets M.meta.last inside the 'duel:end' emit; its labels come escaped)
+  // what this duel paid (meta.js sets M.meta.last inside the 'duel:end' emit); the number counts up (endShow)
+  const paid = () => { const L = M.meta && M.meta.last; return L && L.k === G.k.i && L.n > 0 ? L.n + (G.paid2 || 0) : 0; };
   function extrasHtml() {
-    let h = '';
-    const L = M.meta && M.meta.last;
-    if (L && L.k === G.k.i && L.n > 0) {
-      const parts = G.paid2 ? T('El doble por ver el anuncio', 'Double for watching the ad', 'O dobro por ver o anúncio') : '';
-      h += '<p class="du-coins"><b>+' + (L.n + (G.paid2 || 0)) + '</b> ' + T('monedas', 'coins') + (parts ? '<br><small>' + parts + '</small>' : '') + '</p>';
-    }
-    return h;
-  }
-  function lossNote() {
-    if (!G.best) { return ''; }
-    return '<p class="du-coins"><small>' + T('Tu mejor marca en esta manzana: ' + Math.max(G.a, G.best) + ' puntos', 'Your best on this block: ' + Math.max(G.a, G.best) + ' points', 'Sua melhor marca neste quarteirão: ' + Math.max(G.a, G.best) + ' pontos') + '</small></p>';
+    const n = paid();
+    return n ? '<p class="du-coins" data-n="' + n + '"><i></i><b>+' + n + '</b></p>' : '';
   }
   // one line about this very duel that the next try can change: no double points yet
   function lossTip() {
-    if (G.fevers) { return ''; }
-    return '<p><small>' + T('Completa filas en dos turnos seguidos y tus 2 próximas piezas valen doble.', 'Complete rows on two turns running and your next 2 pieces count double.', 'Complete filas em duas vezes seguidas e suas 2 próximas peças valem o dobro.') + '</small></p>';
+    if (G.fevers || G.ftue) { return ''; }
+    return '<p class="du-tip">' + T('Completa filas en dos turnos seguidos y tus 2 próximas piezas valen doble', 'Complete rows on two turns running and your next 2 pieces count double', 'Complete filas em duas vezes seguidas e suas 2 próximas peças valem o dobro') + '</p>';
   }
   function lossHtml() {
-    const o = G.opp;
-    let who = T('El robot gris se queda la manzana.', 'The grey robot keeps the block.', 'O robô cinza fica com o quarteirão.');
-    if (o.kind === 'robot') { who = T('El robot de ' + (o.nick || '?') + ' se queda la manzana.', (o.nick || '?') + '\'s robot keeps the block.'); }
-    if (o.kind === 'guardian') { who = T('El ' + (o.nick || 'guardián') + ' se queda la manzana.', 'The ' + (o.nick || 'guardian') + ' keeps the block.'); }
-    if (o.jefe) { who = T('El jefe te ha ganado. Puedes volver a intentarlo hoy.', 'The boss beat you. You can try again today.', 'O chefe venceu você. Você pode tentar de novo hoje.'); }
-    const head = lossHead(G.a, G.b, who);
-    return '<div class="du-res">' + (head === who ? '' : '<h2 class="du-won">' + M.esc(head) + '</h2>') + scoreHtml() + '<p>' + faceTag() + M.esc(who) + '</p>' + (G.ftue ? '' : lossTip()) + lossNote() + runHtml(false) + extrasHtml() + '</div>';
+    const o = G.opp, best = G.best ? Math.max(G.a, G.best) : 0;
+    let who = T('El robot gris se queda la manzana', 'The grey robot keeps the block', 'O robô cinza fica com o quarteirão');
+    if (o.kind === 'robot') { who = T('El robot de ' + (o.nick || '?') + ' se queda la manzana', (o.nick || '?') + '\'s robot keeps the block', 'O robô de ' + (o.nick || '?') + ' fica com o quarteirão'); }
+    if (o.kind === 'guardian') { who = T('El ' + (o.nick || 'guardián') + ' se queda la manzana', 'The ' + (o.nick || 'guardian') + ' keeps the block'); }
+    if (o.jefe) { who = T('Puedes volver a intentarlo hoy', 'You can try again today', 'Você pode tentar de novo hoje'); }
+    return '<div class="du-res du-lost">' + title(lossHead()) + scoreHtml() + '<p>' + M.esc(who) + '</p>' + extrasHtml() + lossTip() +
+      (best ? '<p class="du-small">' + T('Tu mejor marca en esta manzana: ' + best + ' puntos', 'Your best on this block: ' + best + ' points', 'Sua melhor marca neste quarteirão: ' + best + ' pontos') + '</p>' : '') + runHtml(false) + '</div>';
   }
   function winHtml() {
-    const names = M.esc((G.k.names || [])[0] || '');
+    const name = streetName(G.k);
     runNextK();   // looks the street up once: the run line shows on the first win
-    return '<div class="du-res"><h2 class="du-won">' + winWord() + '</h2>' + starsHtml() + scoreHtml() + (names ? '<p>' + names + '</p>' : '') + runHtml(true) + extrasHtml() + '</div>';
+    return '<div class="du-res du-win">' + title(winWord()) + starsHtml() + '<canvas class="du-rise" aria-hidden="true"></canvas>' + (name ? '<p class="du-plate"><span>' + M.esc(name) + '</span></p>' : '') + scoreHtml() + extrasHtml() + runHtml(true) + '</div>';
+  }
+  function winWord() { return G.ko ? T('¡K.O.!', 'K.O.!', 'Nocaute!') : T('¡Has ganado!', 'You win!', 'Você ganhou!'); }
+  // the sheet is up: its block rises, its coins count. Once: back from the «Doble» video only the number goes on
+  function endShow(d, won) {
+    if (!d || !d.querySelector) { return; }
+    const cv = d.querySelector('.du-rise'), p = d.querySelector('.du-coins'), n = p ? Number(p.dataset.n) : 0, from = G.risen ? G.shownN : 0, first = !G.risen && !CALM;
+    const paint = cv ? riser(cv, G.k, won ? G.mine : [rivalCol()]) : null, t0 = performance.now();
+    if (!G.risen && !CALM) { d.classList.add('du-first'); }
+    G.risen = true;
+    G.shownN = n;
+    const frame = () => {
+      const t = performance.now() - t0, u = CALM ? 1 : Math.max(0, Math.min(1, (t - (first ? 450 : 0)) / 650));
+      if (paint && (first || t < 20 || CALM)) { paint(first ? t : 1e9); }
+      if (n) { p.lastChild.textContent = '+' + Math.round(from + (n - from) * out3(u)); }
+      if (d.isConnected !== false && !CALM && t < 1300) { requestAnimationFrame(frame); }
+    };
+    frame();
+  }
+  // the block's own buildings from the map's slant, in my colours, coming up one after the other -> paint(ms since the start)
+  function riser(cv, k, cols) {
+    const d = DPR(), w = 220, h = 118, g = cv.getContext('2d'), bs = (k.b || []).map((i) => M.C.B[i]).filter((b) => b && b.p && b.p.length > 2);
+    cv.width = w * d; cv.height = h * d;
+    if (!g || !bs.length) { return null; }
+    const px = (p) => (p[0] - p[1]) * 0.866, py = (p) => (p[0] + p[1]) * 0.5, all = bs.flatMap((b) => b.p), xs = all.map(px), ys = all.map(py), top = Math.max(...bs.map((b) => b.h || 8));
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), s = Math.min((w - 20) / (Math.max(...xs) - x0 || 1), (h - 52) / (y1 - y0 || 1)), mx = (w - (Math.max(...xs) - x0) * s) / 2, my = h - 10 - (y1 - y0) * s;
+    const list = bs.map((b, i) => ({ q: b.p.map((p) => [mx + (px(p) - x0) * s, my + (py(p) - y0) * s]), z: 10 + 30 * (b.h || 8) / top, c: cols[i % cols.length], y: Math.max(...b.p.map(py)) })).sort((a, b) => a.y - b.y);
+    return (t) => {
+      g.setTransform(d, 0, 0, d, 0, 0);
+      g.clearRect(0, 0, w, h);
+      list.forEach((b, i) => house(g, b, t >= 1e9 ? 1 : pop1((t - 150 - i * Math.min(60, 500 / list.length)) / 420)));
+    };
+  }
+  const pop1 = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : out3(u) + 0.12 * Math.sin(u * Math.PI));
+  function house(g, b, u) {
+    const q = b.q, z = b.z * u;
+    const face = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => { if (i) { g.lineTo(p[0], p[1]); } else { g.moveTo(p[0], p[1]); } }); g.closePath(); g.fill(); };
+    face(q.map((p) => [p[0] + 3, p[1] + 3]), 'rgba(74,44,23,.18)');
+    if (u <= 0) { return; }
+    const mid = q.reduce((v, p) => v + p[1], 0) / q.length;
+    q.forEach((p, i) => { const r = q[(i + 1) % q.length]; if ((p[1] + r[1]) / 2 > mid) { face([p, r, [r[0], r[1] - z], [p[0], p[1] - z]], ink(b.c, (p[0] < r[0]) === (p[1] < r[1]) ? -0.12 : -0.34)); } });
+    face(q.map((p) => [p[0], p[1] - z]), ink(b.c, 0.24));
+    g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1; g.stroke();
   }
   // R3 money: the break between two duels opens on the result's own button (never over the map); no ad due = at once
   // run = blocks played so far in a street run that goes on (HQ city.money.inter.inRun says from which one)
   function atBreak(g0, fn, run) {
-    const go = () => { if (G === g0) { fn(); } };
+    const go = () => { g0.wait = false; if (G === g0) { fn(); } };
+    g0.wait = true;
     if (M.money && M.money.breakThen && !g0.ftue) { M.money.breakThen(go, run); } else { go(); }
   }
   function goOn(g0) { if (G === g0) { atBreak(g0, winExit); } }
   // «Doble»: a rewarded ad doubles this win's coins (meta.js keeps the daily cap), then the capture as usual
   function doubleWin(g0) {
+    g0.wait = true;
     try {
       M.meta.double((ok, n) => {
+        g0.wait = false;
         if (G !== g0) { return; }
         if (ok && n) { g0.paid2 = n; }
         winSheet();   // back to the same sheet: the next block and the run's ×N are still there
       });
     } catch (e) {
       M.report('meta.double', e);
+      g0.wait = false;
       if (G === g0) { winSheet(); }
     }
   }
   function canDouble() {
     try { return !G.ftue && !!(M.meta && M.meta.canDouble && M.meta.canDouble()); } catch (e) { M.report('meta.canDouble', e); return false; }
   }
-  const play = () => (M.money && M.money.play ? M.money.play() : ' ▶');
+  // a video pays for this button («Quitar anuncios» bought: no video, no picture of one)
+  const video = () => (M.money && M.money.play && !M.money.play() ? '' : '<img class="du-vid" src="art/duel/video.webp" alt="" draggable="false">');
   function winSheet() {
     const g0 = G, L = M.meta && M.meta.last, n = L && L.won ? L.n : 0;
     const html = winHtml(), nk = runNextK(), nx = RUN_X[Math.min(RUN_X.length - 1, G.run + 1)];
-    M.sheet(html, [
-      canDouble() ? [T('Doble', 'Double') + play() + ' <span>+' + n + '</span>', '', () => doubleWin(g0)] : null,
-      nk ? [nextWord(nk) + ' <span>×' + nx + '</span>', 'g', () => atBreak(g0, () => runOn(g0, true), RUN ? RUN.i + 1 : 1)] : null,
+    endShow(M.sheet(html, [
+      canDouble() ? [video() + T('Doble', 'Double') + ' <span>+' + n + '</span>', 'du-dbl', () => doubleWin(g0)] : null,
+      nk ? ['<span class="du-two">' + nextWord(nk) + '<small>' + nextPay(nx) + '</small></span>', 'g', () => atBreak(g0, () => runOn(g0, true), RUN ? RUN.i + 1 : 1)] : null,
       !nk && RUN && nearRun(G.k) ? [T('Otra calle', 'Another street', 'Outra rua'), 'g', () => newRun(g0)] : null,
       nk || RUN ? [T('Mapa', 'Map'), 'w', () => goOn(g0)] : [T('Seguir', 'Continue'), 'g', () => goOn(g0)],
-      G.opp.jefe && shareApi() ? [T('Compartir', 'Share'), 'w', () => shareJefe(g0), true] : null,
+      G.opp.jefe && shareApi() ? [T('Compartir', 'Share'), 'du-share', () => shareJefe(g0), true] : null,
       !G.opp.jefe && M.share && M.share.winButton ? M.share.winButton(G.k) : null,   // S10: the capture card (before / after)
-    ], { back: () => { if (G === g0) { winExit(); } } });
+    ], END(g0, winExit)), true);
   }
   // «Compartir» after beating the boss of the day: the score, the stars and a link that opens that block's duel
   function shareApi() {
@@ -2081,12 +2171,12 @@
   const RESCUE_MAX = 22;   // three pieces alone (and six rival squares less) are worth about 25 points: never sell a rescue that cannot win
   function lossSheet() {
     const g0 = G, B = M.B, ads = !G.ftue && B && B.rewarded && G.b - G.a <= RESCUE_MAX && (M.money && M.money.canRescue ? M.money.canRescue(G.cont) : !G.cont);
-    M.sheet(lossHtml(), [
+    endShow(M.sheet(lossHtml(), [
+      ads ? [video() + '<span class="du-two">' + T('3 piezas más', '3 more pieces', 'Mais 3 peças') + '<small>' + T('el rival no juega', 'the rival does not play', 'o rival não joga') + '</small></span>', 'du-dbl', () => rescue(g0)] : null,
+      !G.ftue && canSigue() ? [video() + T('Seguir por la calle', 'Go on along the street', 'Continuar pela rua'), 'du-dbl', () => sigue(g0)] : null,
       [T('Otra vez', 'Again'), 'g', () => again(g0)],
-      ads ? [T('3 piezas más, el rival no juega', '3 more pieces, the rival does not play', 'Mais 3 peças, o rival não joga') + play(), '', () => rescue(g0)] : null,
-      !G.ftue && canSigue() ? [T('Seguir por la calle', 'Go on along the street', 'Continuar pela rua') + play() + '', '', () => sigue(g0)] : null,
       [T('Mapa', 'Map'), 'w', () => leaveFrom(g0)],
-    ], { back: () => { if (G === g0) { toMap(); } } });
+    ], END(g0, toMap)), false);
   }
   // the rewarded «3 piezas más»: the rival places nothing and loses 6 squares; a win after it is a second duel:end (cont: 1)
   function resume3() {
@@ -2097,7 +2187,7 @@
     }
     SD.lose = Math.max(0, SD.lose - 1);
     SD.d3 = G.dir0;   // the loss it goes on from no longer counts for the director
-    Object.assign(G, { over: false, shown: false, ko: false, hold: 0, res: null, sent: false, cont: G.cont + 1, golden: false, solo: true, skip: 0,
+    Object.assign(G, { over: false, shown: false, risen: false, shownN: 0, stars: 0, last2: { t: 0, c: [] }, ko: false, hold: 0, res: null, sent: false, cont: G.cont + 1, golden: false, solo: true, skip: 0,
       total: ROUNDS, endAt: 0, pend: null, last: now, dirty: true });
     if (G.tag) { G.tag.go = false; G.tag.mv = null; }
     setLeft(3);
@@ -2109,95 +2199,514 @@
     M.kick();
   }
   function rescue(g0) {
+    g0.wait = true;
     try {
       M.B.rewarded((ok) => {
+        g0.wait = false;
         if (G !== g0) { return; }
         if (ok) { resume3(); } else { lossSheet(); }
       });
     } catch (e) {
       M.report('rewarded', e);
+      g0.wait = false;
       lossSheet();
     }
   }
 
-  // ---------------- drawing ----------------
-  // a filled rounded box; a cell only a few px wide (the camera's zoom-in) must not throw out of the frame (S5's shots)
-  function rr(g, x, y, w, h, r) {
-    if (!(w > 0 && h > 0)) { return; }
+  // ---------------- drawing (1.9.0): the game's own parts. The still things (the real streets round the block, the wooden
+  // frame, the squares, the bars) are painted once into one picture, G.stage; a frame lays it down and draws the pieces on it.
+  // Nothing moves = no frame at all (moving) ----------------
+  const DPR = () => Math.min(2, window.devicePixelRatio || 1);
+  const FONTS = {};
+  const font = (n) => FONTS[n] || (FONTS[n] = '600 ' + n + 'px ' + FONT);
+  const TINT = {};
+  function ink(h, k) {   // towards white (k > 0) or black
+    const key = h + k;
+    if (TINT[key]) { return TINT[key]; }
+    const n = Number.parseInt(h.slice(1), 16), to = k < 0 ? 0 : 255, p = Math.abs(k), v = (s) => Math.round(((n >> s) & 255) + (to - ((n >> s) & 255)) * p);
+    TINT[key] = '#' + ((1 << 24) | (v(16) << 16) | (v(8) << 8) | v(0)).toString(16).slice(1);
+    return TINT[key];
+  }
+  function box(g, x, y, w, h, r) {
     g.beginPath();
     if (g.roundRect) { g.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))); } else { g.rect(x, y, w, h); }
+  }
+  // a filled rounded box; a box without size must not throw out of the frame
+  function rr(g, x, y, w, h, r) {
+    if (!(w > 0 && h > 0)) { return; }
+    box(g, x, y, w, h, r);
     g.fill();
   }
+  function fall(g, y0, y1, ...cs) {   // a gradient from top to bottom
+    const l = g.createLinearGradient(0, y0, 0, y1);
+    cs.forEach((c, i) => l.addColorStop(i / (cs.length - 1), c));
+    return l;
+  }
+  function fitFont(g, s, size, mw) {   // the largest size up to `size` that fits mw: smaller letters, never squeezed ones
+    let n = size;
+    g.font = font(n);
+    while (mw && n > 12 && g.measureText(s).width > mw) { n -= n > 24 ? 2 : 1; g.font = font(n); }
+    return n;
+  }
   // white (or coloured) words outlined in ink: the game's display treatment
-  function olText(g, s, x, y, col, mw) {
+  function word(g, s, x, y, size, col, mw, out) {
+    const n = fitFont(g, s, size, mw);
     g.lineJoin = 'round';
-    g.lineWidth = 4;
-    g.strokeStyle = INK;
-    g.strokeText(s, x, y, mw);
+    g.lineWidth = Math.max(3, n * 0.2);
+    g.strokeStyle = out || INK;
+    g.strokeText(s, x, y);
     g.fillStyle = col;
-    g.fillText(s, x, y, mw);
+    g.fillText(s, x, y);
+    return n;
   }
-  function sq(g, x, y, w, h, col) {
-    const p = Math.max(1, w * 0.035), r = w * 0.14;
-    g.fillStyle = dk(col);
-    rr(g, x + p, y + p, w - 2 * p, h - 2 * p, r);
+  function plain(g, s, x, y, size, col, mw) {
+    fitFont(g, s, size, mw);
     g.fillStyle = col;
-    rr(g, x + p, y + p, w - 2 * p, h - 2 * p - w * 0.1, r);
-    g.fillStyle = 'rgba(255,255,255,.34)';   // the tiles' gloss
-    rr(g, x + w * 0.16, y + h * 0.12, w * 0.68, h * 0.16, h * 0.08);
+    g.fillText(s, x, y);
   }
-  function bombMark(g, p, x, y, w) {
-    g.fillStyle = p.col === '#111' ? CREAM : '#b8452f';
-    g.beginPath(); g.arc(x, y, w * 0.42, 0, TAU); g.fill();
-    g.strokeStyle = GOLD;
-    g.lineWidth = Math.max(2, w * 0.08);
-    g.beginPath(); g.moveTo(x + w * 0.25, y - w * 0.25); g.lineTo(x + w * 0.5, y - w * 0.55); g.stroke();
+  // ---- pictures kept by name and size: painted once, laid down after that
+  let KEPT = new Map();
+  function keptTrim() { if (KEPT.size > 160) { KEPT = new Map(); } }   // between two duels, never in the middle of one
+  function kept(id, w, h, paint) {
+    const key = id + '|' + Math.round(w * 2) + '|' + Math.round(h * 2);
+    let c = KEPT.get(key);
+    if (c) { return c; }
+    c = document.createElement('canvas');
+    const d = DPR();
+    c.width = Math.max(1, Math.ceil(w * d));
+    c.height = Math.max(1, Math.ceil(h * d));
+    c.id = id;
+    const g = c.getContext('2d');
+    if (g) { g.setTransform(c.width / w, 0, 0, c.height / h, 0, 0); g.textAlign = 'center'; g.textBaseline = 'middle'; paint(g, w, h); }
+    KEPT.set(key, c);
+    return c;
   }
-  function piece(g, p, x, y, w, h) {
-    for (const c of p.c) { sq(g, x + (c[0] - p.w / 2) * w, y + (c[1] - p.h / 2) * h, w, h, p.col); }
-    if (p.bomb) { bombMark(g, p, x, y, w); }
+  // one block of the game (game/ui.js sprite): contact shadow, lip, lit face, light rim, gloss. bot = the rival's: a small robot's face on it
+  // 1.9.0 L5 F4: rel = the relief of the player's own pieces (game/pieces.js, in the page this one is inside), only on their own and from 22 px
+  function reliefs() { try { return (window.parent && window.parent.TzPieces) || null; } catch (e) { return null; } }   // another site's page around ours cannot be read
+  const worn = () => { const R = reliefs(); return R ? R.worn() : ''; };
+  function paintTile(g, w, h, col, bot, rel) {
+    const s = Math.min(w, h), i = s * 0.045, bw = w - 2 * i, bh = h - 2 * i, r = s * 0.22, lip = s * 0.1;
+    g.fillStyle = 'rgba(0,18,28,.34)'; rr(g, i, i + s * 0.035, bw, bh, r);
+    g.fillStyle = ink(col, -0.36); rr(g, i, i, bw, bh, r);
+    const f = g.createRadialGradient(w * 0.5, h * 0.28, 0, w * 0.5, h * 0.28, s * 0.8);
+    f.addColorStop(0, ink(col, 0.4)); f.addColorStop(0.62, col); f.addColorStop(1, ink(col, -0.18));
+    g.fillStyle = f; rr(g, i, i, bw, bh - lip, r);
+    if (rel && reliefs()) {
+      g.save(); box(g, i, i, bw, bh - lip, r); g.clip();
+      reliefs().draw(g, rel, { x: i, y: i, w: bw, h: bh - lip, one: 1, light: ink(col, 0.75), dark: ink(col, -0.6) });
+      g.restore();
+    }
+    g.strokeStyle = fall(g, i, i + bh * 0.6, 'rgba(255,255,255,.6)', 'rgba(255,255,255,0)');
+    g.lineWidth = Math.max(1, s * 0.035);
+    box(g, i + s * 0.02, i + s * 0.02, bw - s * 0.04, bh - lip - s * 0.04, r * 0.9); g.stroke();
+    g.fillStyle = fall(g, i + s * 0.07, i + s * 0.3, 'rgba(255,255,255,.4)', 'rgba(255,255,255,0)');
+    rr(g, i + s * 0.12, i + s * 0.07, bw - s * 0.24, s * 0.2, s * 0.09);
+    if (bot) { visor(g, w / 2, i + (bh - lip) * 0.56, s, col); }
   }
-  function joint(g, x, y, r, c) {
-    g.fillStyle = c;
-    g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
-    g.fillStyle = CREAM;
-    g.beginPath(); g.arc(x, y, r * 0.4, 0, TAU); g.fill();
+  function visor(g, x, y, s, col) {
+    g.fillStyle = ink(col, -0.62); rr(g, x - s * 0.27, y - s * 0.15, s * 0.54, s * 0.3, s * 0.13);
+    g.fillStyle = '#d6f6ff';
+    for (const a of [-1, 1]) { g.beginPath(); g.arc(x + a * s * 0.125, y, s * 0.062, 0, TAU); g.fill(); }
   }
-  function stroke3(g, bx, by, ex, ey, x, y) { g.beginPath(); g.moveTo(bx, by); g.lineTo(ex, ey); g.lineTo(x, y); g.stroke(); }
-  // a two-joint arm that reaches the piece: every placement in the game is a pick-and-place job
-  function arm(g, bx, by, x, y, c, up) {
-    const d = Math.hypot(x - bx, y - by) || 1, L = Math.max(d * 0.56, M.H * 0.24), q = Math.sqrt(Math.max(0, L * L - d * d / 4));
-    const ex = (bx + x) / 2 - (y - by) / d * up * q, ey = (by + y) / 2 + (x - bx) / d * up * q, dc = dk(c);
-    g.lineCap = 'round';
-    g.lineJoin = 'round';
-    g.strokeStyle = dc; g.lineWidth = 15; stroke3(g, bx, by, ex, ey, x, y);
-    g.strokeStyle = c; g.lineWidth = 9; stroke3(g, bx, by, ex, ey, x, y);
-    joint(g, bx, by, 15, dc);
-    joint(g, ex, ey, 10, dc);
-    joint(g, x, y, 8, dc);
-    EL.x = ex;
-    EL.y = ey;
+  // a square at (x, y); one picture per colour for the board's size and one for the small ones, whatever the size it is drawn at
+  // small ones come in three sizes: a piece that grows on its way took a new picture in every frame
+  const snap8 = (v) => Math.max(8, Math.ceil(v / 8) * 8);
+  function tileOf(w, h, col, bot) {
+    const big = w > G.Z.w * 0.45, bw = big ? G.Z.w : snap8(w), bh = big ? G.Z.h : snap8(h), eyes = bot && w > 11;
+    let id = bot ? 'dot' : 'tile';
+    if (eyes) { id = 'bot'; }
+    const rel = !bot && Math.min(w, h) >= 22 ? G.rel || '' : '';
+    return kept(id + rel + col, bw, bh, (q, a, b) => paintTile(q, a, b, col, eyes, rel));
   }
-  const EL = { x: 0, y: 0 };   // the last arm's elbow: the robot's face sits there
-  function drawFace(g, im, x, y, s) { if (im) { g.drawImage(im, x - s / 2, y - s / 2, s, s); } }
-  // the block's real footprints under the board (screen points cached while the camera stands still)
-  function camKey() { const c = M.cam; return c.x * 1.3 + c.y * 7.1 + c.z * 1013 + c.t * 17 + c.r * 29 + M.W * 3.7 + M.H * 5.3; }
-  function footPoly(b) {
-    const p = M.C.B[b].p, a = new Float32Array(p.length * 2);
-    p.forEach((q, i) => { const s = proj(q[0], q[1], PA); a[2 * i] = s[0]; a[2 * i + 1] = s[1]; });
-    return a;
+  function sq(g, x, y, w, h, col, bot) { g.drawImage(tileOf(w, h, col, bot), x, y, w, h); }
+  // the pictures the first moves need, one a frame while the board opens and its card is read
+  function warm() {
+    const Z = G.Z, n = G.warm++, cols = G.mine;
+    if (n < cols.length) { tileOf(Z.w, Z.h, cols[n], false); }
+    if (n === cols.length) { tileOf(Z.w, Z.h, G.rcol, true); }
+    if (n === cols.length + 1) { handOf(handCol()); }
+    if (n === cols.length + 2) { handOf(G.me); }
+    if (n === cols.length + 3) { kept('halo', 96, 96, paintHalo); }
   }
-  function footprints(g) {
-    const key = camKey();
-    if (!G.fp || Math.abs(key - G.fpKey) > 1e-6) { G.fpKey = key; G.fp = G.k.b.map(footPoly); }
-    g.fillStyle = BASE;
-    for (const a of G.fp) {
-      g.beginPath();
-      g.moveTo(a[0], a[1]);
-      for (let i = 2; i < a.length; i += 2) { g.lineTo(a[i], a[i + 1]); }
-      g.fill();
+  function paintBomb(g, w, h) {
+    const s = Math.min(w, h), x = w / 2, y = h * 0.56, f = g.createRadialGradient(x - s * 0.12, y - s * 0.14, 0, x, y, s * 0.4);
+    f.addColorStop(0, '#8b97a8'); f.addColorStop(0.5, '#3b4350'); f.addColorStop(1, '#1b2029');
+    g.fillStyle = f; g.beginPath(); g.arc(x, y, s * 0.36, 0, TAU); g.fill();
+    g.strokeStyle = '#ffd257'; g.lineWidth = s * 0.07; g.stroke();
+  }
+  const badge = (id) => (M.rules && M.rules.badge ? M.rules.badge(id) : null);
+  function piece(g, p, x, y, w, h, bot) {
+    if (p.bomb) {   // four squares: one round bomb over them
+      const a = w * p.w, b = h * p.h, im = badge('bomb');
+      g.drawImage(im || kept('bomb', a, b, paintBomb), x - a / 2, y - b / 2, a, b);
+      return;
+    }
+    for (const c of p.c) { sq(g, x + (c[0] - p.w / 2) * w, y + (c[1] - p.h / 2) * h, w, h, p.col, bot); }
+  }
+  // the shade under a piece held over the board
+  function shadeOf(g, p, x, y, w, h) {
+    if (p.bomb) { return; }
+    g.fillStyle = 'rgba(8,24,32,.28)';
+    for (const c of p.c) { rr(g, x + (c[0] - p.w / 2) * w + 2, y + (c[1] - p.h / 2) * h + h * 0.24, w - 4, h - 2, w * 0.24); }
+  }
+  // ---- the robot's hand: a cap in its colour and three soft fingers. It brings a piece and goes; it never rests on the board
+  const HAND = 62;
+  // a round glove seen from above, its cuff in the player's colour: parts = [x, y, w, h, r, colour], on a square of 64
+  const GLOVE = ['#ffffff', '#d5dfe6'];
+  function gloved(g, parts, col) {
+    for (const [lw, line] of [[9, '#fff'], [4.5, '#3a2a20'], [0, '']]) {
+      for (const [x, y, w, h, r, c] of parts) {
+        box(g, x, y, w, h, r);
+        if (lw) { g.lineWidth = lw; g.strokeStyle = line; g.lineJoin = 'round'; g.stroke(); continue; }
+        g.fillStyle = c ? fall(g, y, y + h, ink(col, 0.35), col, ink(col, -0.25)) : fall(g, y, y + h, ...GLOVE);
+        g.fill();
+      }
     }
   }
+  const GRAB = [[8, 30, 11, 25, 5.5], [20, 33, 11.5, 27, 5.7], [32.5, 33, 11.5, 27, 5.7], [45, 30, 11, 25, 5.5], [9, 15, 46, 28, 13], [18, 6, 28, 13, 5, 1]];
+  function paintHand(g, w, h, col) {
+    g.scale(w / 64, h / 64);
+    gloved(g, GRAB, col);
+    g.strokeStyle = 'rgba(58,42,32,.55)'; g.lineWidth = 1.8; g.lineCap = 'round';
+    for (const x of [19.5, 32, 44.5]) { g.beginPath(); g.moveTo(x, 36); g.lineTo(x, 45); g.stroke(); }
+    g.fillStyle = 'rgba(255,255,255,.55)'; rr(g, 22, 8, 12, 3, 1.5);
+  }
+  // the glove that shows the first move: its finger's tip at the top left
+  const POINT = [[13, 6, 12, 34, 6], [24, 26, 11, 20, 5.5], [34, 28, 11, 18, 5.5], [44, 30, 10, 16, 5], [13, 32, 41, 21, 10], [20, 49, 28, 12, 5, 1]];
+  function paintPoint(g, w, h) {
+    g.scale(w / 64, h / 64);
+    gloved(g, POINT, ME_VS);
+    g.strokeStyle = 'rgba(58,42,32,.55)'; g.lineWidth = 1.8; g.lineCap = 'round';
+    for (const x of [24.5, 34.5, 44.5]) { g.beginPath(); g.moveTo(x, 32); g.lineTo(x, 40); g.stroke(); }
+  }
+  const handOf = (col) => kept('hand' + col, HAND, HAND, (q, w, h) => paintHand(q, w, h, col));
+  function hand(g, x, y, col) { g.drawImage(handOf(col), x - HAND / 2, y - HAND * 0.78, HAND, HAND); }
+  // ---- small pictures: a coin, the gold / ice / tower squares, the squares under the cloud
+  function disc(g, x, y, r, col) { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+  function paintCoin(g, w, h) {
+    const r = Math.min(w, h) / 2 - 1, x = w / 2, y = h / 2;
+    disc(g, x, y + r * 0.08, r * 0.92, '#a8640c');
+    disc(g, x, y - r * 0.04, r * 0.92, fall(g, y - r, y + r, '#ffe998', '#ffc83c', '#f0a020'));
+    disc(g, x, y, r * 0.66, '#d98d14');
+    disc(g, x, y + r * 0.05, r * 0.6, fall(g, y - r * 0.6, y + r * 0.6, '#ffb92e', '#ffdc6b'));
+    disc(g, x - r * 0.42, y - r * 0.48, r * 0.14, 'rgba(255,255,255,.75)');
+  }
+  function drawCoin(g, x, y, d) {   // the game's own coin; the painted one until its picture is here
+    const im = art('art/city/coin.webp');
+    g.drawImage(im ? kept('coin2', d, d, (q, w, h) => q.drawImage(im, 0, 0, w, h)) : kept('coin', d, d, paintCoin), x - d / 2, y - d / 2, d, d);
+  }
+  function paintGold(g, w, h) {   // an empty square worth three
+    const s = Math.min(w, h), i = s * 0.09;
+    g.fillStyle = '#b5700c'; rr(g, i, i, w - 2 * i, h - 2 * i, s * 0.18);
+    g.fillStyle = fall(g, i, h - i, '#ffe38a', '#f7b42c'); rr(g, i, i + s * 0.045, w - 2 * i, h - 2 * i - s * 0.09, s * 0.17);
+    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = s * 0.04; box(g, i + s * 0.09, i + s * 0.12, w - 2 * i - s * 0.18, h - 2 * i - s * 0.24, s * 0.11); g.stroke();
+    word(g, '×3', w / 2, h * 0.52, Math.round(s * 0.42), '#fff', w * 0.8, '#8a4f06');
+  }
+  function paintTower(g, w, h) {   // a tall building: it needs two pieces
+    const s = Math.min(w, h);
+    paintTile(g, w, h, '#d9c6a0');
+    for (let k = 0; k < 6; k++) {
+      const c = k % 3, r = Math.trunc(k / 3);
+      g.fillStyle = '#7d6847'; rr(g, w * (0.21 + c * 0.215), h * (0.2 + r * 0.3), w * 0.15, h * 0.21, s * 0.04);
+      g.fillStyle = (r + c) % 3 ? '#9fdcf0' : '#ffe08a'; rr(g, w * (0.23 + c * 0.215), h * (0.225 + r * 0.3), w * 0.11, h * 0.16, s * 0.03);
+    }
+  }
+  function paintShut(g, w, h) {   // under the cloud: nothing can be put here
+    const s = Math.min(w, h), i = s * 0.09;
+    g.save();
+    box(g, i, i, w - 2 * i, h - 2 * i, s * 0.18); g.clip();
+    g.fillStyle = '#7f98a3'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#a9bdc6'; g.lineWidth = s * 0.1;
+    g.beginPath(); for (let k = -3; k < 5; k++) { g.moveTo(k * s * 0.28, h); g.lineTo(k * s * 0.28 + h, 0); } g.stroke();
+    g.restore();
+    g.strokeStyle = '#e6eff3'; g.lineWidth = Math.max(1, s * 0.045); box(g, i, i, w - 2 * i, h - 2 * i, s * 0.18); g.stroke();
+  }
+  function paintIce(g, w, h) {
+    const s = Math.min(w, h), i = s * 0.06, a = w - 2 * i, b = h - 2 * i;
+    g.fillStyle = '#4c93b5'; rr(g, i, i, a, b, s * 0.2);
+    g.fillStyle = fall(g, i, h - i, '#f1fcff', '#a9def3', '#86c9e8'); rr(g, i, i, a, b - s * 0.09, s * 0.2);
+    g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = s * 0.05; box(g, i + s * 0.1, i + s * 0.1, a - s * 0.2, b - s * 0.29, s * 0.12); g.stroke();
+    g.lineWidth = s * 0.07; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(w * 0.3, h * 0.5); g.lineTo(w * 0.5, h * 0.28); g.moveTo(w * 0.42, h * 0.62); g.lineTo(w * 0.7, h * 0.32); g.stroke();
+  }
+  const flat = (g, id, x, y, w, h, paint) => g.drawImage(kept(id, G.Z.w, G.Z.h, paint), x, y, w, h);
+  function drawFace(g, im, x, y, s) { if (im) { g.drawImage(im, x - s / 2, y - s / 2, s, s); } }
+
+  // ---------------- where everything stands: one column of 480 px at most, from the safe area above to the one below ----------------
+  const FR = 12;   // the wooden frame's width
+  const LY = { x: 0, w: 360, low: false, bar: 50, vy: 58, vh: 62, ry: 122, rh: 34, ty: 560, th: 104, fy: 676, fh: 52, top: 170, bot: 540 };
+  function layout() {
+    const H = M.H, w = Math.min(M.W, 480), low = H - SAT - SAB < 700;
+    LY.w = w; LY.x = (M.W - w) / 2; LY.low = low;
+    LY.bar = SAT + (low ? 46 : 52);
+    LY.vy = LY.bar + (low ? 9 : 14); LY.vh = low ? 52 : 60;
+    LY.ry = LY.vy + LY.vh; LY.rh = low ? 28 : 34;
+    LY.fh = low ? 50 : 56; LY.fy = H - SAB - (low ? 9 : 14) - LY.fh;
+    LY.th = low ? 88 : 108; LY.ty = LY.fy - (low ? 9 : 14) - LY.th;
+    LY.top = LY.ry + LY.rh + FR + (low ? 10 : 16);
+    LY.bot = LY.ty - FR - (low ? 16 : 24);
+    if (G) { placeBoard(w); }
+  }
+  // the block's own shape in nearly square cells, in the middle of the room between the scores and the tray
+  function placeBoard(w) {
+    const k = G.k, Z = G.Z, wide = Math.max(0.88, Math.min(1.14, (k.x1 - k.x0) / G.nx / ((k.y1 - k.y0) / G.ny) || 1));
+    const h = Math.max(8, Math.min(54 / wide, (w - 2 * FR - 16) / G.nx / wide, (LY.bot - LY.top) / G.ny));
+    Z.h = h; Z.w = h * wide;
+    Z.x = M.W / 2 - Z.w * G.nx / 2;
+    Z.y = (LY.top + LY.bot) / 2 - h * G.ny / 2;
+    G.stage = null;
+    G.sign = null;
+    G.card = null;
+    if (!drag) { G.arm.x = M.W / 2; G.arm.y = LY.ty + LY.th / 2; }
+  }
+  M.on('resize', () => { if (G) { safeAreas(); layout(); M.kick(); } });
+  // ---------------- the still picture ----------------
+  const ART = {};
+  // a picture of art/ -> the image once it is there, else null; when it arrives it asks for a frame (still: and for the still picture again)
+  function art(path, still) {
+    if (!ART[path]) {
+      const im = new Image();
+      ART[path] = im;
+      im.decoding = 'async';
+      im.onload = () => { if (G) { if (still) { G.stage = null; } M.kick(); } };
+      im.src = path;
+    }
+    const im = ART[path];
+    return im.complete && im.naturalWidth > 0 ? im : null;
+  }
+  const TREES = 'art/props/trees.webp', CARS = 'art/props/cars.webp', WOOD = 'art/duel/wood.webp', PUFF = 'art/fx/puff.webp', HAMMER = 'art/duel/hammer.webp', VIDEO = 'art/duel/video.webp';
+  M.on('city:loaded', () => { for (const p of [TREES, CARS, WOOD]) { art(p, true); } for (const p of [PUFF, HAMMER, VIDEO]) { art(p); } });
+  const seedOf = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+  const ROOFS = ['#e79b74', '#f1c58c', '#eadbb8', '#d98a68', '#f4dfc4', '#e3b07e', '#cfd6cf'];
+  // world metres -> the board's place on the screen, the streets round it included
+  function mapper() {
+    const k = G.k, Z = G.Z, sx = Z.w * G.nx / (k.x1 - k.x0), sy = Z.h * G.ny / (k.y1 - k.y0);
+    return { sx, sy, X: (x) => Z.x + (x - k.x0) * sx, Y: (y) => Z.y + (y - k.y0) * sy };
+  }
+  function outline(g, p, m, dx, dy) {
+    g.beginPath();
+    p.forEach((q, i) => { if (i) { g.lineTo(m.X(q[0]) + dx, m.Y(q[1]) + dy); } else { g.moveTo(m.X(q[0]) + dx, m.Y(q[1]) + dy); } });
+    g.closePath();
+  }
+  // the city's real blocks round this one, from above, at the board's own scale: roofs with their shade, trees, parked cars
+  function paintCity(g) {
+    const W = M.W, H = M.H, m = mapper(), pad = 3.4 * m.sx;
+    g.fillStyle = fall(g, 0, H, '#c3cccb', '#a7b3b4'); g.fillRect(0, 0, W, H);
+    const near = ((M.C && M.C.K) || []).filter((q) => m.X(q.x1) > -60 && m.X(q.x0) < W + 60 && m.Y(q.y1) > -60 && m.Y(q.y0) < H + 60);
+    const at4 = (q, e) => [m.X(q.x0) - e, m.Y(q.y0) - e, (q.x1 - q.x0) * m.sx + 2 * e, (q.y1 - q.y0) * m.sy + 2 * e];
+    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2; g.setLineDash([10, 12]);
+    for (const q of near) { box(g, ...at4(q, pad * 2.6), 14); g.stroke(); }
+    g.setLineDash([]);
+    for (const q of near) {
+      const [x, y, w, h] = at4(q, pad);
+      g.fillStyle = 'rgba(40,60,66,.3)'; rr(g, x, y + 3, w, h, 10);
+      g.fillStyle = '#eee3cb'; rr(g, x, y, w, h, 10);
+      g.fillStyle = '#a5cc86'; rr(g, ...at4(q, 0), 6);
+    }
+    for (const q of near) { if (q !== G.k) { for (const b of q.b || []) { paintRoof(g, M.C.B[b], b, m); } } }
+    near.forEach((q, n) => paintStreet(g, q, n, m, pad));
+    const l = g.createRadialGradient(W * 0.2, 0, 0, W * 0.2, 0, H);
+    l.addColorStop(0, 'rgba(255,248,220,.5)'); l.addColorStop(0.5, 'rgba(255,248,220,.12)'); l.addColorStop(1, 'rgba(18,50,60,.3)');
+    g.fillStyle = l; g.fillRect(0, 0, W, H);
+  }
+  function paintRoof(g, b, n, m) {
+    if (!b || !b.p || b.p.length < 3) { return; }
+    const up = Math.min(12, 3 + (Number(b.h) || 12) * 0.22), c = ROOFS[Math.floor(seedOf(n) * ROOFS.length)];
+    g.fillStyle = 'rgba(40,50,60,.28)'; outline(g, b.p, m, up * 0.7, up); g.fill();
+    g.fillStyle = ink(c, -0.25); outline(g, b.p, m, 0, 0); g.fill();
+    g.fillStyle = c; outline(g, b.p, m, -1.5, -up * 0.45); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.4; g.stroke();
+  }
+  // trees on the pavement and cars at the kerb, on the four sides of a block
+  function paintStreet(g, q, n, m, pad) {
+    const trees = art(TREES, true), cars = art(CARS, true), x0 = m.X(q.x0), x1 = m.X(q.x1), y0 = m.Y(q.y0), y1 = m.Y(q.y1);
+    for (let t = 0; t < 4; t++) {
+      const far = t % 2 ? 1 : -1, along = t < 2, len = along ? x1 - x0 : y1 - y0;
+      for (let d = 24; d < len - 14; d += 46) {
+        const v = seedOf(n * 97 + t * 13 + d), tree = v < 0.55, e = pad * (tree ? 0.3 : 1.9), car = v > 0.74;
+        const edge = along ? (far > 0 ? y1 : y0) + far * e : (far > 0 ? x1 : x0) + far * e, x = along ? x0 + d : edge, y = along ? edge : y0 + d;
+        if (tree && trees) { g.drawImage(trees, v < 0.3 ? 0 : 64, 0, 64, 64, x - 11, y - 13, 22, 22); }
+        if (car && cars) { parked(g, cars, x, y, along, v); }
+      }
+    }
+  }
+  function parked(g, im, x, y, along, v) {
+    const c = Math.floor(v * 997) % 5, r = Math.floor(v * 1301) % 4;
+    g.save();
+    g.translate(x, y);
+    if (along) { g.rotate(Math.PI / 2); }
+    g.fillStyle = 'rgba(30,45,50,.3)'; rr(g, -7, -12, 16, 27, 5);
+    g.drawImage(im, c * 32, r * 56, 32, 56, -8, -14, 16, 28);
+    g.restore();
+  }
+  function woody(g, x, y, w, h, top, low) {   // a rectangle of the game's wood
+    const im = art(WOOD, true);
+    g.fillStyle = fall(g, y, y + h, top, low); g.fillRect(x, y, w, h);
+    if (!im) { return; }
+    g.save();
+    g.beginPath(); g.rect(x, y, w, h); g.clip();
+    g.globalAlpha = 0.55;
+    for (let a = x; a < x + w; a += 256) { for (let b = y; b < y + h; b += 128) { g.drawImage(im, a, b, 256, 128); } }
+    g.restore();
+  }
+  // a soft shadow in seven plain boxes: a real blur over a third of the screen is slow on a weak phone
+  function softShade(g, x, y, w, h, r) {
+    g.fillStyle = 'rgba(16,36,44,.075)';
+    for (let e = 12; e >= -6; e -= 3) { rr(g, x - e, y - e, w + 2 * e, h + 2 * e, r + e); }
+  }
+  function paintFrame(g, x, y, w, h) {
+    const f = FR, R = 20;
+    softShade(g, x - f, y - f + 14, w + 2 * f, h + 2 * f, R);
+    g.fillStyle = '#80562f'; rr(g, x - f, y - f + 5, w + 2 * f, h + 2 * f, R);
+    g.save();
+    box(g, x - f, y - f, w + 2 * f, h + 2 * f, R); g.clip();
+    woody(g, x - f, y - f, w + 2 * f, h + 2 * f, '#d8a668', '#a9743e');
+    g.restore();
+    g.strokeStyle = fall(g, y - f, y + h * 0.6, 'rgba(255,255,255,.75)', 'rgba(255,255,255,.1)'); g.lineWidth = 1.6; box(g, x - f + 1.4, y - f + 1.4, w + 2 * f - 2.8, h + 2 * f - 2.8, R - 1); g.stroke();
+    g.strokeStyle = 'rgba(80,44,14,.55)'; g.lineWidth = 1; box(g, x - f + 0.5, y - f + 0.5, w + 2 * f - 1, h + 2 * f - 1, R); g.stroke();
+    g.fillStyle = '#5c3713'; rr(g, x - 4.5, y - 4.5, w + 9, h + 9, 12);
+  }
+  function paintBoard(g) {
+    const Z = G.Z, x = Z.x, y = Z.y, w = Z.w * G.nx, h = Z.h * G.ny;
+    paintFrame(g, x, y, w, h);
+    g.save();
+    box(g, x - 3, y - 3, w + 6, h + 6, 11); g.clip();
+    g.fillStyle = BASE; g.fillRect(x - 3, y - 3, w + 6, h + 6);
+    const p = g.createRadialGradient(x + w / 2, y + h * 0.4, w * 0.05, x + w / 2, y + h * 0.4, w * 0.75);
+    p.addColorStop(0, 'rgba(120,200,215,.2)'); p.addColorStop(1, 'rgba(0,0,0,.16)');
+    g.fillStyle = p; g.fillRect(x - 3, y - 3, w + 6, h + 6);
+    paintGarden(g);
+    for (const c of G.cells) { paintWell(g, x + c[0] * Z.w, y + c[1] * Z.h, Z.w, Z.h); }
+    paintPlan(g);
+    if (has('mirror')) { g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2; g.setLineDash([5, 6]); g.beginPath(); g.moveTo(x + w / 2, y); g.lineTo(x + w / 2, y + h); g.stroke(); g.setLineDash([]); }
+    g.fillStyle = fall(g, y - 3, y + 16, 'rgba(0,0,0,.36)', 'rgba(0,0,0,0)'); g.fillRect(x - 3, y - 3, w + 6, 19);
+    g.restore();
+  }
+  function paintWell(g, x, y, w, h) {
+    const s = Math.min(w, h), i = s * 0.07, a = w - 2 * i, b = h - 2 * i, r = s * 0.18, t = Math.max(1.5, s * 0.05);
+    g.fillStyle = 'rgba(255,255,255,.13)'; rr(g, x + i, y + i + 1.2, a, b, r);
+    g.fillStyle = '#143039'; rr(g, x + i, y + i, a, b, r);
+    g.fillStyle = '#234b5a'; rr(g, x + i + 0.5, y + i + t, a - 1, b - t - 0.5, r);
+    g.fillStyle = fall(g, y + i + t, y + i + b, 'rgba(0,0,0,.26)', 'rgba(0,0,0,0)', 'rgba(255,255,255,.07)'); rr(g, x + i + 0.5, y + i + t, a - 1, b - t - 0.5, r);
+  }
+  // the real floor plan of the block's buildings, faint, in the squares
+  function paintPlan(g) {
+    const m = mapper();
+    g.strokeStyle = 'rgba(168,226,236,.26)'; g.lineWidth = 1.3; g.lineJoin = 'round';
+    for (const b of G.k.b || []) { const q = M.C.B[b]; if (q && q.p) { outline(g, q.p, m, 0, 0); g.stroke(); } }
+  }
+  // what is not built is the block's garden: grass, a hedge, trees, a fountain where there is room for one
+  const open = (i, j) => i >= 0 && j >= 0 && i < G.nx && j < G.ny && at(i, j) < 0;
+  function gardenCells() {
+    const all = [];
+    for (let j = 0; j < G.ny; j++) { for (let i = 0; i < G.nx; i++) { if (open(i, j)) { all.push([i, j]); } } }
+    return all;
+  }
+  function hedge(g, all, dy) {
+    const Z = G.Z, w = Z.w, h = Z.h;
+    g.beginPath();
+    for (const [i, j] of all) {
+      const x = Z.x + i * w, y = Z.y + j * h + dy;
+      if (!open(i, j - 1)) { g.moveTo(x + 2, y + 2); g.lineTo(x + w - 2, y + 2); }
+      if (!open(i, j + 1)) { g.moveTo(x + 2, y + h - 3); g.lineTo(x + w - 2, y + h - 3); }
+      if (!open(i - 1, j)) { g.moveTo(x + 2, y + 2); g.lineTo(x + 2, y + h - 3); }
+      if (!open(i + 1, j)) { g.moveTo(x + w - 2, y + 2); g.lineTo(x + w - 2, y + h - 3); }
+    }
+    g.stroke();
+  }
+  function fountainAt(all) {   // the 2 x 2 opening nearest the middle
+    let best = null, bd = 1e9;
+    for (const [i, j] of all) {
+      const d = Math.hypot(i + 1 - G.nx / 2, j + 1 - G.ny / 2);
+      if (d < bd && open(i + 1, j) && open(i, j + 1) && open(i + 1, j + 1)) { bd = d; best = [i, j]; }
+    }
+    return best;
+  }
+  function paintGarden(g) {
+    const Z = G.Z, w = Z.w, h = Z.h, all = gardenCells(), f = fountainAt(all);
+    for (const [i, j] of all) { g.fillStyle = (i + j) % 2 ? '#84c463' : '#7abb5a'; g.fillRect(Z.x + i * w - 0.5, Z.y + j * h - 0.5, w + 1, h + 1); }
+    g.lineCap = 'round';
+    g.strokeStyle = '#35752f'; g.lineWidth = 6; hedge(g, all, 1.5);
+    g.strokeStyle = '#57a344'; g.lineWidth = 4; hedge(g, all, 0);
+    if (f) { paintFountain(g, Z.x + (f[0] + 1) * w, Z.y + (f[1] + 1) * h, Math.min(w, h) * 0.62); }
+    for (const [i, j] of all) {
+      const v = seedOf(i * 17 + j * 41 + (G.k.i || 0)), wet = f && i - f[0] >= 0 && i - f[0] < 2 && j - f[1] >= 0 && j - f[1] < 2;
+      if (!wet && v > 0.22) { gardenTree(g, Z.x + (i + 0.5) * w + (v - 0.6) * 6, Z.y + (j + 0.5) * h, Math.min(w, h) * (0.66 + 0.2 * v), v); }
+    }
+  }
+  function gardenTree(g, x, y, s, v) {
+    const im = art(TREES, true);
+    g.fillStyle = 'rgba(20,60,20,.3)'; g.beginPath(); g.arc(x + 3, y + s * 0.16, s * 0.42, 0, TAU); g.fill();
+    if (im) { g.drawImage(im, 64 * Math.floor(v * 4), 0, 64, 64, x - s / 2, y - s / 2, s, s); }
+  }
+  function paintFountain(g, x, y, r) {
+    for (const [a, c, dy] of [[1.28, '#e9dcb9', 0], [1, '#a89468', 3], [1, '#f3ead0', 0], [0.82, '#3f97bd', 0], [0.76, '#6fcbe6', 1], [0.34, '#f3ead0', 0], [0.2, '#8fe0f2', 0]]) { disc(g, x, y + dy, r * a, c); }
+    g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r * 0.56, -2.6, -1.2); g.stroke();
+  }
+  // the block's street on an enamel plate, as on its corner
+  function streetName(k) {
+    const c = window['CITY_STREETS'], l = c && c[sv.city];
+    return String((l && l[k.i]) || (k.names && k.names[0]) || '');
+  }
+  // the street's plate hangs over the frame, also over the yellow one of the double points: a picture of its own
+  function drawSign(g) {
+    const w = Math.min(LY.w - 24, G.Z.w * G.nx + 2 * FR), h = 32;
+    if (!G.sign) { G.sign = kept('sign' + sv.city + G.k.i + '_' + Math.round(w), w, h, (c) => paintSign(c, w / 2, 14, w)); }
+    g.drawImage(G.sign, M.W / 2 - w / 2, G.Z.y - FR + 1 - 14, w, h);
+  }
+  function paintSign(g, x, y, room) {
+    let t = streetName(G.k);
+    if (!t) { return; }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    fitFont(g, t, 14, room - 34);
+    while (t.length > 8 && g.measureText(t).width > room - 34) { t = t.slice(0, -2).trim() + '…'; }
+    const w = g.measureText(t).width + 26, h = 24;
+    g.fillStyle = 'rgba(30,20,8,.4)'; rr(g, x - w / 2, y - h / 2 + 3, w, h, 7);
+    g.fillStyle = '#fff'; rr(g, x - w / 2, y - h / 2, w, h, 7);
+    g.fillStyle = fall(g, y - h / 2, y + h / 2, '#3b78c4', '#1f4f94'); rr(g, x - w / 2 + 2, y - h / 2 + 2, w - 4, h - 4, 5);
+    g.fillStyle = '#fff'; g.fillText(t, x, y + 0.5);
+  }
+  // the wooden bar above, and the tray: a plate of the board's own surface in a thin wooden rim, a pad under each piece
+  function paintBars(g) {
+    const W = M.W, h = LY.bar, x = LY.x + 10, w = LY.w - 20, y = LY.ty, th = LY.th, n = G.R.hand, pw = (w - 16) / n;
+    g.fillStyle = 'rgba(16,36,44,.3)'; g.fillRect(0, 0, W, h + 7);
+    g.fillStyle = '#6d4420'; g.fillRect(0, 0, W, h + 4);
+    woody(g, 0, 0, W, h, '#d8a668', '#b07a42');
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, h - 1.5, W, 1.5);
+    const f = LY.fy - (LY.low ? 6 : 9);   // the shelf of the helper buttons, down to the edge of the screen
+    g.fillStyle = 'rgba(16,36,44,.3)'; g.fillRect(0, f - 5, W, 5);
+    woody(g, 0, f, W, M.H - f, '#c08a50', '#8f5f31');
+    g.fillStyle = '#e2b67c'; g.fillRect(0, f, W, 2.5);
+    softShade(g, x, y + 8, w, th, 22);
+    g.fillStyle = '#80562f'; rr(g, x, y + 3, w, th, 22);
+    g.fillStyle = fall(g, y, y + th, '#cf9c5e', '#a26f3b'); rr(g, x, y, w, th, 22);
+    g.fillStyle = fall(g, y, y + th, '#33677a', '#254d5c'); rr(g, x + 4, y + 4, w - 8, th - 8, 18);
+    for (let k = 0; k < n; k++) {
+      const px = x + 8 + pw * k + 3;
+      g.fillStyle = 'rgba(255,255,255,.12)'; rr(g, px, y + 11, pw - 6, th - 20, 14);
+      g.fillStyle = 'rgba(8,30,40,.34)'; rr(g, px, y + 10, pw - 6, th - 20, 14);
+    }
+  }
+  let stageCv = null;
+  function stage() {
+    if (G.stage) { return G.stage; }
+    if (!stageCv) { stageCv = document.createElement('canvas'); }
+    const c = stageCv, d = DPR(), w = Math.round(M.W * d), h = Math.round(M.H * d);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext('2d');
+    if (g) {
+      g.setTransform(d, 0, 0, d, 0, 0);
+      g.globalAlpha = 1;
+      paintCity(g);
+      paintBoard(g);
+      paintBars(g);
+    }
+    G.stage = c;
+    return c;
+  }
+
+  // ---------------- the squares ----------------
   // where square z's tile is drawn now: falling, squashed, nudged by a landing beside it, or in its place
   const BOX = { x: 0, y: 0, w: 0, h: 0 };
   // a frame's own time can be a little before the touch it already shows: such a frame is the start of the drop
@@ -2237,201 +2746,156 @@
     }
     return dy;
   }
+  function paintRim(g, w, h) {   // this square counts double
+    const s = Math.min(w, h);
+    box(g, s * 0.085, s * 0.085, w - s * 0.17, h - s * 0.2, s * 0.2);
+    g.strokeStyle = '#a4620a'; g.lineWidth = s * 0.13; g.stroke();
+    g.strokeStyle = '#ffd34a'; g.lineWidth = s * 0.085; g.stroke();
+  }
+  const falling = (z, now) => now < G.pop[z] + G.fall[z];
   function drawOwned(g, z, x0, y0, w0, h0, now) {
     setBox(z, x0, y0, w0, h0, now);
     const x = BOX.x, y = BOX.y, w = BOX.w, h = BOX.h;
-    sq(g, x, y, w, h, G.col[z]);
-    if (G.s[z] === 2) { g.fillStyle = 'rgba(36,33,29,.3)'; rr(g, x + w * 0.34, y + h * 0.36, w * 0.32, h * 0.28, w * 0.08); }   // whose square it is, whatever the colours
-    if (G.x2[z]) { g.strokeStyle = GOLD; g.lineWidth = Math.max(1.5, w * 0.07); g.strokeRect(x + w * 0.12, y + h * 0.12, w * 0.76, h * 0.76); }
+    sq(g, x, y, w, h, G.col[z], G.s[z] === 2);
+    if (G.x2[z]) { flat(g, 'rim', x, y, w, h, paintRim); }
+    if (G.gold[z] && !falling(z, now)) { drawCoin(g, x + w * 0.76, y + h * 0.24, Math.round(G.Z.w * 0.46)); }
   }
-  function drawIce(g, x, y, w, h) {
-    g.fillStyle = ICE;
-    rr(g, x + 3, y + 3, w - 6, h - 6, w * 0.14);
-    g.strokeStyle = '#ffffff';
-    g.lineWidth = Math.max(1.5, w * 0.06);
-    g.beginPath(); g.moveTo(x + w * 0.3, y + h * 0.3); g.lineTo(x + w * 0.7, y + h * 0.7); g.moveTo(x + w * 0.7, y + h * 0.3); g.lineTo(x + w * 0.3, y + h * 0.7); g.stroke();
-  }
-  // a tower square: stone with two rows of windows (it needs two pieces, as ice)
-  function drawTower(g, x, y, w, h) {
-    g.fillStyle = STONE_D;
-    rr(g, x + 3, y + 3, w - 6, h - 6, w * 0.14);
-    g.fillStyle = STONE;
-    rr(g, x + 3, y + 3, w - 6, h - 6 - w * 0.1, w * 0.14);
-    g.fillStyle = STONE_D;
-    const ww = w * 0.14, wh = h * 0.16;
-    for (let r = 0; r < 2; r++) {
-      for (let c = 0; c < 3; c++) { g.fillRect(x + w * (0.22 + c * 0.22), y + h * (0.24 + r * 0.28), ww, wh); }
-    }
-  }
-  // ice just cracked: two shards fall away
+  // ice just cracked: four shards fall away
   function drawShards(g, z, x, y, w, h, u) {
     g.globalAlpha = G.al * (1 - u);
     g.fillStyle = G.tw[z] ? STONE : ICE;
-    g.fillRect(x + w * 0.15 - u * w * 0.2, y + h * 0.2 + u * h * 0.4, w * 0.3, h * 0.25);
-    g.fillRect(x + w * 0.55 + u * w * 0.2, y + h * 0.25 + u * h * 0.5, w * 0.3, h * 0.25);
+    for (let k = 0; k < 4; k++) {
+      const side = k % 2;
+      rr(g, x + w * (0.12 + 0.42 * side) + (side ? 1 : -1) * u * w * 0.35, y + h * (0.12 + 0.4 * (k >> 1)) + u * u * h * 0.7, w * 0.32 * (1 - u * 0.5), h * 0.28 * (1 - u * 0.5), w * 0.08);
+    }
     g.globalAlpha = G.al;
   }
-  function emptyTile(g, x, y, w, h) {
-    g.fillStyle = EMPTY;
-    rr(g, x + 1.5, y + 1.5, w - 3, h - 3, w * 0.14);
-    g.fillStyle = 'rgba(95,87,72,.12)';
-    g.fillRect(x + w * 0.12, y + 1.5, w * 0.76, h * 0.08);
-  }
   // a square of a cleared line: it waits for the wave, swells a little and shrinks away
-  function drawWaiting(g, z, x, y, now) {   // the sweep has not reached it yet
+  function drawWaiting(g, z, x, y, now) {
     setBox(z, x, y, G.Z.w, G.Z.h, now);
-    sq(g, BOX.x, BOX.y, BOX.w, BOX.h, G.wc[z]);
+    sq(g, BOX.x, BOX.y, BOX.w, BOX.h, G.wc[z], G.ws[z] === 2);
   }
   function drawWave(g, z, x, y, w, h, v) {
-    const k = (1 + 0.5 * v) * (1 - v * v);
-    sq(g, x + w * (1 - k) / 2, y + h * (1 - k) / 2, w * k, h * k, G.wc[z]);
+    const k = (1 + 0.5 * v) * (1 - v * v), a = x + w * (1 - k) / 2, b = y + h * (1 - k) / 2;
+    sq(g, a, b, w * k, h * k, G.wc[z], G.ws[z] === 2);
+    g.globalAlpha = G.al * (1 - v) * 0.8;
+    g.fillStyle = '#fff'; rr(g, a, b, w * k, h * k, w * 0.2);
+    g.globalAlpha = G.al;
   }
+  function drawHard(g, x, y, w, h, tower) { if (tower) { flat(g, 'tower', x, y, w, h, paintTower); } else { flat(g, 'ice', x, y, w, h, paintIce); } }
   function drawEmpty(g, z, x, y, w, h, now) {
-    emptyTile(g, x, y, w, h);
-    if (G.ice[z] === TOWER) { drawTower(g, x, y, w, h); return; }
-    if (G.ice[z]) { drawIce(g, x, y, w, h); return; }
+    if (cloudAt(G.cells[z][0], G.cells[z][1])) { flat(g, 'shut', x, y, w, h, paintShut); }
+    if (G.ice[z]) { drawHard(g, x, y, w, h, G.ice[z] === TOWER); return; }
+    if (G.gold[z]) { flat(g, 'gold', x, y, w, h, paintGold); }
     const v = (now - G.wv[z]) / WAVE_MS;
     if (v <= 0) { drawWaiting(g, z, x, y, now); } else if (v < 1) { drawWave(g, z, x, y, w, h, v); }
     const u = (now - G.crk[z]) / 400;
     if (u >= 0 && u < 1) { drawShards(g, z, x, y, w, h, u); }
   }
-  function drawCoin(g, x, y, w) {
-    g.fillStyle = GOLD; g.beginPath(); g.arc(x, y, w * 0.2, 0, TAU); g.fill();
-    g.fillStyle = '#b8862a'; g.beginPath(); g.arc(x, y, w * 0.09, 0, TAU); g.fill();
-  }
-  // a won block turns mine, from the middle out
+  // the end: the block fills with the winner's pieces, from the middle out
   function drawTaken(g, z, x, y, now) {
-    const c = G.cells[z], w = G.Z.w, h = G.Z.h, u = (now - G.res.t - 60 * Math.hypot(c[0] + 0.5 - G.nx / 2, c[1] + 0.5 - G.ny / 2)) / 260;
+    const c = G.cells[z], w = G.Z.w, h = G.Z.h, u = (now - G.res.t - 60 * Math.hypot(c[0] + 0.5 - G.nx / 2, c[1] + 0.5 - G.ny / 2)) / 260, won = G.res.won;
     if (u <= 0) { return false; }
     const k = u < 1 ? 0.6 + 0.4 * u + 0.18 * Math.sin(u * Math.PI) : 1;
-    drawEmpty(g, z, x, y, w, h, now);
-    sq(g, x + w * (1 - k) / 2, y + h * (1 - k) / 2, w * k, h * k, PC[(c[0] + c[1]) % PC.length]);
+    sq(g, x + w * (1 - k) / 2, y + h * (1 - k) / 2, w * k, h * k, won ? G.mine[(c[0] + c[1]) % G.mine.length] : rivalCol(), !won);
     return true;
   }
   const onTop = (z, now) => now < G.brk[z] || (landing(z, now) && (G.s[z] > 0 || now < G.wv[z]));
-  // what a tile still above its square leaves to see: the ice or the tower it is about to break, the coin
+  // what a tile still above its square leaves to see: the ice or the tower it is about to break, the gold
   function underLate(g, z, x, y, w, h, now) {
-    emptyTile(g, x, y, w, h);
-    if (now < G.brk[z]) { if (G.tw[z]) { drawTower(g, x, y, w, h); } else { drawIce(g, x, y, w, h); } }
-    if (G.gold[z] && falling(z, now)) { drawCoin(g, x + w / 2, y + h / 2, w); }
+    if (now < G.brk[z]) { drawHard(g, x, y, w, h, !!G.tw[z]); } else if (G.gold[z] && falling(z, now)) { flat(g, 'gold', x, y, w, h, paintGold); }
   }
-  const falling = (z, now) => now < G.pop[z] + G.fall[z];
   function drawCells(g, now, Z) {
-    const w = Z.w, h = Z.h, won = !!(G.res && G.res.won);
+    const w = Z.w, h = Z.h;
     let late = 0;
     for (let z = 0; z < G.n; z++) {
       const c = G.cells[z], x = Z.x + c[0] * w;
       let y = Z.y + c[1] * h;
-      if (won && drawTaken(g, z, x, y, now)) { continue; }
+      if (G.res && drawTaken(g, z, x, y, now)) { continue; }
       if (onTop(z, now)) { underLate(g, z, x, y, w, h, now); G.late[late++] = z; continue; }   // after the others: it comes down over them
       y += nudge(c, h, now);
       if (G.s[z]) { drawOwned(g, z, x, y, w, h, now); } else { drawEmpty(g, z, x, y, w, h, now); }
-      if (G.gold[z]) { drawCoin(g, x + w / 2, y + h / 2, w); }
     }
-    drawLate(g, now, Z, late);
-  }
-  function drawLate(g, now, Z, late) {
-    const w = Z.w, h = Z.h;
     for (let k = 0; k < late; k++) {
       const z = G.late[k], c = G.cells[z], x = Z.x + c[0] * w, y = Z.y + c[1] * h;
       if (G.s[z]) { drawOwned(g, z, x, y, w, h, now); } else { drawWaiting(g, z, x, y, now); }
-      if (G.gold[z] && !falling(z, now)) { drawCoin(g, BOX.x + BOX.w / 2, BOX.y + BOX.h / 2, w); }
     }
   }
-  // the sweep: a soft bar runs from the closing square to both ends of the line, the tiles go behind it
+  // the sweep: a bright bar runs from the closing square to both ends of the line, the tiles go behind it
   function drawSweeps(g, now, Z) {
     if (CALM) { return; }
     for (const s of SW) {
       const d = (now - s.t) / s.step, end = Math.max(s.from - s.lo, s.hi - s.from) + 1.5;
       if (d < 0 || d > end) { continue; }
-      g.globalAlpha = G.al * 0.85 * Math.min(1, end - d);
-      g.fillStyle = s.who === 1 ? GOLD : lt(rivalCol());
+      g.globalAlpha = G.al * 0.9 * Math.min(1, end - d);
+      g.fillStyle = s.who === 1 ? '#fff6cf' : ink(rivalCol(), 0.6);
       if (s.from + d <= s.hi + 0.5) { sweepBar(g, s, s.from + d, Z); }
       if (s.from - d >= s.lo - 0.5) { sweepBar(g, s, s.from - d, Z); }
     }
     g.globalAlpha = G.al;
   }
   function sweepBar(g, s, p, Z) {
-    if (s.ax) { rr(g, Z.x + s.at * Z.w - 2, Z.y + (p + 0.36) * Z.h, Z.w + 4, Z.h * 0.28, Z.h * 0.14); } else { rr(g, Z.x + (p + 0.36) * Z.w, Z.y + s.at * Z.h - 2, Z.w * 0.28, Z.h + 4, Z.w * 0.14); }
+    if (s.ax) { rr(g, Z.x + s.at * Z.w - 3, Z.y + (p + 0.3) * Z.h, Z.w + 6, Z.h * 0.4, Z.h * 0.2); } else { rr(g, Z.x + (p + 0.3) * Z.w, Z.y + s.at * Z.h - 3, Z.w * 0.4, Z.h + 6, Z.w * 0.2); }
   }
-  // crumbs from under a landed piece, to both sides of its lower edge
+  // dust and crumbs from under a landed piece, to both sides of its lower edge
   function drawCrumbs(g, now, Z) {
     if (CALM) { return; }
-    g.fillStyle = CREAM;
+    const im = art(PUFF);
     for (const q of HITS) {
-      const u = (now - q.t) / 320;
+      const u = (now - q.t) / 380;
       if (u <= 0 || u >= 1) { continue; }
-      g.globalAlpha = G.al * (1 - u);
-      for (let k = 0; k < 6; k++) {
-        const side = k % 2 ? 1 : -1, far = 0.25 + 0.2 * (k >> 1), s = Z.w * (0.13 - 0.02 * (k >> 1)) * (1 - 0.5 * u);
-        g.fillRect(Z.x + (q.x + side * (q.w / 2 + far * u * (2 - u))) * Z.w - s / 2, Z.y + (q.by - 0.1 - 0.5 * far * Math.sin(u * Math.PI)) * Z.h - s / 2, s, s);
-      }
+      for (let k = 0; k < 6; k++) { crumb(g, q, k, u, Z, im); }
     }
     g.globalAlpha = G.al;
   }
-  // gene mirror: the line down the middle
-  function drawMirror(g, Z) {
-    const bw = Z.w * G.nx, bh = Z.h * G.ny;
-    g.strokeStyle = 'rgba(42,85,102,.6)';
-    g.lineWidth = 2;
-    g.setLineDash([6, 6]);
-    g.beginPath(); g.moveTo(Z.x + bw / 2, Z.y - 6); g.lineTo(Z.x + bw / 2, Z.y + bh + 6); g.stroke();
-    g.setLineDash([]);
+  function crumb(g, q, k, u, Z, im) {
+    const dust = k < 2, side = k % 2 ? 1 : -1, far = 0.25 + 0.2 * (k >> 1), s = dust ? Z.w * 0.9 * (0.5 + 0.7 * u) : Z.w * 0.16 * (1 - 0.5 * u);
+    const x = Z.x + (q.x + side * (q.w / 2 + far * u * (2 - u))) * Z.w - s / 2, y = Z.y + (q.by - 0.1 - 0.5 * far * Math.sin(u * Math.PI)) * Z.h - s / 2;
+    g.globalAlpha = G.al * (1 - u) * (dust ? 0.55 : 1);
+    if (!dust) { g.fillStyle = CREAM; rr(g, x, y, s, s, s * 0.3); } else if (im) { g.drawImage(im, x, y, s, s); }
   }
-  // gene fog: soft white blobs over the cloud's squares, sliding to the next square
+  // gene fog: a soft cloud one can see through, sliding to the next squares; the squares it shuts are marked under it
+  const PUFFS = [[0.24, 0.62, 0.3], [0.45, 0.42, 0.36], [0.7, 0.5, 0.32], [0.82, 0.68, 0.24], [0.5, 0.72, 0.3], [0.14, 0.72, 0.2]];
+  function paintCloud(g, w, h) {
+    for (const [low, a, c] of [[0.05, 0.5, '120,150,165'], [0, 1, '255,255,255']]) {
+      for (const p of PUFFS) {
+        const x = p[0] * w, y = (p[1] + low) * h, r = p[2] * Math.min(w * 0.72, h), f = g.createRadialGradient(x, y - r * 0.2, r * 0.2, x, y, r);
+        f.addColorStop(0, 'rgba(' + c + ',' + a + ')'); f.addColorStop(0.7, 'rgba(' + c + ',' + a * 0.75 + ')'); f.addColorStop(1, 'rgba(' + c + ',0)');
+        disc(g, x, y, r, f);
+      }
+    }
+  }
   function drawCloud(g, now, Z) {
-    const c = G.cl, e = M.ease(Math.min(1, (now - c.mt) / 450)), ci = c.pi + (c.i - c.pi) * e, cj = c.pj + (c.j - c.pj) * e;
-    const x = Z.x + ci * Z.w, y = Z.y + cj * Z.h, w = c.w * Z.w, h = c.h * Z.h;
-    g.globalAlpha = G.al * 0.9;
-    g.fillStyle = '#b9c6c9';
-    g.beginPath();
-    g.arc(x + w * 0.5, y + h * 0.5, h * 0.5, 0, TAU);
-    g.rect(x + w * 0.16, y + h * 0.62, w * 0.68, h * 0.4);
-    g.fill();
-    g.fillStyle = '#ffffff';
-    g.beginPath();
-    g.arc(x + w * 0.25, y + h * 0.58, h * 0.42, 0, TAU);
-    g.arc(x + w * 0.5, y + h * 0.4, h * 0.5, 0, TAU);
-    g.arc(x + w * 0.76, y + h * 0.6, h * 0.4, 0, TAU);
-    g.rect(x + w * 0.2, y + h * 0.55, w * 0.6, h * 0.42);
-    g.fill();
+    const c = G.cl, e = M.ease(Math.min(1, (now - c.mt) / 450)), o = Z.w * 0.34, w = c.w * Z.w + 2 * o, h = c.h * Z.h + 2 * o;
+    g.globalAlpha = G.al * 0.58;
+    g.drawImage(kept('cloud', w, h, paintCloud), Z.x + (c.pi + (c.i - c.pi) * e) * Z.w - o, Z.y + (c.pj + (c.j - c.pj) * e) * Z.h - o, w, h);
     g.globalAlpha = G.al;
   }
   function streak(g, Z, k, f, gu) {
-    const bw = Z.w * G.nx, bh = Z.h * G.ny, dx = G.wind[0], dy = G.wind[1];
-    if (dx) {
-      const y = Z.y + bh * (0.15 + 0.7 * k / 3), x = Z.x + bw * f;
-      g.moveTo(x, y); g.lineTo(x + dx * Z.w * (0.8 + gu), y);
-    } else {
-      const x = Z.x + bw * (0.15 + 0.7 * k / 3), y = Z.y + bh * f;
-      g.moveTo(x, y); g.lineTo(x, y + dy * Z.h * (0.8 + gu));
-    }
+    const bw = Z.w * G.nx, bh = Z.h * G.ny, dx = G.wind[0], dy = G.wind[1], l = Z.w * (0.9 + 1.4 * gu), side = 0.15 + 0.7 * k / 3;
+    const x = Z.x + bw * (dx ? f : side), y = Z.y + bh * (dx ? side : f);
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + dx * l * 0.5 - (dx ? 0 : 7), y + dy * l * 0.5 - (dx ? 7 : 0), x + dx * l, y + dy * l);
   }
-  // gene wind: streaks along the way it blows, stronger in a gust
+  // gene wind: white streaks the way it blows; they only move in a gust
+  const GUST_MS = 900;
   function drawWind(g, now, Z) {
-    const gu = Math.max(0, 1 - (now - G.gustT) / 900), ph = (now / 600) % 1;
-    g.globalAlpha = G.al * (0.3 + 0.5 * gu);
-    g.strokeStyle = 'rgba(42,85,102,.85)';
-    g.lineWidth = 2;
-    g.lineCap = 'round';
+    const gu = Math.max(0, Math.min(1, 1 - (now - G.gustT) / GUST_MS)), ph = gu > 0 ? 1 - gu : 0;
+    g.save();
+    g.beginPath(); g.rect(Z.x, Z.y, Z.w * G.nx, Z.h * G.ny); g.clip();
+    g.globalAlpha = G.al * (0.26 + 0.6 * gu);
+    g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.lineCap = 'round';
     g.beginPath();
-    for (let k = 0; k < 4; k++) { streak(g, Z, k, (k / 4 + ph) % 1, gu); }
+    for (let k = 0; k < 4; k++) { streak(g, Z, k, (0.08 + k * 0.27 + ph) % 1, gu); }
     g.stroke();
-    g.globalAlpha = G.al;
+    g.restore();
   }
-  function drawGenes(g, now, Z) {
-    if (has('mirror')) { drawMirror(g, Z); }
-    if (G.cl) { drawCloud(g, now, Z); }
-    if (G.wind) { drawWind(g, now, Z); }
-  }
-  // the warm rim around the block while my pieces count double
-  function drawFever(g, now, Z) {
-    if (G.fever <= 0 || G.over) { return; }
-    g.globalAlpha = G.al * 0.75;
-    g.strokeStyle = GOLD;
-    g.lineWidth = 5;
-    g.strokeRect(Z.x - 6, Z.y - 6, Z.w * G.nx + 12, Z.h * G.ny + 12);
-    g.globalAlpha = G.al;
+  // the frame turns gold while my pieces count double
+  function drawFever(g, Z) {
+    if (!dbl(1) || G.over) { return; }
+    box(g, Z.x - 7.5, Z.y - 7.5, Z.w * G.nx + 15, Z.h * G.ny + 15, 15);
+    g.strokeStyle = '#8a5206'; g.lineWidth = 7; g.stroke();
+    g.strokeStyle = '#ffd24a'; g.lineWidth = 4.5; g.stroke();
   }
   // the rows and columns this spot would close light up before the piece is let go
   function ghostLines(g, Z) {
@@ -2444,13 +2908,12 @@
     drag.n = n;
   }
   function drawMarked(g, Z) {
-    g.globalAlpha = G.al * 0.62;
-    g.fillStyle = GOLD;
+    g.fillStyle = 'rgba(255,214,84,.7)';
     for (let z = 0; z < G.n; z++) {
       if (!G.clr[z]) { continue; }
       G.clr[z] = 0;
       const c = G.cells[z];
-      rr(g, Z.x + c[0] * Z.w + 1, Z.y + c[1] * Z.h + 1, Z.w - 2, Z.h - 2, Z.w * 0.14);
+      rr(g, Z.x + c[0] * Z.w + 1, Z.y + c[1] * Z.h + 1, Z.w - 2, Z.h - 2, Z.w * 0.2);
     }
   }
   function drawGhost(g, Z) {
@@ -2458,61 +2921,112 @@
     if (!fits(drag.p, drag.at[0], drag.at[1], 1)) { drag.at = near(); }   // the cloud moved over it, or the rival placed there
     if (!drag.at) { return; }
     ghostLines(g, Z);
-    for (const c of drag.p.c) {
-      const x = Z.x + (c[0] + drag.at[0]) * Z.w, y = Z.y + (c[1] + drag.at[1]) * Z.h;
-      g.globalAlpha = 0.55 * G.al;
-      g.fillStyle = dk(drag.p.col); rr(g, x + 1.5, y + 1.5, Z.w - 3, Z.h - 3, Z.w * 0.14);
-      g.globalAlpha = 0.75 * G.al;
-      g.fillStyle = drag.p.col; rr(g, x + 4.5, y + 4.5, Z.w - 9, Z.h - 9, Z.w * 0.11);
-    }
+    const p = drag.p, i = drag.at[0], j = drag.at[1];
+    g.globalAlpha = 0.6 * G.al;
+    piece(g, p, Z.x + (i + p.w / 2) * Z.w, Z.y + (j + p.h / 2) * Z.h, Z.w, Z.h);
     g.globalAlpha = G.al;
+    if (!p.bomb) { edges(g, p.c, i, j, Z); }
   }
-  function drawTray(g, now, Z) {
-    if (!mineNow() && !G.over && !G.hold) { g.globalAlpha = G.al * 0.6; }   // paler while the others play
-    for (let k = 0; k < G.R.hand; k++) {
-      const p = G.hand[k];
-      if (p && !busy(p)) {
-        const s = trayScale(p, Z);
-        const bk = G.back && G.back.p === p ? (now - G.back.t) / 170 : 1;
-        if (bk < 1) {   // let go over no good spot: it glides back
-          const e = 1 - (1 - bk) * (1 - bk), ks = 1 + (s - 1) * e;
-          piece(g, p, G.back.x + (slotX(k) - G.back.x) * e, G.back.y + (slotY() - G.back.y) * e, Z.w * ks, Z.h * ks);
-        } else { piece(g, p, slotX(k), slotY(), Z.w * s, Z.h * s); }
-      }
-    }
-    g.globalAlpha = G.al;
+  function edges(g, cells, i, j, Z) {
+    g.strokeStyle = '#fff'; g.lineWidth = 2;
+    for (const c of cells) { box(g, Z.x + (c[0] + i) * Z.w + 2.5, Z.y + (c[1] + j) * Z.h + 2, Z.w - 5, Z.h - 6, Z.w * 0.18); g.stroke(); }
   }
   const ease2 = (u) => M.ease(Math.max(0, Math.min(1, u)));
-  // the rival's hand rests under the HUD rows (score, clock + name, rule pictures), right of the board's top
-  const restY = () => Math.max(M.H * 0.15, SAT + 112);
+  const out3 = (u) => 1 - Math.pow(1 - Math.max(0, Math.min(1, u)), 3);
+  // ---------------- my tray ----------------
+  function drawTray(g, now, Z) {
+    const mine = mineNow() && !G.over, x = LY.x + 10, w = LY.w - 20;
+    if (mine) {   // my turn: the tray's rim is lit
+      g.strokeStyle = 'rgba(255,214,84,.35)'; g.lineWidth = 9; box(g, x - 1, LY.ty - 1, w + 2, LY.th + 2, 23); g.stroke();
+      g.strokeStyle = '#ffd24a'; g.lineWidth = 4; box(g, x + 1, LY.ty + 1, w - 2, LY.th - 2, 21); g.stroke();
+    }
+    if (!mine && !G.over && !G.hold) { g.globalAlpha = G.al * 0.55; }   // paler while the others play
+    for (let k = 0; k < G.R.hand; k++) {
+      const p = G.hand[k];
+      if (p && !busy(p)) { trayPiece(g, p, k, now, Z); }
+    }
+    g.globalAlpha = G.al;
+    if (mine) { drawTab(g, now); }
+  }
+  function trayPiece(g, p, k, now, Z) {
+    const s = trayScale(p, Z), bk = G.back && G.back.p === p ? (now - G.back.t) / 170 : 1, X = slotX(k), Y = slotY();
+    if (bk < 1) {   // let go over no good spot: it glides back
+      const e = 1 - (1 - bk) * (1 - bk), ks = 1 + (s - 1) * e;
+      piece(g, p, G.back.x + (X - G.back.x) * e, G.back.y + (Y - G.back.y) * e, Z.w * ks, Z.h * ks);
+      return;
+    }
+    if (G.seen[k] !== p) { G.seen[k] = p; G.born[k] = now; }
+    const b = CALM ? 1 : (now - G.born[k]) / 220, kk = b < 1 && b >= 0 ? s * (0.5 + 0.5 * out3(b) + 0.1 * Math.sin(b * Math.PI)) : s;   // a new piece pops into its place
+    piece(g, p, X, Y, Z.w * kk, Z.h * kk);
+  }
+  // «Te toca» on the tray's edge; while my pieces count double it says so
+  function drawTab(g, now) {
+    if (G.ftue) { return; }
+    const hot = dbl(1), s = hot ? T('Te toca: vale doble', 'Your turn: counts double', 'Sua vez: vale o dobro') : T('Te toca', 'Your turn', 'Sua vez'), u = CALM ? 1 : out3((now - G.turnAt) / 220);
+    g.font = font(15);
+    const w = g.measureText(s).width + 34, x = M.W / 2, y = LY.ty + 1 + (1 - u) * 10;
+    g.globalAlpha = G.al * u;
+    g.fillStyle = hot ? '#9a3412' : '#8a5206'; rr(g, x - w / 2, y - 11, w, 26, 13);
+    g.fillStyle = hot ? fall(g, y - 13, y + 11, '#ffb27a', '#f0683a') : fall(g, y - 13, y + 11, '#ffe58c', '#f9b52c'); rr(g, x - w / 2, y - 13, w, 25, 12.5);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (hot) { word(g, s, x, y, 15, '#fff', 0, '#8d2f10'); } else { plain(g, s, x, y, 15, INK_B); }
+    g.globalAlpha = G.al;
+  }
+  // ---------------- the others' pieces: both hang under their own side of the scores ----------------
+  const heldN = (side) => (side === 2 ? G.rh.length : 2);
+  const heldStep = (side) => [54, 54, 44, 36, 28][Math.min(4, heldN(side))];
+  const heldC = (p, side) => Math.min(LY.low ? 10.5 : 13, (LY.rh - 5) / p.h, (heldStep(side) - 3) / p.w);
+  const heldX = (k, side) => (side === 2 ? LY.x + LY.w - 68 - heldStep(2) * (k + 0.5) : LY.x + 68 + heldStep(1) * (k + 0.5));
+  const heldY = () => LY.ry + LY.rh / 2 + 1;
+  function plate(g, x, w) {
+    g.fillStyle = '#80562f'; rr(g, x, LY.ry - 10, w, LY.rh + 14, 12);
+    g.fillStyle = fall(g, LY.ry - 10, LY.ry + LY.rh, '#33677a', '#254d5c'); rr(g, x + 2.5, LY.ry - 10, w - 5, LY.rh + 10.5, 10);
+  }
+  // the pieces the rival holds, all of them in view: what it can place next
+  function drawHeld(g) {
+    const n = G.rh.length;
+    if (G.solo || !n) { return; }
+    plate(g, LY.x + LY.w - 70 - heldStep(2) * n, heldStep(2) * n + 4);
+    if (G.skip > 0) { g.globalAlpha = G.al * 0.35; }
+    for (let k = 0; k < n; k++) { const p = G.rh[k]; if (p) { const c = heldC(p, 2); piece(g, p, heldX(k, 2), heldY(), c, c, true); } }
+    g.globalAlpha = G.al;
+  }
+  // a piece on its way: it grows out of its owner's plate with the hand over it; then the hand is gone in a moment
+  function carry(g, p, x, y, t, col, bot, s0, Z) {
+    const k = s0 + (1 - s0) * out3(t / 0.35), up = Math.sin(Math.max(0, Math.min(1, t)) * Math.PI) * 10;
+    shadeOf(g, p, x, y + up, Z.w * k, Z.h * k);
+    piece(g, p, x, y - up, Z.w * k, Z.h * k, bot);
+    hand(g, x, y - up - p.h * Z.h * k / 2 + 10, col);
+  }
+  const GONE_MS = 260;
+  function goneHand(g, q, now, col) {
+    const u = (now - q.t) / GONE_MS;
+    if (u >= 1 || u < 0 || CALM) { return; }
+    g.globalAlpha = G.al * (1 - u * u);
+    hand(g, q.x, q.y - 90 * u * u, col);
+    g.globalAlpha = G.al;
+  }
+  const leave = (q, x, y, p, now) => { q.t = now; q.x = x; q.y = y - p.h * G.Z.h / 2 + 10; };
+  const handCol = () => (G.boss && G.opp.kind !== 'robot' ? '#4a4038' : rivalCol());
   function drawRival(g, now, Z) {
     const m = G.rmv;
-    G.tire += ((G.over ? 0 : trail()) - G.tire) * 0.05;   // behind on points: the arm hangs lower and goes home slowly
+    drawHeld(g);
     if (m) {   // in flight; a gust drifts it one square in the last part
       const t = (now - m.t) / m.d, u = ease2(t), wu = ease2((t - 0.55) / 0.45);
       G.rarm.x = m.x0 + (m.x1 - m.x0) * u + (m.x2 - m.x1) * wu;
-      G.rarm.y = m.y0 + (m.y1 - m.y0) * u + (m.y2 - m.y1) * wu + Math.sin(u * Math.PI) * G.tire * Z.h * 0.6;
-      piece(g, m.q.p, G.rarm.x, G.rarm.y, Z.w, Z.h);
-    } else {
-      const back = 0.08 * (1 - 0.6 * G.tire);
-      G.rarm.x += (M.W * 0.86 - G.rarm.x) * back;
-      G.rarm.y += (restY() + 18 * G.tire - G.rarm.y) * back;
+      G.rarm.y = m.y0 + (m.y1 - m.y0) * u + (m.y2 - m.y1) * wu;
+      carry(g, m.q.p, G.rarm.x, G.rarm.y, t, handCol(), true, heldC(m.q.p, 2) / Z.w, Z);
+      return;
     }
-    const paused = G.solo || G.skip > 0;
-    let c = rivalCol();
-    if (G.boss && G.opp.kind !== 'robot') { c = BOSS; }
-    arm(g, M.W + 6, restY() + M.H * 0.04, G.rarm.x, G.rarm.y, paused ? STOP : c, 1);
-    drawFace(g, faceImg(G.rface), EL.x, EL.y, 40);
-    drawHeld(g, Z);
+    goneHand(g, G.gone[2], now, handCol());
+    if (G.who === 1 && !G.over) { lastEdge(g, now, Z); }
   }
-  // the pieces the rival holds, all of them in view, above the block on its side: what it can place next
-  function drawHeld(g, Z) {
-    if (G.solo) { return; }
-    const y = Math.max(SAT + 118, Math.min(restY() + Z.h * 0.9, Z.y - 30));
-    for (let k = 0; k < G.rh.length; k++) {
-      const p = G.rh[k];
-      if (p) { const c = Math.min(10, 32 / Math.max(p.w, p.h)); piece(g, p, M.W * (0.94 - 0.105 * k), y, c, c); }
-    }
+  // its last piece keeps a light edge while I think about mine
+  function lastEdge(g, now, Z) {
+    const L = G.last2;
+    g.globalAlpha = G.al * Math.max(0, Math.min(1, (now - L.t) / 200));
+    for (const c of L.c) { const z = at(c[0], c[1]); if (z >= 0 && G.s[z] === 2) { edges(g, [c], 0, 0, Z); } }
+    g.globalAlpha = G.al;
   }
   // the rows and columns the rival could complete with a piece it holds, as the board is now or as it would be with the piece
   // under my finger: a frame in its warning colour. It is where to close first or to get in the way
@@ -2542,10 +3056,9 @@
     let lo = 99, hi = -1;
     for (let k = 0; k < (ax ? G.ny : G.nx); k++) { if ((ax ? at(n, k) : at(k, n)) >= 0) { lo = Math.min(lo, k); hi = k; } }
     if (hi < 0) { return; }
-    const x = Z.x + (ax ? n : lo) * Z.w, y = Z.y + (ax ? lo : n) * Z.h, w = (ax ? 1 : hi - lo + 1) * Z.w, h = (ax ? hi - lo + 1 : 1) * Z.h;
-    g.beginPath();
-    if (g.roundRect) { g.roundRect(x + 1.5, y + 1.5, w - 3, h - 3, Z.w * 0.16); } else { g.rect(x + 1.5, y + 1.5, w - 3, h - 3); }
-    g.stroke();
+    box(g, Z.x + (ax ? n : lo) * Z.w + 1, Z.y + (ax ? lo : n) * Z.h + 1, (ax ? 1 : hi - lo + 1) * Z.w - 2, (ax ? hi - lo + 1 : 1) * Z.h - 2, Z.w * 0.2);
+    g.strokeStyle = 'rgba(94,20,8,.55)'; g.lineWidth = 6; g.stroke();
+    g.strokeStyle = HOT; g.lineWidth = 3.2; g.stroke();
   }
   if (typeof SD.thr !== 'number') { SD.thr = 0; }   // how often the frame has been explained
   function drawThreats(g, now, Z) {
@@ -2553,141 +3066,166 @@
     const key = threatKey();
     if (key !== G.thKey) { G.thKey = key; findThreats(); }
     if (!G.thN) { return; }
-    g.strokeStyle = HOT;
-    g.lineWidth = 3;
     for (let y = 0; y < G.ny; y++) { if (G.thr[y]) { frameLine(g, Z, 0, y); } }
     for (let x = 0; x < G.nx; x++) { if (G.thc[x]) { frameLine(g, Z, 1, x); } }
     if (SD.thr < 4 && !drag && !G.said.thr && now - G.turnAt > 500) {
       G.said.thr = 1;
       SD.thr++;
-      float(T('El rival puede completar la línea marcada', 'The rival can complete the marked line', 'O rival pode completar a linha marcada'), M.W / 2, Z.y + Z.h * G.ny + 26, HOT);
+      note(T('El rival puede completar la línea marcada', 'The rival can complete the marked line', 'O rival pode completar a linha marcada'), HOT);
     }
   }
   function drawMine(g, now, Z) {
-    if (G.mv) {
-      const m = G.mv, u = ease2((now - m.t) / m.d);
+    if (G.mv) {   // my robot plays for me
+      const m = G.mv, t = (now - m.t) / m.d, u = ease2(t);
       G.arm.x = m.x0 + (m.x1 - m.x0) * u;
       G.arm.y = m.y0 + (m.y1 - m.y0) * u;
-      piece(g, m.q.p, G.arm.x, G.arm.y, Z.w, Z.h);
+      carry(g, m.q.p, G.arm.x, G.arm.y, t, G.me, false, trayScale(m.q.p, Z), Z);
     } else if (drag) {
-      const u = Math.min(1, (now - drag.t) / 90), e = 1 - (1 - u) * (1 - u), s = 0.7 + 0.3 * e;   // up to the finger in 90 ms, then exactly with it
+      const u = Math.min(1, (now - drag.t) / 90), e = 1 - (1 - u) * (1 - u), s0 = trayScale(drag.p, Z), s = s0 + (1 - s0) * e;   // up to the finger in 90 ms, then exactly with it
       G.arm.x = drag.sx + (drag.x - drag.sx) * e;
       G.arm.y = drag.sy + (drag.y - drag.sy) * e;
+      shadeOf(g, drag.p, G.arm.x, G.arm.y + 6, Z.w * s, Z.h * s);
       piece(g, drag.p, G.arm.x, G.arm.y, Z.w * s, Z.h * s);
     } else if (G.pend) {   // let go a moment before my turn: it waits over its place
-      const q = G.pend.q;
-      G.arm.x = Z.x + (q[0] + G.pend.d.p.w / 2) * Z.w;
-      G.arm.y = Z.y + (q[1] + G.pend.d.p.h / 2) * Z.h;
+      const q = G.pend.q, p = G.pend.d.p;
+      G.arm.x = Z.x + (q[0] + p.w / 2) * Z.w;
+      G.arm.y = Z.y + (q[1] + p.h / 2) * Z.h;
       g.globalAlpha = G.al * 0.75;
-      piece(g, G.pend.d.p, G.arm.x, G.arm.y, Z.w, Z.h);
+      piece(g, p, G.arm.x, G.arm.y, Z.w, Z.h);
       g.globalAlpha = G.al;
-    } else if (now - G.press.t < DROP_MS + 60) {   // it follows the piece down
-      const u = Math.max(0, Math.min(1, (now - G.press.t) / DROP_MS));
-      G.arm.x += (G.press.x - G.arm.x) * u * u;
-      G.arm.y += (G.press.y - G.arm.y) * u * u;
-    } else {
-      G.arm.x += (M.W * 0.1 - G.arm.x) * 0.1;
-      G.arm.y += (M.H * 0.7 - G.arm.y) * 0.1;
-    }
-    arm(g, -6, M.H * 0.97, G.arm.x, G.arm.y, ME_ARM, -1);
-    if (!G.tag) { drawFace(g, faceImg(G.mface), EL.x, EL.y, 36); }   // in a tag duel my robot's face is on its own arm
+    } else { goneHand(g, G.gone[1], now, G.me); }
   }
-  // my robot in a tag duel: its two pieces rest top left, its arm comes from the left edge (my side's teal)
+  // my robot in a tag duel: its two pieces hang under my side, its hand brings them
   function drawTag(g, now, Z) {
     const t = G.tag;
-    if (!t) { return; }
-    const ry = restY();
-    if (t.mv) {
-      const u = ease2((now - t.mv.t) / t.mv.d);
-      t.x = t.mv.x0 + (t.mv.x1 - t.mv.x0) * u;
-      t.y = t.mv.y0 + (t.mv.y1 - t.mv.y0) * u;
-      piece(g, t.mv.q.p, t.x, t.y, Z.w, Z.h);
-    } else {
-      t.x += (M.W * 0.14 - t.x) * 0.08;
-      t.y += (ry - t.y) * 0.08;
-    }
-    for (let k = 0; k < t.hand.length; k++) {
-      const p = t.hand[k];
-      if (p && !tagOpen()) { piece(g, p, M.W * (0.08 + 0.13 * k), Math.max(SAT + 96, Math.min(ry + Z.h * 0.9, Z.y - 28)), 13, 13); }   // above the block, never on it
-    }
-    arm(g, -6, ry + M.H * 0.04, t.x, t.y, ME_GROW, -1);
-    drawFace(g, faceImg(G.mface), EL.x, EL.y, 40);
+    if (!t || tagOpen()) { return; }
+    plate(g, LY.x + 66, 2 * heldStep(1) + 4);
+    for (let k = 0; k < t.hand.length; k++) { const p = t.hand[k]; if (p) { const c = heldC(p, 1); piece(g, p, heldX(k, 1), heldY(), c, c); } }
+    if (!t.mv) { return; }
+    const v = (now - t.mv.t) / t.mv.d, u = ease2(v);
+    t.x = t.mv.x0 + (t.mv.x1 - t.mv.x0) * u;
+    t.y = t.mv.y0 + (t.mv.y1 - t.mv.y0) * u;
+    carry(g, t.mv.q.p, t.x, t.y, v, G.me, false, heldC(t.mv.q.p, 1) / Z.w, Z);
   }
-  // the tag toggle until the first piece lands: «Con tu robot ×1.5» lit when on
+  // the tag toggle until the first piece lands: my robot at my side, lit when it plays
   function drawTagPill(g) {
     if (!tagOpen()) { return; }
-    const r = tagRect();
-    g.fillStyle = G.tag ? ME_GROW : CHIP; rr(g, r.x, r.y, r.w, r.h, 8);
-    g.font = F16; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = CREAM;
-    g.fillText((G.tag ? '✓ ' : '+ ') + T('Con tu robot', 'With your robot'), r.x + r.w / 2, r.y + r.h / 2, r.w - 10);
+    const r = tagRect(), on = !!G.tag, y = r.y + r.h / 2, x = r.x + r.w - 17;
+    g.fillStyle = on ? '#14594a' : '#b89a63'; rr(g, r.x, r.y + 3, r.w, r.h, r.h / 2);
+    g.fillStyle = on ? fall(g, r.y, r.y + r.h, '#45c79f', '#1f8f74') : fall(g, r.y, r.y + r.h, '#fff9ea', '#f0dfba'); rr(g, r.x, r.y, r.w, r.h, r.h / 2);
+    drawFace(g, faceImg(G.mface || CALM_FACE), r.x + 17, y - 1, 30);
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    plain(g, T('Con tu robot', 'With your robot', 'Com seu robô'), r.x + 34, y, 13, on ? '#0b3a2f' : INK_B, r.w - 66);
+    disc(g, x, y, 9, on ? '#fff' : '#cdb88e');
+    if (on) { tick(g, x, y, 0.5, '#1f8f74'); }
   }
-  // a tug of war: my share of all the points so far; past the middle mark the block is mine
-  function drawBar(g, now, top) {
-    const W = M.W, x0 = 74, x1 = W - 130, bh = 14, by = top + 15, bw = x1 - x0, share = G.a + G.b > 0 ? G.a / (G.a + G.b) : 0.5;
-    G.ua += (share - G.ua) * 0.15;
-    g.fillStyle = rivalCol(); rr(g, x0, by, bw, bh, 4);
-    g.fillStyle = ME_BAR; rr(g, x0, by, bw * G.ua, bh, 4);
-    g.fillStyle = CREAM; g.fillRect(x0 + bw / 2 - 1, by - 3, 2, bh + 6);
-    if (G.left <= 2 && G.ready && !G.over) {   // the last two rounds: how far ahead or behind
-      const d = G.a - G.b;
-      if (d !== G.gd) { G.gd = d; G.gs = d > 0 ? '+' + d : String(d).replace('-', '−'); }
-      g.font = F22; g.textAlign = 'center'; g.textBaseline = 'middle';
-      olText(g, G.gs, x0 + bw * Math.max(0.12, Math.min(0.88, G.ua)), by + bh / 2, d > 0 ? ME_TXT : HOT);
-    }
-    // the scores, with a small bump when points fly in
-    const ka = 1 + 0.22 * Math.max(0, 1 - (now - G.pa) / 260), kb = 1 + 0.22 * Math.max(0, 1 - (now - G.pb) / 260);
-    g.font = F30; g.textBaseline = 'middle';
-    g.save(); g.translate(14, by + bh / 2); g.scale(ka, ka); g.textAlign = 'left'; olText(g, G.ta, 0, 0, ME_TXT); g.restore();
-    g.save(); g.translate(W - 70, by + bh / 2); g.scale(kb, kb); g.textAlign = 'right'; olText(g, G.tb, 0, 0, lt(rivalCol())); g.restore();
+  function tick(g, x, y, k, col) {
+    g.strokeStyle = col; g.lineWidth = 5 * k + 0.5; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(x - 9 * k, y); g.lineTo(x - 2 * k, y + 7 * k); g.lineTo(x + 10 * k, y - 7 * k); g.stroke();
   }
-  // how many pieces I have left, under the bar: the duel's only clock
-  function drawLeft(g, top) {
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.font = F30;
-    olText(g, G.leftS, M.W / 2, top + 48, G.left <= 2 ? GOLD : CREAM);
-    g.font = F14;
-    olText(g, G.left === 1 ? T('pieza', 'piece left', 'peça') : T('piezas', 'pieces left', 'peças'), M.W / 2, top + 69, CREAM);
+  // ---------------- the head to head ----------------
+  // both faces and names, two large scores and one bar behind them: the line between the two colours goes with the points
+  const ME_VS = '#23ab8b', CALM_FACE = 'art/robots/calm.webp', GREY_FACE = 'art/duel/grey.webp';
+  const nick = () => { try { return String((M.B && M.B.me && M.B.me().nick) || ''); } catch (e) { M.report('me', e); return ''; } };
+  function drawVs(g, now) {
+    const x = LY.x + 22, w = LY.w - 44, y = LY.vy, h = LY.vh, share = G.va + G.vb > 0 ? G.va / (G.va + G.vb) : 0.5, cut = x + w * Math.max(0.33, Math.min(0.67, 0.5 + (share - 0.5) * 0.8)), rv = rivalCol();
+    g.fillStyle = 'rgba(16,36,44,.35)'; rr(g, x - 4, y + 5, w + 8, h + 2, 20);
+    g.fillStyle = '#fff6de'; rr(g, x - 4, y - 3, w + 8, h + 6, 20);
+    g.save();
+    box(g, x, y, w, h, 16); g.clip();
+    g.fillStyle = fall(g, y, y + h, ink(rv, 0.12), ink(rv, -0.26)); g.fillRect(x, y, w, h);
+    g.fillStyle = fall(g, y, y + h, ink(G.me, 0.16), ink(G.me, -0.22));
+    g.beginPath(); g.moveTo(x, y); g.lineTo(cut + 9, y); g.lineTo(cut - 9, y + h); g.lineTo(x, y + h); g.fill();
+    g.strokeStyle = '#fff6de'; g.lineWidth = 4; g.beginPath(); g.moveTo(cut + 9, y); g.lineTo(cut - 9, y + h); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x, y, w, h * 0.42);
+    g.restore();
+    drawSide(g, now, 1, G.va, y, h);
+    drawSide(g, now, 2, G.vb, y, h);
+    if (G.left <= 2 && G.ready && !G.over && G.a !== G.b) { drawLead(g, cut, y + h); }
   }
-  // a street run's dots, left of the pieces left
-  function drawMult(g, top) {
-    if (!RUN) { return; }
-    if (!G.runS) { G.runS = runDots(); }
-    g.font = F18; g.textAlign = 'left'; g.textBaseline = 'middle';
-    olText(g, G.runS, 14, top + 58, GOLD, M.W / 2 - 60);
+  function drawLead(g, x, y) {   // the last two rounds: how far ahead or behind, on the line itself
+    const d = G.a - G.b;
+    g.fillStyle = d > 0 ? '#14594a' : '#8d2f1d'; rr(g, x - 23, y - 9, 46, 24, 12);
+    g.fillStyle = d > 0 ? '#1f8f74' : '#d64d2e'; rr(g, x - 23, y - 11, 46, 23, 11.5);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    word(g, d > 0 ? '+' + d : '−' + -d, x, y + 1, 16, '#fff', 40);
+  }
+  function drawSide(g, now, side, v, y, h) {
+    const left = side === 1, s = left ? 1 : -1, on = G.who === side && !G.over, fx = left ? LY.x + 40 : LY.x + LY.w - 40, tx = fx + s * 40, my = y + h / 2;
+    const size = h + (on ? 24 : 14), bump = 1 + 0.2 * Math.max(0, 1 - Math.abs(now - (left ? G.pa : G.pb)) / 260), line = ink(left ? G.me : rivalCol(), -0.6);
+    if (on) { g.drawImage(kept('halo', 96, 96, paintHalo), fx - size * 0.66, my - size * 0.66, size * 1.32, size * 1.32); }
+    if (!on && G.who) { g.globalAlpha = G.al * 0.86; }
+    drawFace(g, faceImg(left ? G.mface || CALM_FACE : G.rface), fx, my - 2, size);
+    if (!left && G.skip > 0) { g.globalAlpha = G.al * 0.86; drawFace(g, badge('ice'), fx, my + 4, 52); }   // it misses its next turn
+    g.globalAlpha = G.al;
+    g.textBaseline = 'middle'; g.textAlign = left ? 'left' : 'right';
+    if (!G.names) { G.names = [nick() || T('Tú', 'You', 'Você'), rivalShort()]; }
+    word(g, G.names[side - 1], tx, y + h * 0.23, 13, '#fff', LY.w / 2 - 94, line);
+    g.save(); g.translate(tx, y + h * 0.67); g.scale(bump, bump);
+    word(g, String(Math.round(v)), 0, 0, LY.low ? 32 : 36, '#fff', 0, line);
+    g.restore();
+  }
+  function paintHalo(g, w, h) {
+    const f = g.createRadialGradient(w / 2, h / 2, w * 0.2, w / 2, h / 2, w / 2);
+    f.addColorStop(0, 'rgba(255,224,110,1)'); f.addColorStop(0.7, 'rgba(255,206,70,.85)'); f.addColorStop(0.78, 'rgba(255,206,70,.35)'); f.addColorStop(1, 'rgba(255,206,70,0)');
+    g.fillStyle = f; g.fillRect(0, 0, w, h);
+  }
+  // the rounds left, ten small tiles in the wooden bar; a used one leaves its hole
+  function paintPip(g, w, h, on) {
+    if (!on) { g.fillStyle = 'rgba(90,60,25,.3)'; rr(g, 0, 0, w, h, 3); return; }
+    g.fillStyle = '#a4620a'; rr(g, 0, 0, w, h, 3);
+    g.fillStyle = fall(g, 0, h, '#ffe78f', '#ffb728'); rr(g, 0, 0, w, h - 2, 3);
+  }
+  function leftWord() {
+    if (G.left <= 0) { return T('Fin', 'End', 'Fim'); }
+    return G.left === 1 ? T('Último turno', 'Last turn', 'Último turno') : T('Quedan ' + G.left + ' turnos', G.left + ' turns left', 'Faltam ' + G.left + ' turnos');
+  }
+  function drawPips(g) {
+    const n = Math.max(G.total, G.left, 1), x0 = LY.x + 58, x1 = LY.x + LY.w - 12 - markCols() * markW(), w = Math.min(x1 - x0 - 8, 212), x = (x0 + x1) / 2 - w / 2, h = LY.low ? 34 : 38, y = LY.bar - h - 6, gap = (w - 24) / n, s = Math.min(13, gap - 2);
+    g.fillStyle = '#b98a4f'; rr(g, x, y + 2, w, h, 13);
+    g.fillStyle = fall(g, y, y + h, '#fffdf5', '#f3e4c3'); rr(g, x, y, w, h - 1, 13);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    plain(g, leftWord(), x + w / 2, y + 11, 13, G.left <= 2 ? '#b3301b' : INK_B, w - 14);
+    for (let k = 0; k < n; k++) { const on = k < G.left; g.drawImage(kept(on ? 'pip1' : 'pip0', s, 11, (q, a, b) => paintPip(q, a, b, on)), x + 12 + gap * k + (gap - s) / 2, y + h - 16, s, 11); }
   }
   // the city's marks on this board, as small pictures (next to the genes' stickers)
   function modIcon(g, id, x, y, r) {
-    if (id === 'lm') { drawCoin(g, x, y, r * 4); return; }
-    if (id === 'tall') { drawTower(g, x - r, y - r, r * 2, r * 2); return; }
-    if (id === 'turns') { sq(g, x - r, y - r * 0.45, r * 0.95, r * 0.95, PC[0]); sq(g, x + r * 0.05, y - r * 0.45, r * 0.95, r * 0.95, HOT); return; }
-    if (id === 'close') { for (let k = 0; k < 4; k++) { sq(g, x - r + k * r * 0.5, y - r * 0.28, r * 0.5, r * 0.55, k === 2 ? HOT : PC[0]); } return; }
-    g.fillStyle = ME_GROW;
-    if (id === 'big') { rr(g, x - r * 0.8, y - r * 0.8, r * 1.6, r * 1.6, r * 0.3); return; }
-    const s = r * 0.7;
-    for (let k = 0; k < 4; k++) { rr(g, x - r * 0.85 + (k % 2) * r, y - r * 0.85 + Math.trunc(k / 2) * r, s, s, s * 0.25); }
+    if (id === 'lm' || id === 'tall') { const d = r * 2.2; g.drawImage(id === 'lm' ? kept('gold', d, d, paintGold) : kept('tower', d, d, paintTower), x - d / 2, y - d / 2, d, d); return; }
+    if (id === 'big') { for (let k = 0; k < 4; k++) { sq(g, x - r + (k % 2) * r, y - r + (k >> 1) * r, r, r, ME_VS); } return; }
+    const s = r * 0.86;
+    for (let k = 0; k < 2; k++) { sq(g, x - s + k * s, y - s / 2, s, s, '#ef7444'); }
   }
-  function drawMarks(g, now, top) {
-    const n = G.on.length, nm = G.mods.length, all = n + nm, x0 = M.W / 2 - (all - 1) / 2 * 34;
-    if (n && M.rules && M.rules.icon) { for (let i = 0; i < n; i++) { M.rules.icon(g, G.on[i], x0 + i * 34, top + 100, 13 * swell(G.on[i], now)); } }
-    for (let i = 0; i < nm; i++) { modIcon(g, G.mods[i], x0 + (n + i) * 34, top + 100, 11); }
+  const marks = () => G.on.length + G.mods.length;
+  const two = () => marks() > 4;   // five or six: two rows of three, so the turns left keep their room
+  const markCols = () => (two() ? 3 : marks());
+  function markW() {
+    if (two()) { return 28; }
+    return LY.w < 380 && marks() > 3 ? 31 : 36;
   }
-  function drawHud(g, now) {
-    const top = SAT + 12, W = M.W;
-    drawBar(g, now, top);
-    drawLeft(g, top);
-    drawMarks(g, now, top);   // the genes of this duel and the city's marks, as small pictures under the pieces left
-    drawMult(g, top);
-    // who the rival is: grey says it is the machine; a player's robot shows the nickname in its colour
-    if (!G.rname) { G.rname = rivalName(G.opp) + (G.opp.kind !== 'grey' && G.opp.lvl ? T(', nivel ', ', level ', ', nível ') + G.opp.lvl : ''); }
-    g.font = F16; g.textAlign = 'right';
-    const mw = Math.max(60, W / 2 - 74), im = faceImg(G.rface);
-    if (!G.rnameW && G.opp.kind === 'guardian' && g.measureText(G.rname).width > mw) { G.rname = rivalName(G.opp).replace(/^Guardi[áã]o?n? de | guardian$/, ''); }   // its crowned face already says guardian: the name alone, not squeezed
-    olText(g, G.rname, W - 14, top + 58, lt(rivalCol()), mw);
-    if (im) {
-      if (!G.rnameW) { G.rnameW = Math.min(mw, g.measureText(G.rname).width); }
-      drawFace(g, im, W - 14 - G.rnameW - 18, top + 58, 30);
-    }
+  const markX = (i) => LY.x + LY.w - 10 - (markCols() - i % markCols() - 0.5) * markW();
+  const markMid = () => LY.bar - (LY.low ? 24 : 27);
+  function markY(i) {
+    const d = LY.low ? 10 : 11.5;
+    if (!two()) { return markMid(); }
+    return markMid() + (i < 3 ? -d : d);
+  }
+  const markR = () => (two() ? 10 : 13);
+  function ruleIcon(g, id, x, y, r) { if (MODS[id]) { modIcon(g, id, x, y, r); } else if (M.rules && M.rules.icon) { M.rules.icon(g, id, x, y, r); } }
+  function drawMarks(g, now) {
+    const n = G.on.length;
+    for (let i = 0; i < n; i++) { ruleIcon(g, G.on[i], markX(i), markY(i), markR() * swell(G.on[i], now)); }
+    for (let i = 0; i < G.mods.length; i++) { ruleIcon(g, G.mods[i], markX(n + i), markY(n + i), markR()); }
+  }
+  // points go up while the squares of the line arrive
+  function countUp(now) {
+    const c = G.cnt, u = Math.max(0, Math.min(1, (now - c.t) / c.d));
+    G.va = c.a + (G.a - c.a) * u;
+    G.vb = c.b + (G.b - c.b) * u;
+  }
+  // ---------------- words ----------------
+  function popIn(t) {
+    if (CALM) { return 1; }
+    return t < 150 ? 0.5 + 0.65 * out3(t / 150) : 1 + 0.15 * Math.max(0, 1 - (t - 150) / 120);
   }
   function drawFloats(g, now) {
     g.textAlign = 'center';
@@ -2696,196 +3234,195 @@
       const u = (now - f.t) / f.ms;
       if (f.t < 0 || u < 0) { continue; }
       if (u >= 1) { f.t = -1; continue; }
-      g.globalAlpha = G.al * (u < 0.7 ? 1 : (1 - u) / 0.3);
-      g.font = f.big ? F30 : F22;
-      if (f.big && g.measureText(f.s).width > M.W - 20) { g.font = F22; }
-      if (g.measureText(f.s).width > M.W - 20) { g.font = F16; }
-      const hw = Math.min(M.W - 20, g.measureText(f.s).width) / 2 + 10;
-      olText(g, f.s, Math.max(hw, Math.min(M.W - hw, f.x)), f.y - u * 44, f.col, M.W - 20);
+      drawFloat(g, f, u, now - f.t);
     }
     g.globalAlpha = G.al;
   }
-  // the squares of a cleared line fly to their owner's score
-  function drawFlyers(g, now) {
-    const by = SAT + 34, s = Math.max(6, G.Z.w * 0.42);
+  // a word of the board: large, inside the block's width, its points under it
+  function drawFloat(g, f, u, t) {
+    const mw = Math.min(LY.w - 24, G.Z.w * G.nx + 8), k = popIn(t), line = f.big ? '#6b2a08' : INK;
+    const n = fitFont(g, f.s, f.big ? 42 : 28, mw), hw = Math.min(mw, g.measureText(f.s).width) / 2 + 6;
+    g.globalAlpha = G.al * (u < 0.72 ? 1 : (1 - u) / 0.28);
+    g.save();
+    g.translate(Math.max(LY.x + 10 + hw, Math.min(LY.x + LY.w - 10 - hw, f.x)), f.y - u * 34);
+    g.scale(k, k);
+    word(g, f.s, 0, 0, n, f.col, 0, line);
+    if (f.pts) { word(g, f.pts, 0, f.big ? 39 : 29, f.big ? 34 : 24, '#fff', mw, line); }
+    g.restore();
+  }
+  // one line of news on a dark plate over the board's lower edge; the newest takes its place
+  function drawNote(g, now) {
+    const n = G.note, t = now - n.t;
+    if (!n.s || t < 0 || t > n.ms || G.over) { return; }
+    const mw = LY.w - 60, y = Math.min(LY.ty - 38, G.Z.y + G.Z.h * G.ny - 6);
+    fitFont(g, n.s, 17, mw);
+    const w = Math.min(mw, g.measureText(n.s).width) + 36, x = M.W / 2 - w / 2;
+    g.globalAlpha = G.al * Math.max(0, Math.min(1, t / 140, (n.ms - t) / 200));
+    g.fillStyle = 'rgba(22,34,40,.94)'; rr(g, x, y - 19, w, 38, 19);
+    g.strokeStyle = n.col; g.lineWidth = 2; box(g, x + 1, y - 18, w - 2, 36, 18); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#fff'; g.fillText(n.s, M.W / 2, y + 0.5);
+    g.globalAlpha = G.al;
+  }
+  // the squares of a cleared line fly to the score of whoever closed it
+  const FLY_SQ = 520;
+  function drawFlyers(g, now, Z) {
+    const by = LY.vy + LY.vh * 0.66;
     for (const f of FY) {
-      const u = (now - f.t) / 520;
+      const u = (now - f.t) / FLY_SQ;
       if (f.t < 0 || u < 0) { continue; }
       if (u >= 1) {
         f.t = -1;
         if (f.side === 1) { G.pa = now; } else { G.pb = now; }
         continue;
       }
-      const e = M.ease(u), tx = f.side === 1 ? 30 : M.W - 86, x = f.x0 + (tx - f.x0) * e, y = f.y0 + (by - f.y0) * e - Math.sin(u * Math.PI) * 40, k = s * (1 - 0.5 * u);
-      g.fillStyle = f.col;
-      g.fillRect(x - k / 2, y - k / 2, k, k);
+      const e = u * u * (3 - 2 * u), tx = f.side === 1 ? LY.x + 104 : LY.x + LY.w - 104, k = Z.w * (0.8 - 0.34 * u);
+      sq(g, f.x0 + (tx - f.x0) * e - k / 2, f.y0 + (by - f.y0) * e - Math.sin(u * Math.PI) * 46 - k / 2, k, k, f.col, f.bot);
     }
   }
-  function introLine(g, id, px, y, pw) {
-    const RU = M.rules || {};
-    if (RU.icon) { RU.icon(g, id, px + 30, y, 18); }
-    const tw = pw - 70;
-    g.font = F18; g.fillStyle = INK_T; g.fillText(RU.name ? RU.name(id) : id, px + 56, y - 9, tw);
-    g.font = F14; g.fillStyle = MUTE; g.fillText(RU.text ? RU.text(id) : '', px + 56, y + 12, tw);
-  }
-  // the first seconds: who, what it pays and the rules of this duel, plain, over the board; gone on the first pick
-  function introRows() { return G.fresh + (G.headN ? 1 : 0) + (G.boss ? 1 : 0) + (G.opp.revenge ? 1 : 0) + (G.prize ? 1 : 0) + (RUN ? 1 : 0) + (G.tag ? 1 : 0); }
-  function modLine(g, id, px, y, pw) {
-    const tw = pw - 70, t = MODS[id];
-    modIcon(g, id, px + 30, y, 15);
-    g.font = F18; g.fillStyle = INK_T; g.fillText(t[0], px + 56, y - 9, tw);
-    g.font = F14; g.fillStyle = MUTE; g.fillText(t[1], px + 56, y + 12, tw);
-  }
+  // ---------------- the opening: what I win and today's rules as pictures, in one glance ----------------
   function bossName() {
     if (G.opp.jefe) { return T('Jefe de la ciudad', 'City boss'); }
     if (G.opp.kind === 'guardian' && G.opp.nick) { return G.opp.nick; }
     return (G.k.names && G.k.names[0]) || T('Edificio famoso', 'Famous building');
   }
-  function introHead(g, px, y, pw) {
-    const tw = pw - (G.rface ? 100 : 32);
-    let yy = y;
-    if (RUN) {
-      g.font = F22; g.fillStyle = GOLD_D; g.fillText(T('Calle: manzana ' + (RUN.i + 1) + ' de ' + RUN.ks.length, 'Street: block ' + (RUN.i + 1) + ' of ' + RUN.ks.length, 'Rua: quarteirão ' + (RUN.i + 1) + ' de ' + RUN.ks.length), px + 16, yy - 8, tw);
-      g.font = F14; g.fillStyle = MUTE; g.fillText(runDots(), px + 16, yy + 13, tw);
-      yy += 52;
-    }
-    if (G.tag) {
-      g.font = F22; g.fillStyle = TEAL_D; g.fillText(T('Tu robot juega contigo', 'Your robot plays with you'), px + 16, yy - 8, tw);
-      g.font = F14; g.fillStyle = MUTE; g.fillText(T('El rival pone dos piezas por turno', 'The rival places two pieces a turn', 'O rival coloca duas peças por vez'), px + 16, yy + 13, tw);
-      yy += 52;
-    }
-    if (G.opp.revenge) {
-      g.font = F22; g.fillStyle = RED; g.fillText(T('Venganza', 'Revenge'), px + 16, yy, tw);
-      yy += 52;
-    }
-    if (G.boss) {
-      g.font = F22; g.fillStyle = GOLD_D; g.fillText(bossName(), px + 16, yy - 8, tw);
-      g.font = F14; g.fillStyle = MUTE; g.fillText(T('Juega mejor que los demás', 'It plays better than the others', 'Joga melhor que os outros'), px + 16, yy + 13, tw);
-      yy += 52;
-    }
-    if (G.headN) {
-      g.font = F22; g.fillStyle = INK_T; g.fillText(T('Manzana defendida', 'Defended block', 'Quarteirão defendido'), px + 16, yy - 8, tw);
-      g.font = F14; g.fillStyle = MUTE; g.fillText(G.headN === 1 ? T('El rival empieza con 1 casilla puesta', 'The rival starts with 1 square placed', 'O rival começa com 1 casa colocada')
-        : T('El rival empieza con ' + G.headN + ' casillas puestas', 'The rival starts with ' + G.headN + ' squares placed', 'O rival começa com ' + G.headN + ' casas colocadas'), px + 16, yy + 13, tw);
-      yy += 52;
-    }
-    if (G.prize) {
-      drawCoin(g, px + 30, yy, 70);
-      g.font = F22; g.fillStyle = GOLD_D; g.fillText('+' + G.prize, px + 56, yy, tw - 40);
-      yy += 52;
-    }
-    return yy;
+  function introTitle() {
+    if (G.opp.practice) { return T('Entrenamiento', 'Training', 'Treino'); }
+    if (RUN) { return T('Manzana ' + (RUN.i + 1) + ' de ' + RUN.ks.length, 'Block ' + (RUN.i + 1) + ' of ' + RUN.ks.length, 'Quarteirão ' + (RUN.i + 1) + ' de ' + RUN.ks.length); }
+    if (G.opp.revenge) { return T('Venganza', 'Revenge'); }
+    return G.boss ? bossName() : T('Gana esta manzana', 'Win this block', 'Ganhe este quarteirão');
   }
-  function drawIntro(g, now, Z) {
-    const rows = introRows() || (G.rface ? 1 : 0), left = G.introTo - now;
-    if (left <= 0 || G.over || G.ftue || G.placed || drag || !rows) { return; }
-    const a = Math.min(1, left / 250), pw = Math.min(M.W - 32, 420), ph = 22 + rows * 52, px = (M.W - pw) / 2, py = Z.y + Z.h * G.ny / 2 - ph / 2;
-    g.globalAlpha = G.al * a * 0.96;
-    g.fillStyle = RIM; rr(g, px, py, pw, ph + 4, 14);
-    g.fillStyle = PANEL; rr(g, px + 2, py + 2, pw - 4, ph - 2, 12);
-    g.globalAlpha = G.al * a; g.textAlign = 'left'; g.textBaseline = 'middle';
-    drawFace(g, faceImg(G.rface), px + pw - 36, py + 37, 52);   // who you fight: the owner robot's face, the landmark's boss
-    let y = introHead(g, px, py + 37, pw);
-    for (const id of G.tell) { ruleLine(g, id, px, y, pw); y += 52; }
+  function introNote() {
+    if (G.headN === 1) { return T('El rival empieza con 1 casilla puesta', 'The rival starts with 1 square placed', 'O rival começa com 1 casa colocada'); }
+    if (G.headN) { return T('El rival empieza con ' + G.headN + ' casillas puestas', 'The rival starts with ' + G.headN + ' squares placed', 'O rival começa com ' + G.headN + ' casas colocadas'); }
+    if (G.tagOK) { return T('Con tu robot, el rival pone dos piezas por turno', 'With your robot, the rival places two pieces a turn', 'Com seu robô, o rival coloca duas peças por vez'); }
+    return G.boss ? T('Este rival juega mejor que los demás', 'This rival plays better than the others', 'Este rival joga melhor que os outros') : '';
+  }
+  function ruleName(id) { return MODS[id] ? MODS[id][0] : (M.rules && M.rules.name ? M.rules.name(id) : id); }
+  function ruleText(id) { return MODS[id] ? MODS[id][1] : (M.rules && M.rules.text ? M.rules.text(id) : ''); }
+  const rulesNow = () => [...G.on, ...G.mods].slice(0, 4);
+  function panel(g, x, y, w, h, r) {   // the game's cream paper with its gold edge
+    g.fillStyle = 'rgba(16,30,36,.34)'; rr(g, x - 2, y + 9, w + 4, h + 2, r);
+    g.fillStyle = '#c97f1e'; rr(g, x, y + 5, w, h, r);
+    g.fillStyle = '#f2a93b'; rr(g, x, y, w, h, r);
+    g.fillStyle = fall(g, y, y + h, '#fff9ea', '#f6ebd2'); rr(g, x + 4, y + 4, w - 8, h - 8, r - 4);
+  }
+  function ribbon(g, x, y, w, h, top, low, end) {   // folded ends behind the band
+    g.fillStyle = end;
+    for (const s of [-1, 1]) {
+      const a = x + s * (w / 2 - 12), b = x + s * (w / 2 + 14);
+      g.beginPath(); g.moveTo(a, y + 7); g.lineTo(b, y + 7); g.lineTo(b - s * 9, y + 7 + h / 2); g.lineTo(b, y + 7 + h); g.lineTo(a, y + 7 + h); g.fill();
+    }
+    g.fillStyle = low; rr(g, x - w / 2, y + 3, w, h, 8);
+    g.fillStyle = fall(g, y, y + h, top, low); rr(g, x - w / 2, y, w, h, 8);
+    g.fillStyle = 'rgba(255,255,255,.28)'; rr(g, x - w / 2 + 6, y + 4, w - 12, 4, 2);
+  }
+  const introW = () => Math.min(LY.w - 44, 320);
+  const introH = () => 50 + (G.prize ? 74 : 0) + (rulesNow().length ? 98 : 0) + (introNote() ? 26 : 0);
+  function introPrize(g, W, x, y, w) {
+    g.fillStyle = 'rgba(201,127,30,.16)'; rr(g, x + 18, y, w - 36, 64, 18);
+    g.font = font(40);
+    const s = '+' + G.prize, x0 = W / 2 - (g.measureText(s).width + 56) / 2;
+    drawCoin(g, x0 + 23, y + 32, 46);
+    g.textAlign = 'left'; word(g, s, x0 + 56, y + 34, 40, '#fff', w - 110, '#8a4a08'); g.textAlign = 'center';
+  }
+  function paintIntro(g, W, H) {
+    const w = W - 60, x = 30, ids = rulesNow(), boss = G.boss, n = introNote();
+    panel(g, x, 30, w, H - 60, 24);
+    ribbon(g, W / 2, 14, w - 26, 44, boss ? '#ffd569' : '#2a8f74', boss ? '#e8962a' : '#1f7a63', boss ? '#a65f10' : '#0f4338');
+    word(g, introTitle(), W / 2, 37, 23, '#fff', w - 60, boss ? '#7a3f06' : '#0c3a30');
+    let y = 70;
+    if (G.prize) { introPrize(g, W, x, y, w); y += 74; }
+    ids.forEach((id, i) => { const c = (w - 24) / ids.length, cx = x + 12 + c * (i + 0.5); ruleIcon(g, id, cx, y + 34, 26); plain(g, ruleName(id), cx, y + 78, 15, INK_B, c - 6); });
+    if (ids.length) { y += 98; }
+    if (n) { plain(g, n, W / 2, y + 2, 14, '#7a4d20', w - 26); }
+  }
+  function introCard(w, h) {
+    if (!G.card) {
+      const c = document.createElement('canvas'), d = DPR();
+      c.width = Math.ceil(w * d); c.height = Math.ceil(h * d);
+      const q = c.getContext('2d');
+      if (q) { q.setTransform(d, 0, 0, d, 0, 0); q.textAlign = 'center'; q.textBaseline = 'middle'; paintIntro(q, w, h); }
+      G.card = c;
+    }
+    return G.card;
+  }
+  function drawIntro(g, now) {
+    const left = G.introTo - now;
+    if (!G.ready || left <= 0 || G.over || G.ftue || G.placed || drag || !(G.prize || rulesNow().length || introNote())) { return; }
+    const w = introW() + 60, h = introH() + 60, u = CALM ? 1 : Math.max(0, now - G.cardAt) / 260, k = u < 1 ? 0.7 + 0.3 * out3(u) + 0.06 * Math.sin(u * Math.PI) : 1;
+    g.globalAlpha = G.al * Math.max(0, Math.min(1, left / 200, CALM ? 1 : u * 2));
+    g.drawImage(introCard(w, h), M.W / 2 - w * k / 2, (LY.top + LY.bot) / 2 - h * k / 2, w * k, h * k);
     g.globalAlpha = G.al;
   }
-  function ruleLine(g, id, px, y, pw) { if (MODS[id]) { modLine(g, id, px, y, pw); } else { introLine(g, id, px, y, pw); } }
-  // a tap on a rule's picture: its name and its line under the pictures for 3 s, the duel goes on
+  // a tap on a rule's picture, or the first time it does something: its picture, its name and its line for 3 s, the duel goes on
   const HELP_MS = 3000;
+  function help(id, from) { G.help = id; G.helpTo = from + HELP_MS; awake(G.helpTo - performance.now() + 60); M.kick(); }
   function drawHelp(g, now) {
     const left = G.helpTo - now;
-    if (left <= 0 || G.over) { return; }
-    const pw = Math.min(M.W - 24, 420), px = (M.W - pw) / 2, py = SAT + 132, a = Math.min(1, left / 250);
-    g.globalAlpha = G.al * a;
-    g.fillStyle = RIM; rr(g, px, py, pw, 60, 14);
-    g.fillStyle = PANEL; rr(g, px + 2, py + 2, pw - 4, 54, 12);
+    if (left <= 0 || left > HELP_MS || G.over || !G.help) { return; }
+    const w = LY.w - 20, x = LY.x + 10, y = LY.vy - 4, h = 76;
+    g.globalAlpha = G.al * Math.max(0, Math.min(1, left / 200, (HELP_MS - left) / 120 + 0.05));
+    panel(g, x, y, w, h, 20);
+    ruleIcon(g, G.help, x + 42, y + h / 2, 23);
     g.textAlign = 'left'; g.textBaseline = 'middle';
-    ruleLine(g, G.help, px, py + 29, pw);
+    plain(g, ruleName(G.help), x + 80, y + 21, 18, '#1f7a63', w - 96);
+    const l = twoLines(g, ruleText(G.help), 14, w - 96);
+    l.forEach((s, i) => plain(g, s, x + 80, y + (l.length > 1 ? 41 : 48) + 16 * i, 14, INK_B, w - 92));
     g.globalAlpha = G.al;
   }
-  function finger(g, x, y) {
-    g.fillStyle = CREAM; g.strokeStyle = '#1c2627'; g.lineWidth = 2;
-    g.beginPath(); g.arc(x + 10, y + 26, 16, 0, TAU); g.fill(); g.stroke();
-    g.beginPath();
-    if (g.roundRect) { g.roundRect(x + 2, y + 4, 14, 30, 7); } else { g.rect(x + 2, y + 4, 14, 30); }
-    g.fill(); g.stroke();
+  function twoLines(g, s, size, mw) {
+    g.font = font(size);
+    if (g.measureText(s).width <= mw) { return [s]; }
+    const ws = s.split(' ');
+    let a = '';
+    while (ws.length && g.measureText(a + ws[0]).width <= mw) { a += ws.shift() + ' '; }
+    return [a.trim(), ws.join(' ')];
   }
-  // FTUE: a hand shows the drag from the tray to a good spot, again and again, until the first piece lands
+  function finger(g, x, y) { g.drawImage(kept('point', 60, 60, paintPoint), x - 14, y - 2, 60, 60); }
+  // FTUE: a hand shows the drag from the tray to a good spot until the first piece lands (HINT_N times: it does not run for ever)
+  const HINT_MS = 1900, HINT_N = 12;
+  const hinting = (now) => G.ftue && !G.placed && !drag && !!G.hint && now - G.t0 < HINT_MS * HINT_N;
   function drawHint(g, now, Z) {
-    if (G.ftue && G.placed && !G.ln[1] && G.ready && !G.over && !drag) {   // the second thing to learn, until it happens
-      g.font = F18; g.textAlign = 'center'; g.textBaseline = 'middle';
-      olText(g, T('Completa una fila y ganas todas sus casillas', 'Complete a row and win all its squares', 'Complete uma fila e ganhe todas as casas'), M.W / 2, hintY(), CREAM, M.W - 24);
+    if (!G.ftue || !G.ready || G.over || drag) { return; }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (G.placed) {   // the second thing to learn, until it happens
+      if (!G.ln[1]) { word(g, T('Completa una fila y ganas todas sus casillas', 'Complete a row and win all its squares', 'Complete uma fila e ganhe todas as casas'), M.W / 2, hintY(), 18, '#fff', M.W - 24); }
       return;
     }
-    if (!G.ftue || G.placed || drag || !G.hint || !G.ready) { return; }
-    const q = G.hint.q, cyc = ((now - G.t0) % 1900) / 1900, x0 = slotX(G.hint.k), y0 = slotY(), u = ease2((cyc - 0.15) / 0.6);
+    if (!G.hint) { return; }
+    const q = G.hint.q, cyc = ((now - G.t0) % HINT_MS) / HINT_MS, x0 = slotX(G.hint.k), y0 = slotY(), u = ease2((cyc - 0.15) / 0.6);
     const x = x0 + (Z.x + (q.i + q.p.w / 2) * Z.w - x0) * u, y = y0 + (Z.y + (q.j + q.p.h / 2) * Z.h - y0) * u, a = cyc < 0.85 ? 1 : (1 - cyc) / 0.15;
-    g.globalAlpha = G.al * a * 0.5;
     const s0 = trayScale(q.p, Z), s = s0 + (1 - s0) * u;   // it grows on its way up, as a real one
+    g.globalAlpha = G.al * a * 0.6;
     piece(g, q.p, x, y, Z.w * s, Z.h * s);
     g.globalAlpha = G.al * a;
     finger(g, x, y);
     g.globalAlpha = G.al;
-    g.font = F22; g.textAlign = 'center'; g.textBaseline = 'middle';
-    olText(g, T('Arrastra una pieza a la manzana', 'Drag a piece onto the block'), M.W / 2, hintY(), CREAM, M.W - 24);
+    word(g, T('Arrastra una pieza a la manzana', 'Drag a piece onto the block'), M.W / 2, hintY(), 22, '#fff', M.W - 24);
   }
-  function star(g, x, y, r) {
-    g.beginPath();
-    for (let k = 0; k < 10; k++) {
-      const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? r * 0.45 : r;
-      if (k) { g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } else { g.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
-    }
-    g.closePath();
-    g.fill();
-    g.stroke();
-  }
-  // one star every 250 ms, each with a small pop; the empty ones stay pale
-  function drawStars(g, dt, cx, cy) {
-    g.lineWidth = 2;
-    g.strokeStyle = GOLD_D;
-    for (let k = 0; k < 3; k++) {
-      const u = Math.max(0, Math.min(1, (dt - 150 - k * 180) / 200)), on = k < G.stars && u > 0, s = on ? 1 + 0.35 * Math.sin(u * Math.PI) : 1;
-      g.fillStyle = on ? GOLD : EMPTY;
-      star(g, cx + (k - 1) * 34, cy, 13 * s);
-    }
-  }
-  // a K.O. or a plain win
-  function winWord() {
-    if (G.ko) { return T('¡K.O.!', 'K.O.!', 'Nocaute!'); }
-    return T('¡Has ganado!', 'You win!', 'Você ganhou!');
-  }
-  // squares in the pieces' colours fall behind the card; every place comes from k and the time, nothing is kept
-  const RAIN = [...PC, GOLD, HOT], RAIN_N = 40;
-  function drawRain(g, dt) {
+  // squares in the pieces' colours fall over a won block; every place comes from k and the time, nothing is kept
+  const RAIN_N = 44;
+  function drawRain(g, now) {
+    if (!G.res || !G.res.won || CALM) { return; }
+    const dt = now - G.res.t;
     if (dt > 2000) { return; }
     g.globalAlpha = G.al * Math.min(1, (2000 - dt) / 400);
     for (let k = 0; k < RAIN_N; k++) {
       const a = (k * 0.7549) % 1, b = (k * 0.5698) % 1, t = (dt - b * 500) / 1000;
       if (t < 0) { continue; }
-      const x = M.W * a + Math.sin(t * 4 + k) * 14, y = -20 + t * M.H * (0.45 + 0.3 * b) + t * t * 60, s = 7 + 6 * b;
-      g.fillStyle = RAIN[k % RAIN.length];
-      g.fillRect(x, y, s, s * (0.35 + 0.65 * Math.abs(Math.cos(t * 5 + k))));
+      const s = 8 + 7 * b;
+      g.fillStyle = k % 5 ? G.mine[k % G.mine.length] : GOLD;
+      rr(g, M.W * a + Math.sin(t * 4 + k) * 14, -20 + t * M.H * (0.45 + 0.3 * b) + t * t * 60, s, s * (0.35 + 0.65 * Math.abs(Math.cos(t * 5 + k))), 2);
     }
     g.globalAlpha = G.al;
   }
-  function drawResult(g, now, Z) {
-    if (!G.res || !G.res.won) { return; }
-    drawRain(g, now - G.res.t);
-    const u = Math.min(1, (now - G.res.t) / 350), cx = M.W / 2, cy = Z.y + Z.h * G.ny / 2, s = 0.7 + 0.3 * M.ease(u);
-    g.globalAlpha = G.al * u;
-    g.fillStyle = RIM; rr(g, cx - 150, cy - 62, 300, 138, 18);
-    g.fillStyle = PANEL; rr(g, cx - 148, cy - 60, 296, 130, 16);
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.save(); g.translate(cx, cy - 18); g.scale(s, s); g.font = F56; olText(g, winWord(), 0, 0, GOLD, 270); g.restore();
-    drawStars(g, now - G.res.t, cx, cy + 22);
-    g.font = F18; g.fillStyle = INK_T; g.fillText(G.ta + ' – ' + G.tb, cx, cy + 48);
-    g.globalAlpha = G.al;
-  }
-  // ---------------- boosters, bottom middle: the hammer breaks 3 rival squares, the freeze makes the rival miss its next turn. Once
-  // each a duel; paid in coins, or one a duel free with a short ad when the coins are short ----------------
+  // ---------------- the row under the tray: the two helpers and my robot, equal buttons with their price on them ----------------
+  // the hammer breaks 3 rival squares, the freeze makes the rival miss its next turn. Once each a duel; paid in coins, or one a
+  // duel free with a short ad when the coins are short
   const BOOSTS = ['hammer', 'freeze'], BCOST = { hammer: 40, freeze: 30 }, HAMMER_N = 3;
   let COINS = -1;
-  M.on('coins', (e) => { if (e && Number.isFinite(Number(e.total))) { COINS = Number(e.total); } });
+  M.on('coins', (e) => { if (e && Number.isFinite(Number(e.total))) { COINS = Number(e.total); if (G) { M.kick(); } } });
   M.on('duel:start', () => { COINS = -1; });   // coins bought on the map since the last duel
   function coinsNow() {
     if (COINS < 0) { try { COINS = Number(M.coins ? M.coins() : 0) || 0; } catch (e) { M.report('coins', e); COINS = 0; } }
@@ -2893,52 +3430,60 @@
   }
   const boostOn = () => !G.ftue && !G.opp.practice && !G.over && G.ready;
   const cost = (id) => Math.max(0, Math.trunc(Number((M.duel.cfg.boost || {})[id]) || BCOST[id]));   // HQ city.duel.boost.<id>
-  const BR = { x: 0, y: 0, r: 22 };
-  function boostAt(i) {
-    BR.x = Math.min(M.W / 2, M.W - 196) + (i - (BOOSTS.length - 1) / 2) * 64;
-    BR.y = M.H - SAB - 33;
-    return BR;
+  const footN = () => (boostOn() ? BOOSTS.length : 0) + (G.chip ? 1 : 0);
+  // button i of n in the row under the tray
+  function footRect(i, n) {
+    const w = Math.min(110, (LY.w - 32 - (n - 1) * 8) / n);
+    return { w, h: LY.fh, y: LY.fy, x: M.W / 2 - (n * w + (n - 1) * 8) / 2 + i * (w + 8) };
   }
-  function hammerIcon(g, x, y, r) {
-    g.fillStyle = '#d9cfb9'; g.fillRect(x - r * 0.12, y - r * 0.2, r * 0.24, r * 0.85);
-    g.fillStyle = '#8f8068'; rr(g, x - r * 0.55, y - r * 0.6, r * 1.1, r * 0.45, r * 0.12);
+  const FOOT = { hammer: ['#ffb765', '#f08c2c', '#a9560d'], freeze: ['#86cbff', '#3f8fe0', '#1f579b'], on: ['#6fdc9a', '#2fa85b', '#1a6b37'], off: ['#fff9ea', '#eedcb4', '#b99a62'], used: ['#c9ced1', '#a4adb2', '#727c82'] };
+  function paintButton(g, w, h, c) {
+    g.fillStyle = 'rgba(16,36,44,.4)'; rr(g, 0, 5, w, h - 5, 17);
+    g.fillStyle = '#fff'; rr(g, 0, 0, w, h - 3, 17);
+    g.fillStyle = c[2]; rr(g, 2.5, 2.5, w - 5, h - 8, 15);
+    g.fillStyle = fall(g, 2, h - 9, c[0], c[1]); rr(g, 2.5, 2.5, w - 5, h - 13, 15);
+    g.fillStyle = 'rgba(255,255,255,.34)'; rr(g, 8, 5, w - 16, (h - 12) * 0.36, 9);
   }
-  function freezeIcon(g, x, y, r) {
-    g.strokeStyle = ICE; g.lineWidth = Math.max(2, r * 0.14); g.lineCap = 'round';
-    g.beginPath();
-    for (let k = 0; k < 3; k++) {
-      const a = k * Math.PI / 3, dx = Math.cos(a) * r * 0.62, dy = Math.sin(a) * r * 0.62;
-      g.moveTo(x - dx, y - dy); g.lineTo(x + dx, y + dy);
-    }
-    g.stroke();
-  }
-  function priceTag(g, id, x, y) {
-    if (G.used[id]) { olText(g, '✓', x, y, ME_TXT); return; }
-    const c = cost(id), adOk = !G.adBoost && !!(M.B && M.B.rewarded);
-    olText(g, coinsNow() >= c || !adOk ? String(c) : '▶', x, y, GOLD);
-  }
+  function button(g, r, look) { g.drawImage(kept('foot' + look, r.w, r.h, (q, w, h) => paintButton(q, w, h, FOOT[look])), r.x, r.y, r.w, r.h); }
   function drawBoosts(g) {
-    if (!boostOn()) { return; }
-    g.font = F14; g.textAlign = 'center'; g.textBaseline = 'middle';
-    let i = 0;
-    for (const id of BOOSTS) {
-      const b = boostAt(i++), used = !!G.used[id];
-      g.globalAlpha = G.al * (used ? 0.45 : 1);
-      g.fillStyle = dk(CHIP); g.beginPath(); g.arc(b.x, b.y + 3, b.r, 0, TAU); g.fill();
-      g.fillStyle = CHIP; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.fill();
-      if (id === 'hammer') { hammerIcon(g, b.x, b.y + 2, b.r * 0.8); } else { freezeIcon(g, b.x, b.y, b.r * 0.8); }
-      priceTag(g, id, b.x + b.r * 0.8, b.y - b.r * 0.85);
-    }
-    g.globalAlpha = G.al;
+    G.chip = !G.over && robotReady();
+    const n = footN();
+    if (boostOn()) { BOOSTS.forEach((id, i) => drawBoost(g, id, footRect(i, n))); }
+    if (G.chip) { drawChip(g, footRect(n - 1, n)); }
   }
+  function drawBoost(g, id, r) {
+    const used = !!G.used[id], c = cost(id), y = r.y + r.h / 2 - 3, s = r.h * 0.8, tx = r.x + 10 + s + (r.w - 16 - s) / 2;
+    button(g, r, used ? 'used' : id);
+    if (used) { g.globalAlpha = G.al * 0.55; }
+    drawFace(g, id === 'hammer' ? art(HAMMER) : badge('ice'), r.x + 9 + s / 2, y, s);
+    g.globalAlpha = G.al;
+    if (used) { tick(g, tx, y, 1, '#fff'); return; }
+    if (coinsNow() < c && !G.adBoost && M.B && M.B.rewarded) { drawFace(g, art(VIDEO), tx, y, 34); return; }   // a short video pays for it
+    drawCoin(g, tx - 13, y, 19);
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    const eur = M.B && M.B.eurText ? M.B.eurText(c) : '';   // 1.9.0: HQ chests.eurTag
+    word(g, String(c), tx, y + (eur ? -5 : 0.5), 18, '#fff', 0, FOOT[id][2]);
+    if (eur) word(g, eur, tx - 22, y + 11, 11, '#fff', 0, FOOT[id][2]);
+    g.textAlign = 'center';
+  }
+  // my robot plays for me: its face and a switch, once it has seen 30 moves
+  function robotReady() {
+    try { return !!(M.robot && M.robot.ready && M.robot.ready()); } catch (e) { M.report('robot.ready', e); return false; }
+  }
+  function drawChip(g, r) {
+    const y = r.y + r.h / 2 - 3, s = r.h * 0.8, w = Math.min(40, r.w - s - 22), x = r.x + 12 + s;
+    button(g, r, G.auto ? 'on' : 'off');
+    drawFace(g, faceImg(G.mface || CALM_FACE), r.x + 8 + s / 2, y, s);
+    g.fillStyle = G.auto ? '#1a6b37' : '#b99a62'; rr(g, x, y - 10, w, 20, 10);
+    disc(g, G.auto ? x + w - 10 : x + 10, y, 8, '#fff');
+  }
+  function inRect(e, r, m) { return e.clientX >= r.x - m && e.clientX <= r.x + r.w + m && e.clientY >= r.y - m && e.clientY <= r.y + r.h + m; }
   function inBoost(e) {
     if (!boostOn()) { return -1; }
-    for (let i = 0; i < BOOSTS.length; i++) {
-      const b = boostAt(i);
-      if (Math.hypot(e.clientX - b.x, e.clientY - b.y) <= b.r + 8) { return i; }
-    }
+    for (let i = 0; i < BOOSTS.length; i++) { if (inRect(e, footRect(i, footN()), 4)) { return i; } }
     return -1;
   }
+  function inChip(e) { return !!G.chip && inRect(e, footRect(footN() - 1, footN()), 4); }
   // the hammer takes the rival's most valuable squares (gold first, then the golden end's)
   function hammer(now) {
     let n = 0;
@@ -2951,8 +3496,7 @@
       G.s[best] = 0; G.x2[best] = 0; G.pop[best] = now; G.crk[best] = now;
       n++;
     }
-    const c = cellXY(G.nx / 2 - 0.5, G.ny / 2 - 0.5);
-    float(n ? T('Casillas que pierde el rival: ', 'Squares the rival loses: ', 'Casas que o rival perde: ') + n : T('El rival no tiene casillas', 'The rival has no squares', 'O rival não tem casas'), c[0], c[1], HOT, true);
+    note(n ? T('Casillas que pierde el rival: ', 'Squares the rival loses: ', 'Casas que o rival perde: ') + n : T('El rival no tiene casillas', 'The rival has no squares', 'O rival não tem casas'), HOT);
     sfx('boom');
     score();
     G.dirty = true;
@@ -2961,8 +3505,7 @@
   function freeze() {
     G.skip++;
     G.thV++;
-    const c = cellXY(G.nx / 2 - 0.5, G.ny / 2 - 0.5);
-    float(T('El rival pierde su próximo turno', 'The rival misses its next turn', 'O rival perde a próxima vez'), c[0], c[1], ICE, true);
+    note(T('El rival pierde su próximo turno', 'The rival misses its next turn', 'O rival perde a próxima vez'), ICE);
     sfx('ice');
   }
   function applyBoost(g0, id) {
@@ -2996,11 +3539,11 @@
     const id = BOOSTS[i];
     if (G.used[id]) { sfx('nope'); return; }
     if (id === 'hammer' && !G.s.includes(2)) {
-      float(T('El rival no tiene casillas', 'The rival has no squares', 'O rival não tem casas'), M.W / 2, G.Z.y + G.Z.h * G.ny / 2, CREAM);
+      note(T('El rival no tiene casillas', 'The rival has no squares', 'O rival não tem casas'), CREAM);
       return;
     }
     if (id === 'freeze' && noMoreTurns()) {   // nothing to stop any more: nothing to pay
-      float(T('Al rival ya no le quedan turnos', 'The rival has no turns left', 'O rival não tem mais vezes'), M.W / 2, G.Z.y + G.Z.h * G.ny / 2, CREAM);
+      note(T('Al rival ya no le quedan turnos', 'The rival has no turns left', 'O rival não tem mais vezes'), CREAM);
       return;
     }
     const c = cost(id), g0 = G;
@@ -3009,63 +3552,56 @@
     sfx('nope');
     if (M.money && M.money.offer) { M.money.offer('short', { need: c - coinsNow() }); }
   }
-  // two pieces in a row that complete a line make the next two count double: how far I am, bottom left; then, how many are left
-  function drawMeter(g, now) {
-    const left = G.fever, n = Math.min(1, G.combo[1]);
-    if (G.over || (left <= 0 && !n)) { return; }
-    const x = 14, y = M.H - SAB - 33;
-    g.font = F14; g.textAlign = 'left'; g.textBaseline = 'middle';
-    olText(g, T('Puntos dobles', 'Double points', 'Pontos em dobro'), x, y - 10, left > 0 ? HOT : CREAM);
-    g.fillStyle = CHIP; rr(g, x, y + 2, 78, 10, 5);
-    g.fillStyle = HOT; rr(g, x, y + 2, 78 * (left > 0 ? left / FEVER_N : n / 2), 10, 5);
+  // a line in this turn and one in the next make two pieces count double: the first is done, said on my side under the scores
+  function drawMeter(g) {
+    if (G.over || G.tag || tagOpen() || G.fever > 0 || G.combo[1] < 1 || G.left < 2) { return; }
+    const x = LY.x + 64;
+    plate(g, x, 114);
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    plain(g, T('Otra línea:', 'One more line:', 'Mais uma linha:'), x + 11, heldY(), 13, '#fff', 74);
+    word(g, '×2', x + 84, heldY() + 0.5, 18, GOLD, 0);
   }
-  // autoplay chip, bottom right, once your robot has seen 30 moves
-  function chipRect() { return { x: M.W - 128, y: M.H - SAB - 54, w: 116, h: 42 }; }
-  function robotReady() {
-    try { return !!(M.robot && M.robot.ready && M.robot.ready()); } catch (e) { M.report('robot.ready', e); return false; }
+  // is anything on this board still moving? At rest not one frame is drawn: a touch, the clock of a move or a picture that arrives wakes it
+  function moving(now) {
+    if (!G.ready || now < G.live || G.rmv || G.mv || G.endAt || G.hold || (G.adWait && now - G.adWait < 12e4)) { return true; }
+    if (G.over) { return false; }
+    return G.who === 2 || !!(G.tag && G.tag.go) || (G.auto && mineNow()) || hinting(now);
   }
-  function drawChip(g) {
-    G.chip = !G.over && robotReady();
-    if (!G.chip) { return; }
-    if (!G.chipS) { const rm = robotMe(); const ac = Math.round(((rm && rm.acc) || 0) * 100); G.chipS = 'Robot' + (ac ? ' ' + ac + ' %' : ''); }
-    const r = chipRect();
-    g.fillStyle = G.auto ? ME_GROW : CHIP; rr(g, r.x, r.y, r.w, r.h, 8);
-    g.font = F16; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = CREAM;
-    g.fillText(G.chipS, r.x + r.w / 2, r.y + r.h / 2);
-  }
+  function awake(ms) { if (G) { G.live = Math.max(G.live, performance.now() + ms); } }
   function draw(g, now) {
     if (!G || !M.C) { return false; }
-    const al = 1 - Math.sin(M.cam.t) / Math.sin(0.92);
-    if (al < 0.05) { return true; }
-    G.al = al;
-    const Z = geo();
-    if (!(Z.w > 3 && Z.h > 3)) { return true; }   // the camera still turned: the block's corners cross over
-    g.globalAlpha = al;
-    footprints(g);
+    const Z = G.Z;
+    countUp(now);
+    g.globalAlpha = G.al;
+    g.drawImage(stage(), 0, 0, M.W, M.H);
+    drawFever(g, Z);
+    drawSign(g);
     drawCells(g, now, Z);
     drawSweeps(g, now, Z);
     drawCrumbs(g, now, Z);
-    drawGenes(g, now, Z);
-    drawFever(g, now, Z);
+    if (G.cl) { drawCloud(g, now, Z); }
+    if (G.wind) { drawWind(g, now, Z); }
     drawThreats(g, now, Z);
     drawGhost(g, Z);
     drawTray(g, now, Z);
-    drawRival(g, now, Z);
+    drawBoosts(g);
+    drawPips(g);
+    drawMarks(g, now);   // the genes of this duel and the city's marks
+    drawMeter(g);
     drawTag(g, now, Z);
+    drawRival(g, now, Z);
+    drawTagPill(g);
+    drawVs(g, now);
+    drawFlyers(g, now, Z);
     drawMine(g, now, Z);
-    drawHud(g, now);
-    drawFlyers(g, now);
     drawFloats(g, now);
-    drawIntro(g, now, Z);
+    drawNote(g, now);
+    drawIntro(g, now);
     drawHelp(g, now);
     drawHint(g, now, Z);
-    drawResult(g, now, Z);
-    drawChip(g);
-    drawTagPill(g);
-    drawBoosts(g);
-    drawMeter(g, now);
+    drawRain(g, now);
     g.globalAlpha = 1;
-    return true;
+    return moving(now);
   }
 
   // ---------------- input ----------------
@@ -3080,26 +3616,19 @@
   }
   function track(e) {
     const Z = G.Z;
+    drag.seen = performance.now();
     drag.x = e.clientX;
     drag.y = e.clientY - (e.pointerType === 'touch' ? drag.p.h * Z.h / 2 + 44 : 0);
     drag.at = near();
     if (drag.path.length < 120) { drag.path.push([Math.round(performance.now() - drag.t), Number(((drag.x - Z.x) / Z.w).toFixed(2)), Number(((drag.y - Z.y) / Z.h).toFixed(2))]); }
   }
-  function inChip(e) {
-    if (!G.chip) { return false; }
-    const r = chipRect();
-    return e.clientX >= r.x && e.clientX <= r.x + r.w && e.clientY >= r.y && e.clientY <= r.y + r.h;
-  }
-  // a tap on a rule's picture under the clock says what it does (the duel goes on)
+  // a tap on a rule's picture in the bar says what it does (the duel goes on)
   function markTap(e) {
-    const all = G.on.length + G.mods.length, y = SAT + 112;
-    if (!all || Math.abs(e.clientY - y) > 22) { return false; }
-    const i = Math.round((e.clientX - M.W / 2) / 34 + (all - 1) / 2);
-    if (i < 0 || i >= all) { return false; }
-    const id = i < G.on.length ? G.on[i] : G.mods[i - G.on.length];
-    G.help = id;
-    G.helpTo = performance.now() + HELP_MS;
-    M.kick();
+    const n = marks();
+    if (!n || e.clientY > LY.bar + 6) { return false; }
+    const c = Math.round((e.clientX - markX(0)) / markW()), i = c + (two() && e.clientY > markMid() ? 3 : 0);
+    if (c < 0 || c >= markCols() || i >= n) { return false; }
+    help(i < G.on.length ? G.on[i] : G.mods[i - G.on.length], performance.now());
     return true;
   }
   function nearestSlot(x) {
@@ -3120,27 +3649,41 @@
   }
   // a palm or a second thumb never moves, drops or replaces the piece in hand. A primary pointer going down means no other
   // finger is on the glass: a drag still open then lost its own 'up' (a sheet came over it)
-  function otherFinger(e) { return !!drag && !!e && e.pointerId !== undefined && e.pointerId !== drag.id && !(e.type === 'pointerdown' && e.isPrimary); }
+  // (a finger the phone still counts but that has been silent for HAND_IDLE gives way to any new one, as on the levels' board: ui.js)
+  const HAND_IDLE = 1500;
+  function otherFinger(e) {
+    if (!drag || !e || e.pointerId === undefined || e.pointerId === drag.id) { return false; }
+    return e.type !== 'pointerdown' || !(e.isPrimary || performance.now() - drag.seen > HAND_IDLE);
+  }
+  // 1.9.0 (César, 23 Dec: the piece stayed held and only the robot's button let it go): the ONE way a held piece goes back to its place. A touch
+  // on the board returned before it reached 'drag', so a hand whose end was never told stayed for ever
+  function letGo() {
+    if (!drag) { return; }
+    const d = drag;
+    drag = null;
+    if (G && !G.over) { giveBack(d, performance.now()); G.dirty = true; G.rest = false; }
+  }
   function down(e) {
-    if (G && G.over) { skipCard(); return; }
+    if (G && G.over) { drag = null; skipCard(); return; }
     if (!G || !G.ready || otherFinger(e)) { return; }
+    letGo();   // this down is a new touch: nothing is in the hand any more
     if (tapped(e)) { return; }
-    if (G.auto || G.pend || e.clientY < M.H * 0.7) { return; }
+    if (G.auto || G.pend || e.clientY < LY.ty - 14) { return; }
     const k = nearestSlot(e.clientX);
     if (k < 0) { return; }
     touched(performance.now());
-    drag = { id: e.pointerId, p: G.hand[k], t: performance.now(), path: [], x: 0, y: 0, at: null, sx: slotX(k), sy: slotY(), n: 0, q: { p: null, i: 0, j: 0 } };
+    drag = { id: e.pointerId, seen: performance.now(), p: G.hand[k], t: performance.now(), path: [], x: 0, y: 0, at: null, sx: slotX(k), sy: slotY(), n: 0, q: { p: null, i: 0, j: 0 } };
     G.arm.x = slotX(k);
     G.arm.y = slotY();
     track(e);
     sfx('pick');
     M.emit('duel:grab', { p: drag.p });
+    awake(140);   // the piece on its way up to the finger
     M.kick();
   }
   // what the robot learns from a placement of the player, before the board changes
   function teach(d, q, now) {
     G.gap = (now - G.turnAt) / d.p.c.length;   // how long I looked at this turn, a square
-    G.chipS = '';
     if (!M.robot) { return; }
     try {
       if (!d.p.bomb && M.robot.learn) { M.robot.learn(G, G.hand, d.p, q[0], q[1], d.path); }
@@ -3158,7 +3701,7 @@
     drag = null;
     if (!G || G.over) { return; }
     if (!q || !fits(d.p, q[0], q[1], 1)) {
-      if (d.y < M.H * 0.7) { sfx('nope'); }
+      if (d.y < LY.ty) { sfx('nope'); }
       giveBack(d, performance.now());
       G.dirty = true;   // a piece that goes nowhere by now is changed
       return;
@@ -3168,6 +3711,7 @@
   }
   function giveBack(d, now) {
     G.back = { p: d.p, x: d.x, y: d.y, t: now };
+    awake(240);
     M.kick();
   }
   // my turn comes with a piece waiting over the block
@@ -3176,7 +3720,7 @@
     G.pend = null;
     if (!fits(d.p, q[0], q[1], 1)) {
       sfx('nope');
-      float(T('Ahí ya no cabe', 'It no longer fits there', 'Ali já não cabe'), d.x, d.y - 20, lt(rivalCol()));
+      note(T('Ahí ya no cabe', 'It no longer fits there', 'Ali já não cabe'), HOT);
       giveBack(d, now);
       G.dirty = true;
       return;
@@ -3197,42 +3741,79 @@
   }
   // the other modules' toasts (a new chip, a level) wait until the duel is over: they covered the block mid-play
   const toast0 = M.toast, held = [];
-  const playing = () => !!G && !G.over && M.scene === 'duel';
+  // (and in the moment of the result: its sheet comes first)
+  const playing = () => !!G && (!G.over ? M.scene === 'duel' : !!G.res && performance.now() - G.res.t < 2600);
   if (toast0) {
     M.toast = (text, ms) => {
       if (!playing()) { toast0(text, ms); return; }
-      if (held.length < 2) { held.push([text, ms]); }
+      if (held.length < 3) { held.push([text, ms]); }
     };
     const flush = () => {
-      if (!held.length || playing()) { return; }
+      if (!held.length || G) { return; }
       const t = held.shift();
       toast0(t[0], t[1]);
       if (held.length) { setTimeout(flush, (t[1] || 2400) + 200); }
     };
     M.on('duel:done', () => setTimeout(flush, 600));
-    M.on('duel:end', () => setTimeout(flush, 2600));
   }
-  M.on('sheet:open', () => { drag = null; });   // its 'up' would go to the sheet
+  M.on('sheet:open', () => { letGo(); if (G) { G.rest = false; } });   // its 'up' would go to the sheet
   M.scenes.duel = {
     down,
-    move(e) { if (drag && G && !otherFinger(e)) { track(e); } },
+    move(e) { if (drag && G && !otherFinger(e)) { track(e); M.kick(); } },
     up,
-    cancel(e) { if (!otherFinger(e)) { drag = null; } },
+    cancel(e) { if (!otherFinger(e)) { letGo(); M.kick(); } },
     back() {   // Android back inside a duel: leave it (a running duel leaves with no result)
       if (!G) { return false; }
       toMap();
       return true;
     },
     step, draw,
+    // its picture hides the whole map from the first frame, also while the camera is on its way: the city painted again and again under the
+    // opening was up to 3 s of drawing waiting in line, and the duel's own frames waited behind it. The map fades out as one picture (core.js, ghost)
+    covers: () => !!G && !!M.C,
   };
 
+  // ---------------- nothing waits for ever ----------------
+  // Every HEAL ms, apart from the frames (they rest while I think): a hand with no finger is let go, and a turn that is not mine and has not
+  // changed in STILL looks is passed on. None of it should ever run; when it does, HQ gets it as an error with the state it found
+  const HEAL = 700, STILL = 12;
+  let seenAs = '', looks = 0;
+  const waits = () => G.hold || (G.adWait && performance.now() - G.adWait < 12e4) || (mineNow() && !G.auto && !G.pend);
+  const asIs = () => [G.who, G.left, G.round, G.togo, G.placed, G.autoN, G.a, G.b, G.tag ? G.tag.n + (G.tag.go ? 'g' : '') : '', G.pend ? 'p' : ''].join('.');
+  function passOn(now) {
+    M.report('duel.stuck', new Error(seenAs));
+    G.rmv = null; G.mv = null; G.gust = false;
+    const p = G.pend;
+    G.pend = null;
+    if (p) { giveBack(p.d, now); }
+    if (G.left <= 0) { G.endAt = 0; lastRound(now); }
+    else if (G.who === 2) { G.togo = 0; turnOf(1, now); }
+    else if (G.tag && G.tag.go) { G.tag.go = false; G.tag.mv = null; endRound(now); }
+    else if (G.who === 1) { G.dirty = true; if (G.auto) { G.auto = false; } }   // my robot found no move: the hand is mine again
+    else { turnOf(1, now); }
+    if (G) { G.rest = false; }
+    M.kick();
+  }
+  function lookAfter() {
+    if (!G || G.over || M.scene !== 'duel' || document.hidden) { looks = 0; return; }
+    if (!G.ready) { if (++looks >= STILL) { looks = 0; M.report('duel.late', new Error('the camera never arrived')); arrive(G.k); } return; }   // 1.9.0 L6
+    if (drag && window.TzFingers && !window.TzFingers.has(drag.id)) { letGo(); }
+    if (waits()) { looks = 0; return; }
+    const s = asIs();
+    if (s !== seenAs) { seenAs = s; looks = 0; return; }
+    if (++looks >= STILL) { looks = 0; passOn(performance.now()); }
+  }
+  setInterval(() => { try { lookAfter(); } catch (x) { M.report('duel.lookAfter', x); } }, HEAL);
+
   M.duel = {
+    held: () => !!drag,   // is a piece in the hand (tools)
     cfg: (M.duel && M.duel.cfg) || { target: 0.62, losing: { slow: 0.2, chance: 0.7 } },   // HQ city.duel.target, city.duel.losing.slow / .chance (money.js writes them)
     start, leave: () => toMap(), fits, options, auto, practice,
     stars: (k) => (k ? Number(SD.st[starKey(k)]) || 0 : 0),   // the best stars of my wins on a block (0-3), for the album / map
     jefe: () => (M.play ? jefeBlock(performance.now()) : null),
     value: (z) => (G ? value(z) : 0), cloud: (i, j) => (G ? cloudAt(i, j) : false),
     active: () => !!G && !G.over,
+    paint: { tile: paintTile, well: paintWell, gold: paintGold, ice: paintIce, grey: GREY, mine: PC },   // robot.js: its training board and its replays
     get G() { return G; },
   };
 })();

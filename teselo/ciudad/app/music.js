@@ -128,7 +128,7 @@
     return B.length / Math.max(1, ha);
   }
   function material(C) {
-    const B = (C && C.B) || [], all = (C && C.K) || [];
+    const B = (C && C.B) || [], all = (C && C.K) || [], given = B.filter((b) => !b || !b.more);   // the tune of a city is of its own file (houses.js adds houses)
     let K = all.filter((k) => k && k.pc && k.pc.length);
     if (K.length < 4) K = all.filter((k) => k && k.b && k.b.length);
     const rows = K.map((k) => blockRow(k, B));
@@ -136,7 +136,7 @@
     walk(rows, mh);
     rankHeights(rows);
     const ang = mod(Number(C && C.ang) || 0, 90);
-    return { rows, mw, mh, dens: density(B), fold: Math.min(ang, 90 - ang), nb: B.length };
+    return { rows, mw, mh, dens: density(given), fold: Math.min(ang, 90 - ang), nb: given.length };
   }
   function modeOf(fold) {
     if (fold < 5) return 'ionian';

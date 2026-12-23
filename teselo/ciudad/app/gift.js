@@ -206,7 +206,7 @@
   // ---------------- choosing the block on the map ----------------
   let picking = null;
   function blockAt(X, Y) {
-    const a = M.gl && M.gl.pick && M.gl.pick(X, Y);
+    const a = M.net && M.net.pick(X, Y);
     if (a) return a;
     const [x, y] = M.inv(X, Y + 4);
     let best = null, bd = 1e9;
@@ -366,8 +366,8 @@
   function list() {
     const pend = S.orders.filter((o) => o.pend);
     const wait = (o) => '<div class="gi-row gi-wait"><span><b>' + esc(o.to) + '</b><small>' + esc(whereOf(o)) + '</small></span><small>' + T('Pago pendiente', 'Payment pending', 'Pagamento pendente') + '</small></div>';
-    const d = M.sheet('<div class="gi"><h2>' + T('Mis regalos', 'My gifts', 'Meus presentes') + '</h2>' + pend.map(wait).join('') + S.list.map(giftRow).reverse().join('') + '</div>',
-      [shop().ok || spare() ? [T('Regalar una manzana de edificios', 'Give a block as a gift', 'Dar um quarteirão de presente'), 'g', () => fresh()] : null, [closeWord(), 'w']], { cls: 'gi-sheet' });
+    const d = M.sheet('<div class="gi"><h2><img src="art/city/gift.webp" alt="">' + T('Mis regalos', 'My gifts', 'Meus presentes') + '</h2>' + pend.map(wait).join('') + S.list.map(giftRow).reverse().join('') + '</div>',
+      [shop().ok || spare() ? [T('Hacer otro regalo', 'Make another gift', 'Dar outro presente'), 'g', () => fresh()] : null, [closeWord(), 'w']], { cls: 'gi-sheet' });
     if (!d) return;
     for (const b of d.querySelectorAll('[data-gift]')) {
       b.addEventListener('click', (e) => {
@@ -399,8 +399,6 @@
     if (had || !shop().ok) return null;
     return [T('Regalar esta manzana de edificios', 'Give this city block as a gift', 'Dar este quarteirão de presente'), 'w', () => { track('click', 'block'); form(k); }];
   }
-  const BOX = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 18C22 2 8 10 16 18zM32 18C42 2 56 10 48 18z" fill="#ffbf3a" stroke="#c87d0e" stroke-width="3" stroke-linejoin="round"/>' +
-    '<rect x="10" y="30" width="44" height="30" rx="5" fill="#2a9d84"/><path d="M10 52h44v3a5 5 0 0 1-5 5H15a5 5 0 0 1-5-5z" fill="#17695a"/><rect x="6" y="18" width="52" height="15" rx="5" fill="#5fd0b3"/><rect x="6" y="29" width="52" height="4" fill="#17695a" opacity=".45"/><rect x="26" y="18" width="12" height="42" fill="#ffbf3a"/></svg>';
   M.on('sheet:open', (e) => {
     if (!e || !e.opt || e.opt.cls !== 'v151-moresheet') return;
     if (!ftueDone() || !(shop().ok || spare() || S.list.length || S.orders.some((o) => o.pend))) return;
@@ -409,8 +407,8 @@
       if (!box || box.querySelector('.gi-tile')) return;
       const b = document.createElement('button'), im = document.createElement('img'), s = document.createElement('span'), has = S.list.length > 0 || S.orders.some((o) => o.pend);
       b.type = 'button'; b.className = 'v151-tile gi-tile';
-      im.src = 'data:image/svg+xml,' + encodeURIComponent(BOX); im.alt = ''; im.draggable = false;
-      s.textContent = has ? T('Mis regalos', 'My gifts', 'Meus presentes') : T('Regalar una manzana de edificios', 'Give a city block', 'Dar um quarteirão');
+      im.src = 'art/city/gift.webp'; im.alt = ''; im.draggable = false;
+      s.textContent = has ? T('Mis regalos', 'My gifts', 'Meus presentes') : T('Hacer un regalo', 'Make a gift', 'Dar um presente');
       b.append(im, s);
       b.addEventListener('click', (ev) => { ev.stopPropagation(); M.sfx('tap'); M.closeSheet(); open(); });
       box.appendChild(b);
@@ -483,22 +481,22 @@
   css.textContent = `
 .gi-f { display: block; margin: 8px 0 0; }
 .gi-f span { display: block; margin: 0 2px 3px; font-size: var(--mu-f-s); color: var(--mu-title); }
-.gi-f input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 8px 14px; border: 2px solid var(--mu-cream2); border-radius: var(--mu-r); background: var(--mu-white); color: var(--mu-ink); font: inherit; font-size: var(--mu-f); user-select: text; -webkit-user-select: text; }
+.gi-f input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 8px 14px; border: 2px solid #d9bf87; border-radius: 16px; background: var(--mu-white); color: var(--mu-ink); font: inherit; font-size: var(--mu-f); user-select: text; -webkit-user-select: text; }
 .gi-f input { scroll-margin: 40px 0 150px; }   /* clear of the buttons with the keyboard open */
-.gi-f input:focus { outline: none; border-color: var(--mu-blue); }
-.gi .sh-prev { aspect-ratio: auto; min-height: 36vh; }
-.gi .sh-cv { max-height: 36vh; }
+.gi-f input:focus { outline: none; border-color: var(--mu-edge); }
+.gi .sh-prev { aspect-ratio: auto; min-height: clamp(150px, calc(60vh - 234px), 420px); }   /* the name to write is in sight under the picture on a short phone too */
+.gi .sh-cv { max-height: clamp(150px, calc(60vh - 234px), 420px); }
 .gi-done .gi .sh-prev { min-height: 54vh; }
 .gi-done .gi .sh-cv { max-height: 54vh; }
-.mu-ui .mu-sheet-in p.gi-s { font-size: var(--mu-f-sm); color: var(--mu-mute); }
-.mu-ui .mu-sheet-in .gi-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; min-height: 58px; margin: 8px 0 0; padding: 8px 14px; border-radius: var(--mu-r); background: var(--mu-sand); color: var(--mu-ink); font-size: var(--mu-f-s); text-align: left; }
+.mu-ui .mu-sheet-in p.gi-s { font-size: 0.875rem; line-height: 1.3; color: var(--mu-mute); text-align: center; }
+.mu-ui .mu-sheet-in .gi-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; min-height: 62px; margin: 8px 0 0; padding: 8px 14px 10px; border-radius: 18px; background: linear-gradient(#fffdf6, #fdf4dd); box-shadow: inset 0 0 0 2px #ecd9ad, 0 3px 0 #ecd9ad; color: var(--mu-ink); font-size: var(--mu-f-s); text-align: left; }
 .gi-row > span { min-width: 0; }
 .gi-row b, .gi h2 { overflow-wrap: anywhere; }
-.gi-row b { display: block; font-weight: 400; font-size: var(--mu-f); }
-.gi-row small { font-size: var(--mu-f-sm); color: var(--mu-mute); }
+.gi-row b { display: block; font-weight: 600; font-size: var(--mu-f); }
+.gi-row small { font-size: 0.875rem; color: var(--mu-mute); }
 .gi-row > small { flex: none; max-width: 38%; text-align: right; }
-.gi-bar { position: fixed; z-index: var(--mu-z-toast); left: 0; right: 0; top: calc(var(--mu-t) + 4px); width: fit-content; max-width: calc(100% - 32px); box-sizing: border-box; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 8px 8px 10px 16px; border-radius: var(--mu-r-l); background: var(--mu-cream); color: var(--mu-ink); font-family: var(--mu-fd); font-size: var(--mu-f-s); line-height: 1.2; box-shadow: var(--mu-drop); animation: gi-in .2s ease-out; }
-.gi-bar button { flex: none; min-height: 44px; padding: 0 14px 3px; border-radius: var(--mu-r); background: var(--mu-cream2); color: var(--mu-ink); font-family: var(--mu-fd); font-size: var(--mu-f-s); }
+.gi-bar { position: fixed; z-index: var(--mu-z-toast); left: 0; right: 0; top: calc(var(--mu-t) + 4px); width: fit-content; max-width: calc(100% - 32px); box-sizing: border-box; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 8px 8px 10px 16px; border-radius: 20px; background: linear-gradient(var(--mu-panel1), var(--mu-panel2)); color: var(--mu-brown); font-family: var(--mu-fd); font-size: var(--mu-f-s); line-height: 1.2; box-shadow: 0 0 0 3px var(--mu-edge), 0 4px 0 3px var(--mu-edge-d); animation: gi-in .2s ease-out; }
+.gi-bar button { flex: none; min-height: 44px; padding: 0 14px 4px; border-radius: 14px; background: linear-gradient(#fffdf6, #f8ecd0); box-shadow: inset 0 0 0 2px #e2c78d, inset 0 -4px 0 #dcbf82; color: var(--mu-brown); font-family: var(--mu-fd); font-size: var(--mu-f-s); }
 @keyframes gi-in { from { opacity: 0; transform: translateY(-8px); } }
 .gi-fade .mu-ui .mu-onmap:not(.mu-osm), .gi-fade .mu-ui .mu-x, .gi-fade .mu-ui .mu-coins { transition: opacity .18s ease-out; }
 .gi-pick .mu-ui .mu-onmap:not(.mu-osm), .gi-pick .mu-ui .mu-onmap:not(.mu-osm) *, .gi-pick .fi-nx, .gi-pick .mu-ui .mu-coins, .gi-pick .mu-ui .mu-x { opacity: 0 !important; pointer-events: none !important; }

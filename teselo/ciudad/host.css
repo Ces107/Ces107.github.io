@@ -52,3 +52,18 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .h-seo h2 { margin: 0 0 6px; font-size: 1.1rem; }
 .h-legal { margin-top: 10px; font-size: .78rem; color: var(--ink2); }
 .h-legal a { color: var(--ink2); }
+/* 1.9.0: a player's street, or a block built by two (calle.js) */
+.c-page { position: fixed; inset: calc(var(--bar) + env(safe-area-inset-top)) 0 0; z-index: 2; display: flex; flex-direction: column; background: #cfe9f7; }
+.c-page[hidden] { display: none; }
+.c-pics { flex: 1; min-height: 0; }
+.c-row { display: flex; width: 100%; height: 100%; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.c-row::-webkit-scrollbar { display: none; }
+.c-s { position: relative; flex: 0 0 100%; overflow: hidden; scroll-snap-align: center; scroll-snap-stop: always; }
+.c-pic { position: absolute; inset: 0; width: 100%; height: 100%; }
+.c-foot { flex: none; width: 100%; max-width: 480px; box-sizing: border-box; margin: 0 auto; padding: 16px 18px calc(14px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0;
+  background: var(--paper); box-shadow: 0 -6px 24px rgba(40, 24, 8, .25); text-align: center; }
+.c-foot h1 { margin: 0 0 4px; font-size: 1.4rem; line-height: 1.15; }
+.c-foot p { margin: 0; }
+.c-foot .h-legal { margin-top: 10px; }
+.h-btn.c-go { background: #4fc04a; color: #10350f; box-shadow: inset 0 -4px 0 #2f9d3a, 0 2px 8px rgba(0, 0, 0, .15); font-size: 1.15rem; }
+.c-line { padding: 8px; border: 0; background: none; color: var(--ink2); font: inherit; text-decoration: underline; cursor: pointer; }

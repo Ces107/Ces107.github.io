@@ -57,7 +57,7 @@
     const n = FOLD.filter((x) => st().on[x]).length;
     if (n > 1 && !more && M.look && M.look.btn) {
       if (M.look.ICON) M.look.ICON.more = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.6"/><circle cx="12" cy="12" r="2.6"/><circle cx="19" cy="12" r="2.6"/></svg>';
-      more = M.look.btn({ name: 'more', icon: 'more', es: 'Más', en: 'More', order: 20, tap: () => { open = !open; fold(); } });
+      more = M.look.btn({ name: 'more', icon: 'more', es: 'Más', en: 'More', pt: 'Mais', order: 20, tap: () => { open = !open; fold(); } });
     }
     document.body.classList.toggle('fi-fold', !!more && n > 1 && !open);
     document.body.classList.toggle('fi-more', !!more && open);   // «Más» swaps the discs: all of them do not fit a 740 px screen
@@ -98,22 +98,31 @@
     if (o.guard) return tour ? -4000 : 3000;
     return 45 * ((Number(o.lvl) || 1) - 1 + 2 * (Number(o.floors) || 0));
   }
-  function pick() {
+  const pick = () => (M.ftue && M.ftue.step === 'duel' ? first() : best());   // the tour's duel: always its own block
+  function best() {
     let free = M.freeBlocks(), held = null;
     if (!free.length) { free = M.play.filter((k) => !M.own(k) && !M.blockStyle(k).mine); held = heldBy; }
     if (!free.length) return null;   // the whole city is mine
     const mine = M.play.filter((k) => M.own(k)).map(M.mid), from = mine.length ? mine : [M.ctr], w = wins();
-    let best = null, bs = Infinity;
+    let to = null, bs = Infinity;
     for (const k of free) {
       const m = M.mid(k), d = Math.min(...from.map((p) => Math.hypot(m[0] - p[0], m[1] - p[1]))) + dread(k, w) + (held ? held(k) : 0);
-      if (d < bs) { bs = d; best = k; }
+      if (d < bs) { bs = d; to = k; }
     }
-    return best;
+    return to;
   }
   // the tour's block: near the middle, small, no landmark; kept, so a lost first duel is played again on the same one
+  // 1.9.0: with a block built by their levels, one that touches it: nobody's first, small, no landmark
+  function beside() {
+    const mine = M.entry && M.net ? M.entry.block() : null;
+    if (!mine) return null;
+    const m = M.mid(mine), all = M.net.near(mine).filter((k) => k.pc && !M.own(k)), free = new Set(M.freeBlocks());
+    const far = (k) => { const q = M.mid(k); return Math.hypot(q[0] - m[0], q[1] - m[1]) + dread(k, 0) + (free.has(k) ? 0 : 1e4 + heldBy(k)); };
+    return all.reduce((a, k) => (a && far(a) <= far(k) ? a : k), null);
+  }
   function first() {
     const f = st(), was = f.k0 && f.k0[0] === M.sv.city ? M.play.find((k) => k.i === f.k0[1] && !M.own(k)) : null;
-    const k = was || pick();
+    const k = was || beside() || best();
     if (k) f.k0 = [M.sv.city, k.i];
     return k;
   }
@@ -267,7 +276,9 @@
     if (!M.C || !meta()) return null;
     if (M.ftue.step === 'duel') {        // the first duel was lost or left: the same block again, one tap away
       const k = first();
-      return k ? { art: 'city/flag', text: T('Gana tu primera manzana', 'Win your first block', 'Ganhe seu primeiro quarteirão'), go: () => M.duelAt(k) } : null;
+      const text = M.entry && M.entry.block() ? T('Gana el duelo y la manzana de al lado también es tuya.', 'Win the duel and the block next door is yours too.', 'Vença o duelo e o quarteirão ao lado também é seu.')
+        : T('Gana tu primera manzana', 'Win your first block', 'Ganhe seu primeiro quarteirão');
+      return k ? { art: 'city/flag', text, go: () => M.duelAt(k) } : null;
     }
     if (!toured()) return null;
     const s = stepNow(), gift = NEXT[0]();   // a free floor waits: that first (steps done meanwhile are paid all the same)

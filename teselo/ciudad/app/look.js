@@ -1,20 +1,11 @@
-/* Teselo 1.5.0 «Ciudad» look (S5 owns this file): the map's dressing and the HUD. No game rules here; API: coord/v140/API.md.
- * master: Ildefons Cerdà (the street grid is the board) · palette: the game's own board: deep teal-blue streets
- * (#2a5566), cream empty cells for the blocks nobody owns, the game's pastel tiles for the player's blocks, under the
- * city's own sky at this minute · type: GK Fredoka, the game's display face · idea: the city is the game's board, lit
- * where people play and dark where nobody does · picture: real buildings from OpenStreetMap.
+/* Teselo «Ciudad» look: the hour and the weather over the city, whose each block is, and the map's HUD. No game rules here;
+ * API: coord/v140/API.md. Since 1.9.0 the ground and the houses are painted by scape.js (a warm miniature city); this file
+ * gives it the colours of the hour (tint, th), each block's owner and height (owners, heights) and its outline (hullOf).
  *
- * What it draws (it reads M, and writes only M.look, M.bg, M.bldAfter, M.COL's colours and the buildings' b.c tint):
- *  - the ground: a gradient from the far haze (top of the screen) to the near street, by the sun over that city now
- *  - the hour's tint of every building (day / golden hour / night) as the LAST style hook
- *  - soft shadows: one hull per block, offset away from the light, one fill for the whole city
- *  - lit windows at night: every building of the player's blocks, many of other players', a few of the rest
- *  - flags with the owner's nickname (few at a time, never overlapping), crowns for the season's top 3
- *  - floors: a block that grows (or loses) floors rises with a small overshoot and a ring of dust
- *  - capture: confetti from the block's roof (no flash, no shake); coin fly to the HUD's coin pill
- *  - the HUD: coin pill, the rail of round buttons (report, robot, album, missions) with badges
- * Cost: frame loops run over blocks (~75 a city), never over all points, except the window pass, which runs only at
- * night, inside the renderer's own building loop, on buildings with lit windows. Nothing in a frame allocates arrays. */
+ * What it draws itself: the flags with the owner's name (few at a time, never overlapping) and the crowns of the season's
+ * top 3, the signs of the districts the player has started, the holidays' bulbs on the player's roofs, confetti and dust,
+ * the sticker of what just happened to a block, and the HUD: wooden bar, coin pill, the rail of round buttons.
+ * Cost: frame loops run over blocks (~75 a city), never over all points. Nothing in a frame allocates arrays. */
 (function () {
   'use strict';
   const M = window.M;
@@ -125,29 +116,28 @@
   L.mix = (a, b, t) => hex(mixN(hexN(a), hexN(b), t));
   L.dark = (a, f) => hex(mulN(hexN(a), f));
 
-  /* the map's colours: the game's board. Streets = the board's deep teal-blue; a block nobody can play = a step
-     above the street (it recedes); a playable block of nobody's = the board's cream empty cell (it asks to be filled);
-     the player's blocks = the game's tiles, one per solution piece (trencadís); other players = one strong colour each */
+  /* the flags', the guardians' and the fallback colours (scape.js has the ground's and the houses') */
   const COL = L.COL = {
     near: '#2c5a6a', far: '#5f909b',          // street near the eye / far haze
     idle: '#4d7684',                           // a block nobody can play
     free: '#dcd5c7',                           // a playable block of nobody's (the game's empty cell)
-    mine: '#7fb3a3',                           // the player's colour where one colour is needed (flags)
+    mine: '#2cb597',                           // the player's colour where one colour is needed (flags)
     plinth: '#9ff0d8',
-    lamp: '#ffc874', lampCore: '#fff0c4',      // street lights
     netCore: '#e9fff8',                        // the bright core of S3's network lines
     myFlag: '#2a9d84',                         // the player's banner when they chose no colour
-    bevel: '#fffaf0',                          // the light edge on the player's roofs
     boss: '#ecc77e',                           // a guardian's block (a landmark nobody holds)                         // the player's territory on the street
     win: '#ffd98a', winMine: '#ffeab0',        // lit windows
   };
-  // by day the 2D map has the 3D view's daylight (gl.js DAYC): pale streets, a light sky, soft grey roofs, warm cream blocks to
-  // win. HOUR = COL at night, DAY at noon, between them at dawn and dusk (theme())
-  const DAY = { near: '#a9bcbf', far: '#cbe3ee', idle: '#93abb7', free: '#fbeccd', boss: '#f3bf55' };
+  // HOUR = COL at night, DAY at noon, between them at dawn and dusk (theme())
+  const OLD = !!M.old;                   // core.js: this phone, or HQ, has the map of 1.8.1 (scape.js, end of file): its colours and heights
+  const WAYS = [
+    { day: { near: '#a5d679', far: '#b9e28f', idle: '#f1dfc0', free: '#fff6e2', boss: '#ffc53a' }, night: ['#2d6e6c', '#378077'], tiles: ['#4c8fe6', '#ffb938', '#f26d57', '#2cb597', '#86c63f', '#a07bea'] },
+    { day: { near: '#a9bcbf', far: '#cbe3ee', idle: '#93abb7', free: '#fbeccd', boss: '#f3bf55' }, night: ['#14304a', '#335a8c'], tiles: ['#86a8d8', '#e5b567', '#e39a85', '#7fb3a3', '#9cc27a', '#a99bd8'] },
+  ];
+  const WAY = WAYS[Number(OLD)], DAY = WAY.day;
   const HOUR = { idle: DAY.idle, free: DAY.free, boss: DAY.boss };
-  // the game's light tiles (game/ui.js PALS.light.tiles) in the order of 1.4.0's roles (0 blue, 1 gold, 2 red, 3 teal,
-  // 4 light, 5 sky): the duel's pieces and the trencadís of the player's blocks are the game's own colours
-  const TILES = ['#86a8d8', '#e5b567', '#e39a85', '#7fb3a3', '#9cc27a', '#a99bd8'];
+  // the player's own blocks: the game's six colours at full strength (1.9.0: they were pastels, washed out beside the warm city)
+  const TILES = WAY.tiles;
   if (Array.isArray(M.COL)) for (let i = 0; i < TILES.length && i < M.COL.length; i++) M.COL[i] = TILES[i];
   /* other players' colours (S2 picks by player id: M.look.ownerCol(id)): saturated, far from the pastel tiles, the
      cream and the street */
@@ -191,7 +181,7 @@
   const WX_NEAR = hexN('#3b4c53'), WX_FAR = hexN('#8e9ea4'), SNOW = hexN('#f3f7fa');
   let wxEl = null;
   function wxLayer() {
-    if (wxEl || !document.body) return wxEl;
+    if (wxEl || !document.body || M.body === 'light') return wxEl;   // little memory: the sky's colour says it, nothing falls
     wxEl = document.createElement('div');
     wxEl.className = 'mu-wx mu-onmap';
     wxEl.setAttribute('aria-hidden', 'true');
@@ -201,6 +191,7 @@
   }
   function wxApply(kind) {
     const k = WX_CLOUD[kind] === undefined && kind !== 'clear' ? '' : kind;
+    if (!WX.forced) try { localStorage.setItem('tz_wx', JSON.stringify({ c: (M.sv && M.sv.city) || cityId, k, ll: where(), at: Date.now() })); } catch (x) { /* closed storage: the street page has no weather */ }   // for the street of Inicio (game/street-shops.js)
     if (k === WX.kind && wxEl) return;
     WX.kind = k;
     const e = wxLayer();
@@ -227,7 +218,7 @@
     if (wxEl) wxEl.classList.toggle('mu-wx-windy', WX.wind >= 8);
   }
   L.weather = (kind) => { WX.forced = kind !== null && kind !== undefined; wxApply(WX.forced ? String(kind) : ''); if (!WX.forced) { WX.at = 0; wxFetch(); } };
-  L.where = () => where();   // gl.js: the sun over the city on screen
+  L.where = () => where();   // light/engine.js: the sun over the city on screen
   L.wx = WX;
   function where() {
     const C = M.C || {};
@@ -252,13 +243,13 @@
 
   /* the theme of this minute: dayness d (0 night, 1 day), golden g (the glow around sunrise and sunset) */
   const TH = L.th = { d: 1, g: 0, el: 45, key: '', near: 0, far: 0, winA: 0, shA: 0, shCol: 'rgba(0,0,0,0)' };
-  const WAR = hexN('#ff6a3d'), NIGHT = hexN('#16223a'), GOLD = hexN('#f2a96a'), N_NEAR = hexN('#14304a'), N_FAR = hexN('#335a8c'), G_NEAR = hexN('#d59a80'), G_FAR = hexN('#f0a07a');
+  const WAR = hexN('#ff6a3d'), NIGHT = hexN('#16223a'), GOLD = hexN('#f2a96a'), N_NEAR = hexN(WAY.night[0]), N_FAR = hexN(WAY.night[1]), G_NEAR = hexN('#d59a80'), G_FAR = hexN('#f0a07a');
   const tintCache = new Map(), litCache = new Map();
   let grad = null, gradKey = '';
   function theme(ms) {
     const el = sunElev(ms), d = smooth((el + 6) / 12), gl = el > -6 && el < 14 ? Math.max(0, 1 - Math.abs(el - 2) / 10) : 0;
     const war = M.night && M.night() ? 1 : 0;   // 21:00-22:00, «Hora de la guerra» (prizes ×2): an ember glow on the horizon
-    const key = Math.round(d * 40) + ':' + Math.round(gl * 20) + ':' + war + ':' + WX.kind;
+    const key = Math.round(d * 40) + ':' + Math.round(gl * 20) + ':' + war + ':' + WX.kind + (d < 0.9 && M.clock ? ':' + Math.round(M.clock.awake()[0] * 12) : '');   // the windows that go out (clock.js)
     TH.el = el;
     if (key === TH.key) return false;
     TH.key = key; TH.d = d; TH.g = gl; TH.war = war;
@@ -281,8 +272,9 @@
     if (v) return v;
     let n = hexN(col);
     if (WX.kind === 'snow') n = mixN(n, SNOW, 0.32);            // snow settles on the city
-    if (TH.g > 0) n = mixN(n, GOLD, 0.18 * TH.g * TH.d);
-    if (TH.d < 1) n = mulN(mixN(n, NIGHT, 0.3 * (1 - TH.d)), 1 - 0.12 * (1 - TH.d));
+    const dark = (1 - TH.d) * (1 - 0.65 * TH.g);                  // the last light of the evening is warm, not grey
+    if (TH.g > 0) n = mixN(n, GOLD, 0.2 * TH.g);
+    if (dark > 0) n = mulN(mixN(n, NIGHT, 0.3 * dark), 1 - 0.12 * dark);
     v = hex(n);
     tintCache.set(col, v);
     return v;
@@ -319,7 +311,7 @@
 
   /* the frame's background: core fills it with M.bg (a colour or, here, a gradient), once a frame. A module that wants
      its own (a duel's backdrop) sets M.bg = '#rrggbb'; M.bg = null gives the sky back */
-  let bgOver = null, armedAt = 0;
+  let bgOver = null;
   const BOARD_FAR = hexN('#3f7b8c'), BOARD_NEAR = hexN('#2a5566');
   // 0 (the city seen at an angle) .. 10 (looking straight down on a duel's board), in tenths: the gradient is rebuilt
   // at most 10 times in a camera flight
@@ -329,7 +321,6 @@
     return Math.round(10 * smooth((0.62 - Math.sin(cam.t || 0)) / 0.42));
   }
   function sky() {
-    armedAt = now0();
     if (bgOver) return bgOver;
     const H = M.H || 0, b = boardness(), gk = H + ':' + TH.key + ':' + b;
     if (!H || !M.g) return hex(TH.near);
@@ -355,7 +346,7 @@
   let kTop = new Float32Array(0), kTopB = new Int32Array(0), kH = new Float32Array(0), kRaw = [], kOwn = new Uint8Array(0), kMine = new Uint8Array(0);
   let kSp = [], kCloth = new Uint8Array(0), kGuard = new Uint8Array(0), kFace = [], kFlag = [], kCrown = new Uint8Array(0), kLm = new Uint8Array(0), kWon = new Uint8Array(0);
   let aFrom = new Float32Array(0), aTo = new Float32Array(0), aT0 = new Float64Array(0), seen = new Uint8Array(0);
-  let hulls = [], hullsX = [];
+  let hulls = [];
   const PT = [0, 0];
   const pin = (x, y, h) => (M.Pin ? M.Pin(x, y, h, PT) : M.P(x, y, h));   // no allocation where core offers Pin
   const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -390,31 +381,20 @@
       const step = Math.max(1, b.p.length >> 4);           // a hull needs no more than ~16 points of a courtyard ring
       for (let j = 0; j < b.p.length; j += step) pts.push([b.p[j][0], b.p[j][1]]);
     }
+    for (const bi of k.more || []) for (const p of C.B[bi].p) pts.push([p[0], p[1]]);   // houses.js: the block's ground goes round them too, its flag stays
     kTopB[i] = best;
     if (best >= 0) {
       const m = centre(C.B[best]);
       kTop[i * 3] = m[0]; kTop[i * 3 + 1] = m[1]; kTop[i * 3 + 2] = bh;
     }
     hulls[i] = pts.length > 2 ? hull(pts) : new Float32Array(0);
-    hullsX[i] = grow(hulls[i], 4.5);
-  }
-  // a hull pushed outward by d metres (from its centroid): the owner's plinth on the street around the block
-  function grow(hl, d) {
-    const n = hl.length / 2, out = new Float32Array(hl.length);
-    let cx = 0, cy = 0;
-    for (let j = 0; j < n; j++) { cx += hl[j * 2]; cy += hl[j * 2 + 1]; }
-    cx /= n || 1; cy /= n || 1;
-    for (let j = 0; j < n; j++) {
-      const dx = hl[j * 2] - cx, dy = hl[j * 2 + 1] - cy, l = Math.hypot(dx, dy) || 1;
-      out[j * 2] = hl[j * 2] + dx / l * d; out[j * 2 + 1] = hl[j * 2 + 1] + dy / l * d;
-    }
-    return out;
   }
   function alloc(n) {
     kTop = new Float32Array(n * 3); kTopB = new Int32Array(n).fill(-1); kH = new Float32Array(n).fill(0.22); kRaw = new Array(n).fill('');
     kOwn = new Uint8Array(n); kMine = new Uint8Array(n); kFlag = new Array(n).fill(''); kCrown = new Uint8Array(n); kLm = new Uint8Array(n); kWon = new Uint8Array(n); kFace = new Array(n).fill(''); kGuard = new Uint8Array(n); kCloth = new Uint8Array(n); kSp = new Array(n).fill(null);
     aFrom = new Float32Array(n); aTo = new Float32Array(n); aT0 = new Float64Array(n); seen = new Uint8Array(n);
-    hulls = new Array(n); hullsX = new Array(n);
+    hulls = new Array(n);
+    KIND_OF.kind = new Uint8Array(n); KIND_OF.col = kRaw;
   }
   function prepCity() {
     const C = M.C;
@@ -438,7 +418,7 @@
    * the hour's colours, the animated height and the flag list the over layer draws. */
   const easeOut = (u) => 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2);   // ~10 % overshoot, settles at 1
   const RISE = 950, SINK = 650;
-  let animTill = 0, hasUnder = false;
+  let animTill = 0;
   // a landmark nobody holds flies its building's name, cut to what reads on a pennant (whole words, <= 20 letters)
   const lmNames = new Map(), JOIN = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'e', 'i', 'of', 'the', 'and',
     'do', 'da', 'dos', 'das', 'o', 'a', 'os', 'as', 'em', 'no', 'na', 'dels', 'les', 'els', 'en', 'al', 'per', 'eta', 'para', 'con', 'san', 'santa', 'são', 'sant', '-', '·']);
@@ -588,11 +568,12 @@
     const t = now0();
     readStyle(i, k, st);
     colours(i, k, st);
+    // nobody's: low houses; the ones to win stand a little higher, a landmark higher still
+    if (!kOwn[i] && !OLD) st.h = k.pc ? 0.4 + 0.14 * kLm[i] : 0.3;
+    if (kMine[i]) KIND_OF.kind[i] = 3; else if (kOwn[i]) KIND_OF.kind[i] = 2; else KIND_OF.kind[i] = k.pc ? 1 : 0;
     height(i, st, t);
     // a block just won: its confetti once the city is back on screen (the camera tilted over the map again)
     if (kWon[i] && st.mine && onMap() && M.cam && Math.sin(M.cam.t) > 0.45) { kWon[i] = 0; burst(i, 90, 1, 220); pop(i, 'city/flag', 120); }
-    // no under layer in the renderer: shadows go down after the last block's style, before the first building
-    if (i === NK - 1 && !hasUnder && armedAt && t - armedAt < 40) { armedAt = 0; shadows(M.g); }
   }
   function curH(i, t) {
     if (!aT0[i]) return aTo[i];
@@ -601,6 +582,12 @@
     return aFrom[i] + (aTo[i] - aFrom[i]) * (up ? easeOut(Math.max(0, u)) : smooth(u));
   }
   L.hook = hook;
+  /* for scape.js: whose each block is (0 not playable, 1 to win, 2 another player's, 3 mine) and in which colour, its height
+     now and its outline [x0, y0, x1, y1 ...] */
+  const KIND_OF = { kind: new Uint8Array(0), col: [] };
+  L.owners = () => KIND_OF;
+  L.heights = () => kH;
+  L.hullOf = (i) => { prepCity(); return hulls[i] || []; };
   function keepHookLast() {
     const H = M.styleHooks;
     if (!Array.isArray(H) || H[H.length - 1] === hook) return;
@@ -620,27 +607,7 @@
     return 0;
   }
 
-  /* ================================================================ shadows (under the buildings) ============= */
-  let shX = 0, shY = 0;
-  function shadows(g) {
-    const cam = M.cam, P = M.P, C = M.C;
-    if (!g || !cam || !P || !C || !NK || TH.shA <= 0.01) return;
-    if (Math.sin(cam.t || 0) < 0.05) return;                  // the duel's top-down board: no city to shade
-    // the light: a still key light from the upper left of the screen (the map turns, the light does not); the shadow
-    // grows long as the sun lowers; at night only a short contact shadow
-    const c = Math.cos(cam.r || 0), s = Math.sin(cam.r || 0), ux = 0.8, uy = 0.6;
-    const len = TH.d > 0.2 ? Math.min(1.5, 0.34 / Math.max(0.2, Math.tan(Math.max(5, TH.el) * RAD))) : 0.14;
-    shX = (ux * c + uy * s) * len; shY = (-ux * s + uy * c) * len;
-    const ga = g.globalAlpha;
-    g.globalAlpha = 1;
-    g.fillStyle = TH.shCol;
-    g.beginPath();
-    for (let i = 0; i < NK; i++) shadowOf(g, C, i);
-    g.fill();
-    plinths(g);
-    if (TH.winA > 0.12 && L.streetLights) streetLights(g);
-    g.globalAlpha = ga;
-  }
+  /* ================================================================ the light the player's blocks share ========== */
   /* S3's «red»: the player's owned blocks joined into a network, drawn as arcs of light from roof to roof (a wide soft
      stroke and a bright core, stronger at night). M.meta.network() -> [[a, b], ...] block indices (or a flat [a, b ...]);
      read on 'hud' / 'meta:network' / a new city, never per frame */
@@ -685,131 +652,21 @@
     g.stroke();
     g.globalAlpha = ga;
   }
-  /* territory: the street around every owned block takes its owner's colour, faintly (the player's own a little
-     stronger, and more at night: lit where people play). One fill per owned block, under the buildings */
-  function plinths(g) {
-    const a0 = 0.16 + 0.12 * (1 - TH.d);
-    for (let i = 0; i < NK; i++) {
-      if (!kOwn[i]) continue;
-      const hl = hullsX[i];
-      if (!hl || hl.length < 6 || offMap(i)) continue;
-      g.globalAlpha = kMine[i] ? a0 + 0.08 : a0;
-      g.fillStyle = kMine[i] ? COL.plinth : kRaw[i] || COL.free;
-      g.beginPath();
-      ring(g, hl, 0, 0);
-      g.fill();
-    }
-    g.globalAlpha = 1;
-  }
-  /* street lights at dusk and night: a warm lamp on the street at each corner of every block's outline (the grown hull),
-     a soft pool and a bright dot; two paths for the whole city, culled per block */
-  L.streetLights = true;   // props.js (S11) may draw its own lamp posts and set this false
-  function streetLights(g) {
-    const z = (M.cam && M.cam.z) || 1, a = smooth((TH.winA - 0.12) / 0.5), r = Math.min(9, 3.5 + 2.2 * z), d = Math.min(2.4, 0.9 + 0.45 * z);
-    g.fillStyle = COL.lamp;
-    g.globalAlpha = 0.16 * a;
-    g.beginPath();
-    for (let i = 0; i < NK; i++) lampsOf(g, i, r, true);
-    g.fill();
-    g.globalAlpha = 0.9 * a;
-    g.fillStyle = COL.lampCore;
-    g.beginPath();
-    for (let i = 0; i < NK; i++) lampsOf(g, i, d, false);
-    g.fill();
-  }
-  function lampsOf(g, i, r, pool) {
-    const hl = hullsX[i];
-    if (!hl || hl.length < 6 || offMap(i)) return;
-    for (let j = 0; j < hl.length; j += 2) {
-      const p = pin(hl[j], hl[j + 1], 0);
-      if (pool) { g.moveTo(p[0] + r, p[1]); g.ellipse(p[0], p[1], r, r * 0.55, 0, 0, 6.2832); }
-      else g.rect(p[0] - r / 2, p[1] - r / 2, r, r);
-    }
-  }
-  function offMap(i) {
-    const q = pin(kTop[i * 3], kTop[i * 3 + 1], 0), mg = 240;
-    return q[0] < -mg || q[0] > M.W + mg || q[1] < -mg || q[1] > M.H + mg;
-  }
-  // a closed ring of world points (offset ox, oy) into the current path, through the camera
-  function ring(g, hl, ox, oy) {
-    let p = pin(hl[0] + ox, hl[1] + oy, 0);
-    g.moveTo(p[0], p[1]);
-    for (let j = 2; j < hl.length; j += 2) {
-      p = pin(hl[j] + ox, hl[j + 1] + oy, 0);
-      g.lineTo(p[0], p[1]);
-    }
-    g.closePath();
-  }
-  // block i's hull moved away from the light by its height, added to the one path (culled off screen)
-  function shadowOf(g, C, i) {
-    const hl = hulls[i];
-    if (!hl || hl.length < 6 || offMap(i)) return;
-    const tb = kTopB[i], bh = (tb >= 0 ? C.B[tb].h : 10) * 0.6 * (kH[i] || 0.22);
-    ring(g, hl, shX * bh, shY * bh);
-  }
+  /* the ground (scape.js), then the outline of the districts that are whole mine */
   function under(g) {
-    hasUnder = true;
     keepHookLast();
-    if (prepCity() && !(M.gl && M.gl.on)) shadows(g);   // the 3D view casts real ones
-    return false;
+    if (!prepCity() || (M.light && M.light.on)) return;   // the city in real light has its own ground
+    if (M.scape) M.scape.ground(g);
+    districtRings(g);
   }
   L.under = under;
+  L.rings = (g) => districtRings(g);   // light/engine.js
 
-  /* ================================================================ lit windows ============================== *
-   * M.bldAfter(g, b, s, t) is called by the map renderer right after it draws building b (s = base points, t = roof
-   * points, screen px [x, y]); it lights windows on the walls that face the camera. A building of the player's lights
-   * 62 % of its windows; another player's: 45 % of buildings, 40 % of windows; nobody's: 14 % of buildings, 30 %. */
-  function hash(a, b) {
-    let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35);
-    h ^= h >>> 13;
-    h = Math.imul(h, 0x27d4eb2f);
-    return (h ^ (h >>> 16)) >>> 0;
-  }
-  // per building kind (0 nobody's, 1 another player's, 2 the player's): % of buildings lit, % of their windows lit
-  const LIT_B = [14, 45, 100], LIT_W = [30, 40, 62];
-  const WIN = { z: 1, fls: 1, rowH: 1, wh: 1, lit: 0, id: 0, any: false };   // one reused scratch object (no per-frame allocation)
-  function winId(b) {
-    if (!b.wid) b.wid = Math.trunc(b.m ? b.m[0] * 7.3 + b.m[1] * 13.1 : b.h * 31) || 1;
-    return b.wid;
-  }
+  /* ================================================================ the holidays on my roofs ===================== */
   function signedArea(s) {
     let area = 0;
     for (let j = 0; j < s.length - 1; j++) area += s[j][0] * s[j + 1][1] - s[j + 1][0] * s[j][1];
     return area > 0 ? 1 : -1;
-  }
-  // the lit windows of one wall (s[j-1] -> s[j]) into the current path
-  function wallWindows(g, s, j, sg) {
-    const ax = s[j - 1][0], ay = s[j - 1][1], dx = s[j][0] - ax, dy = s[j][1] - ay;
-    if (-dx * sg <= 0.5) return;                              // the wall faces away (or is seen edge-on)
-    const len = Math.hypot(dx, dy);
-    if (len < 5) return;
-    const cols = Math.max(1, Math.floor(len / Math.max(4.5, 3.8 * WIN.z))), ww = Math.max(1, Math.abs(dx) / cols * 0.45);
-    for (let r = 0; r < WIN.fls; r++) {
-      for (let c = 0; c < cols; c++) {
-        if (hash(WIN.id * 64 + j, r * 97 + c) % 100 >= WIN.lit) continue;
-        const u = (c + 0.5) / cols;
-        g.rect(ax + dx * u - ww / 2, ay + dy * u - WIN.rowH * (r + 0.72) - WIN.wh / 2, ww, WIN.wh);
-        WIN.any = true;
-      }
-    }
-  }
-  /* the player's roofs carry the tile's light bevel (the game's pieces have it): the roof edges that face up the screen,
-     in one light stroke. Only the player's buildings (a few dozen), so the city's own stay matt */
-  function roofGloss(g, t, sg) {
-    let any = false;
-    g.beginPath();
-    for (let j = 1; j < t.length; j++) {
-      const ax = t[j - 1][0], ay = t[j - 1][1], dx = t[j][0] - ax;
-      if (dx * sg <= 0.5) continue;
-      g.moveTo(ax, ay); g.lineTo(t[j][0], t[j][1]);
-      any = true;
-    }
-    if (!any) return;
-    const ga = g.globalAlpha;
-    g.globalAlpha = ga * (0.35 + 0.3 * TH.d);
-    g.strokeStyle = COL.bevel; g.lineWidth = Math.min(2.2, 0.9 + 0.35 * ((M.cam && M.cam.z) || 1)); g.lineCap = 'round';
-    g.stroke();
-    g.globalAlpha = ga;
   }
   /* the holidays (12 Dec - 6 Jan): strings of coloured bulbs along the player's roofs once the windows light up.
      Still (no twinkle: nothing redraws for it); one path per colour per building */
@@ -847,26 +704,10 @@
       }
     }
   }
+  // core.js calls it after each building (s = base points, t = roof points, screen px)
   function bldAfter(g, b, s, t) {
     if (!b || !s || !t || s.length < 4 || !b.k) return;
-    const i = b.k.i;
-    if (kMine[i]) roofGloss(g, t, signedArea(s));
-    if (kMine[i] && xmasOn && TH.winA > 0.15) bulbs(g, t, signedArea(s));
-    if (TH.winA <= 0.03) return;
-    const kind = kMine[i] ? 2 : kOwn[i], id = winId(b);
-    if (hash(id, 1) % 100 >= LIT_B[kind]) return;
-    const hpx = s[0][1] - t[0][1];
-    if (hpx < 5) return;
-    WIN.z = (M.cam && M.cam.z) || 1; WIN.lit = LIT_W[kind]; WIN.id = id; WIN.any = false;
-    WIN.fls = Math.max(1, Math.min(14, Math.floor(hpx / Math.max(3.6, 2.5 * WIN.z))));
-    WIN.rowH = hpx / (WIN.fls + 0.35); WIN.wh = Math.max(1, WIN.rowH * 0.42);
-    const sg = signedArea(s), ga = g.globalAlpha;
-    g.globalAlpha = ga * TH.winA * (kind === 2 ? 1 : 0.85);
-    g.fillStyle = kind === 2 ? COL.winMine : COL.win;
-    g.beginPath();
-    for (let j = 1; j < s.length; j++) wallWindows(g, s, j, sg);
-    if (WIN.any) g.fill();
-    g.globalAlpha = ga;
+    if (kMine[b.k.i] && xmasOn && TH.winA > 0.15) bulbs(g, t, signedArea(s));
   }
   L.bldAfter = bldAfter;
   M.bldAfter = bldAfter;
@@ -943,13 +784,18 @@
     }
     const plate = document.getElementById('top');
     let b = 138 + (plate && plate.offsetHeight > 0 ? plate.offsetTop : 12);   // room for a toast or a news line of two lines, always: the name flags never step aside for one
-    for (const sel of ['#top', '#msg', '.wo-feed', '.mo-ev']) {
+    for (const sel of ['.mu-wood', '#msg', '.wo-feed', '.mo-ev']) {
       const e = document.querySelector(sel);
       const r = e && e.getBoundingClientRect ? e.getBoundingClientRect() : null;
       if (r && r.height > 0 && r.bottom > b) b = r.bottom;
     }
     bandTop = b + 42;
-    fitRail(bandBot);
+    fitRail(dockTop());
+  }
+  // the rail may run down to the dock: today's rules stand at the other side
+  function dockTop() {
+    const part = [document.querySelector('.fi-nx'), document.getElementById('bot')].find((e) => e && e.offsetHeight > 0);
+    return part ? part.offsetTop - 16 : bandBot;
   }
   /* a short screen (a 360 px phone with the three-button bar): the rail gives up size, then its words, until it ends above
      the chips. Measured from its full size each time the space changes */
@@ -1199,6 +1045,67 @@
   }
   L.crown = crown;
 
+  /* ================================================================ districts ============================== *
+   * meta.js drew every district as a dashed line with a bare «3/7». Now: a sign only where the player has a block («Barrio 3
+   * de 7»), and a solid line in the district's colour round a whole one. Read on 'hud', never per frame */
+  let dist = [], dFade = null;
+  function readDistricts() {
+    dist = [];
+    if (!M.meta || typeof M.meta.districts !== 'function' || !M.C) return;
+    M.meta.drawDistricts = false;
+    if ((M.first && !M.first.shows('districts')) || (M.ftue && M.ftue.step !== 'done')) return;
+    dist = M.meta.districts().filter((d) => d.have && d.ks.every((i) => M.C.K[i])).map(signOf);
+  }
+  function signOf(d) {
+    const pts = [];
+    let x = 0, y = 0;
+    for (const i of d.ks) {
+      const k = M.C.K[i];
+      x += (k.x0 + k.x1) / 2 / d.ks.length; y += (k.y0 + k.y1) / 2 / d.ks.length;
+      pts.push([k.x0 - 5, k.y0 - 5], [k.x1 + 5, k.y0 - 5], [k.x1 + 5, k.y1 + 5], [k.x0 - 5, k.y1 + 5]);
+    }
+    const word = T('Barrio ', 'District ', 'Bairro ');
+    return { id: d.id, x, y, col: d.col, txt: d.full ? T('Barrio entero', 'Whole district', 'Bairro inteiro') : word + d.have + T(' de ', ' of ', ' de ') + d.ks.length, ring: d.full ? hull(pts) : null };
+  }
+  function districtRings(g) {
+    if (!onMap()) return;
+    for (const d of dist) {
+      if (!d.ring || d.ring.length < 6) continue;
+      g.beginPath();
+      for (let j = 0; j < d.ring.length; j += 2) { const p = pin(d.ring[j], d.ring[j + 1], 0); if (j) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }
+      g.closePath();
+      g.lineJoin = 'round'; g.strokeStyle = '#fffaf0'; g.lineWidth = 5; g.stroke();
+      g.strokeStyle = d.col; g.lineWidth = 3; g.stroke();
+    }
+  }
+  function districtSigns(g) {
+    if (!dist.length || !onMap()) return false;
+    if (!dFade) dFade = L.fader();
+    dFade.begin();
+    g.save();
+    g.font = FONT13; g.textAlign = 'left'; g.textBaseline = 'middle';
+    for (const d of dist) {
+      const p = pin(d.x, d.y, 0), w = measure(g, d.txt) + 32, x = p[0] - w / 2, y = p[1] - 12;
+      const a = dFade.at(d.id, L.clear(x, y) && L.clear(x + w, y + 24) && !L.flagIn(x, y, x + w, y + 24));
+      if (a > 0) districtSign(g, d, x, y, w, a);
+    }
+    g.restore();
+    return dFade.more();
+  }
+  function districtSign(g, d, x, y, w, a) {
+    const pill = (dx, dy, col) => {
+      g.fillStyle = col;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x + dx, y + dy, w - 2 * dx, 24 - 2 * dx, 12 - dx);
+      else g.rect(x + dx, y + dy, w - 2 * dx, 24 - 2 * dx);
+      g.fill();
+    };
+    g.globalAlpha = a;
+    pill(0, 2, '#c97f1e'); pill(0, 0, '#f2a93b'); pill(2, 2, '#fff9ea');
+    g.fillStyle = d.col; g.beginPath(); g.arc(x + 14, y + 12, 5, 0, 6.2832); g.fill();
+    g.fillStyle = '#4a2c17'; g.fillText(d.txt, x + 24, y + 13);
+  }
+
   /* ================================================================ confetti + dust (pooled) =============== */
   const PN = 192, pX = new Float32Array(PN), pY = new Float32Array(PN), pVX = new Float32Array(PN), pVY = new Float32Array(PN),
     pR = new Float32Array(PN), pVR = new Float32Array(PN), pT = new Float64Array(PN), pLife = new Float32Array(PN), pC = new Uint8Array(PN),
@@ -1288,7 +1195,7 @@
      pill is fixed to the top bar by CSS). Order: rent, report, season, robot, album, missions, then any other. */
   const ORDER = { rent: 1, bell: 2, season: 3, robot: 4, album: 5, missions: 6, pass: 7, shop: 8 };
   const ONLY_WORD = new Set(['album', 'missions', 'pass', 'shop']);   // S3 writes «0/30» there: the word says more, the badge says when
-  const WORD = { bell: ['Noticias', 'News', 'Notícias'], season: ['Ranking', 'Ranking'], robot: ['Robot', 'Robot'], album: ['Álbum', 'Album'], missions: ['Misiones', 'Missions'], rent: ['Recoger', 'Collect'], pass: ['Pase', 'Pass'], shop: ['Tienda', 'Shop'] };
+  const WORD = { bell: ['Noticias', 'News', 'Notícias'], season: ['Ranking', 'Ranking'], robot: ['Robot', 'Robot'], album: ['Álbum', 'Album'], missions: ['Misiones', 'Missions', 'Missões'], rent: ['Recoger', 'Collect', 'Recolher'], pass: ['Pase', 'Pass', 'Passe'], shop: ['Tienda', 'Shop', 'Loja'] };
   const ICON_OF = { bell: 'bell', robot: 'robot', album: 'album', missions: 'missions' };
   /* the boosters-style stickers (art/, 160 px webp, white outline): the rail wears them; the svg stays as the fallback
      when a file does not load */
@@ -1416,8 +1323,9 @@
   // one building: the walls that face the viewer, lighter to the left, then its roof
   function picBuilding(g, b, at, up, paint) {
     const n = b.p.length, col = paint || b.c0 || b.c || '#e6d9bd', q = b.p.map(at), ccw = signedArea([...q, q[0]]) > 0;
-    for (let j = 0; j < n; j++) {
-      const a = q[j], z = q[(j + 1) % n];
+    const sides = window.TzHouses ? window.TzHouses.sides(b) : null;   // a house round a courtyard: the courtyard's walls first
+    for (let s = 0; s < (sides || q).length; s++) {
+      const j = sides ? sides[s] - 1 : s, a = q[j], z = q[(j + 1) % n];
       if ((z[0] > a[0]) === ccw) continue;
       g.fillStyle = L.dark(col, (z[1] - a[1]) * (z[0] - a[0]) > 0 ? 0.82 : 0.62);
       g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(z[0], z[1]); g.lineTo(z[0], z[1] - up); g.lineTo(a[0], a[1] - up); g.closePath(); g.fill();
@@ -1480,6 +1388,7 @@
     emblemFor = id;
     // a long word gets smaller letters: a name is never broken inside a word
     const long = Math.max(...String(M.cities && M.cities.name ? M.cities.name(id) : '').split(/[\s-]+/).map((w) => w.length));
+    top.classList.toggle('mu-two', String(M.cities && M.cities.name ? M.cities.name(id) : '').length > 12);
     top.style.setProperty('--mu-top-k', Math.max(0.56, Math.min(1, Math.min(120, (M.W || innerWidth) - (innerWidth <= 340 ? 262 : 280)) / (long * 9.8))).toFixed(2));
     const url = emblemSrc(id), im = new Image();
     // the plate keeps its room for the picture. A town's comes a moment later: the old one fades meanwhile (never beside the new
@@ -1506,6 +1415,7 @@
     if (sv.look.met[id]) return;
     sv.look.met[id] = 1;
     if (M.saveSoon) M.saveSoon();
+    if (M.entry && M.entry.block()) return;   // 1.9.0: the city opens on the block they built, with nothing over it
     const im = new Image();
     im.onload = () => introPlay(id, im);
     im.src = emblemSrc(id) || '';
@@ -1536,7 +1446,7 @@
     }
     const tx = r.left + 35 - (a.left + a.width / 2), ty = r.top + r.height / 2 - 4 - (a.top + a.height / 2), sc = 70 / a.width;
     const an = im.animate([{ transform: 'none' }, { transform: 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ')' }], { duration: 560, easing: 'cubic-bezier(.5,0,.25,1)', fill: 'forwards' });
-    an.onfinish = () => { top.classList.remove('mu-emb-wait'); box.remove(); };
+    window.TzEnds.after(an, () => { top.classList.remove('mu-emb-wait'); box.remove(); }, 'emblem');
   }
   function adopt(e) {
     if (!rail || !e || e.nodeType !== 1 || e === rail || e.dataset.muRail) return;
@@ -1568,9 +1478,9 @@
     if (btns[d.name]) return btns[d.name];
     const b = el('button', 'mu-rb');
     b.type = 'button';
-    b.setAttribute('aria-label', T(d.es, d.en));
+    b.setAttribute('aria-label', T(d.es, d.en, d.pt));
     b.appendChild(el('i', 'mu-rb-ic', ICON[d.icon] || ''));
-    b.appendChild(el('span', 'mu-rb-w')).textContent = T(d.es, d.en);
+    b.appendChild(el('span', 'mu-rb-w')).textContent = T(d.es, d.en, d.pt);
     b.addEventListener('click', (ev) => {
       ev.stopPropagation();
       if (M.sfx) M.sfx('tap');
@@ -1659,9 +1569,21 @@
       });
     }
   }
+  // «Hoy en España · Nube · Espejo» said nothing to a stranger: the two stickers and what they are; a tap explains them (rules.js)
+  function dressRules() {
+    const box = document.getElementById('rules');
+    if (!box || !box.querySelectorAll) return;
+    const ims = [...box.querySelectorAll('img')];
+    if (!ims.length) return;
+    const chip = el('i', 'lk-rules'), s = el('span', '');
+    s.textContent = T('Reglas de hoy', 'Today\'s rules', 'Regras de hoje');
+    chip.append(...ims, s);
+    box.replaceChildren(chip);
+  }
   function mountHud() {
     if (rail) return;
     const ui = document.getElementById('ui') || document.body;
+    ui.insertBefore(el('div', 'mu-p mu-wood mu-onmap'), ui.firstChild);   // first: everything else stands on it
     rail = el('div', 'mu-rail mu-onmap');
     ui.appendChild(rail);
     adoptAll(ui);
@@ -1727,7 +1649,7 @@
         { transform: 'translate(' + bx + 'px,' + by + 'px) scale(1.1)', opacity: 1, offset: 0.3, easing: 'cubic-bezier(.55,0,.85,.45)' },
         { transform: 'translate(' + tx + 'px,' + ty + 'px) scale(.72)', opacity: 1 },
       ], { duration: 720 + a * 32, delay: a * 58, fill: 'both' });
-      an.onfinish = () => { e.remove(); an.cancel(); coinPool.push(e); land(); };
+      const stop = window.TzEnds.after(an, () => { stop(); e.remove(); an.cancel(); coinPool.push(e); land(); }, 'coins');
     }
   };
 
@@ -1906,8 +1828,8 @@
     if (!s || !id || key === palKey) return;
     const [h, sat] = hueSat(tintOf(id)), k = dim * 0.03;
     PAL.sil = hsl(h, sat * 0.42, 0.6 - k); PAL.pale = hsl(h, sat * 0.35, 0.72 - k * 2); PAL.street = hsl(h, sat * 0.5, 0.3 - k);
-    const vars = { '--v151-c': hsl(h, sat, 0.42), '--v151-p0': hsl(h, 0.7, 0.975 - k * 0.6), '--mu-paper-d': hsl(h, sat * 0.8, 0.895 - k), '--mu-sand': hsl(h, sat * 0.72, 0.83 - k),
-      '--mu-cream2': hsl(h, sat * 0.66, 0.8 - k), '--mu-title': hsl(h, sat, 0.27), '--mu-mute': hsl(h, sat * 0.35, 0.31) };
+    // 1.9.0: the paper is the game's cream and gold in every city (each had its own tint: Madrid's sheets were pink); the city's colour stays in its monument
+    const vars = { '--v151-c': hsl(h, sat, 0.42), '--v151-p0': '#fff9ea', '--mu-paper-d': '#f6ebd2', '--mu-sand': '#f0e0bb', '--mu-cream2': '#e3cd9c', '--mu-title': '#14594a', '--mu-mute': '#6b5030' };
     for (const v of Object.keys(vars)) s.style.setProperty(v, vars[v]);
     const moved = !palKey.startsWith(id + ' ');
     palKey = key;
@@ -1937,9 +1859,9 @@
     if (!prepCity()) return false;
     keepHookLast();
     network(g);
-    const turn = flags(g), more = particles(g, now);
+    const turn = flags(g), signs = districtSigns(g), more = particles(g, now);
     const pop = pops(g, now);
-    return turn || more || pop || now < animTill;
+    return turn || signs || more || pop || now < animTill;
   }
 
   /* ================================================================ sticker pops ============================= *
@@ -1984,7 +1906,7 @@
   L.over = over;
   L.moving = () => now0() < animTill;   // a block is changing its height: core paints the map afresh each frame
   if (M.layers) {
-    if (Array.isArray(M.layers.under)) { M.layers.under.push(under); hasUnder = true; }
+    if (Array.isArray(M.layers.under)) M.layers.under.unshift(under);   // the ground first: every other mark lies on it
     if (Array.isArray(M.layers.over)) M.layers.over.push(over);
   }
   if (Array.isArray(M.styleHooks)) M.styleHooks.push(hook);
@@ -2002,7 +1924,7 @@
     M.on('sheet:open', sheetDress);
     M.on('sheet:open', () => document.body.classList.add('lk-sheet'));
     M.on('sheet:close', () => document.body.classList.remove('lk-sheet'));
-    M.on('hud', () => { readopt(); dressGo(); measureBand(); readMe(); readNet(); });
+    M.on('hud', () => { readopt(); dressGo(); dressRules(); measureBand(); readMe(); readNet(); readDistricts(); });
     M.on('world:sync', () => setTimeout(measureBand, 50));
     window.addEventListener('teselo:edges', () => { measureBand(); kick(); });   // game/ui.js told the camera's hole and the gesture bar: the bars moved
     M.on('world:line', () => { measureBand(); kick(); });

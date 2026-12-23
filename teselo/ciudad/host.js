@@ -29,11 +29,13 @@
   const link = readLink();
   // ?city=<id> alone (a city's share page without a block, a search result): the sample duel in that city
   const cityOnly = !link && /^[a-z0-9_-]{2,32}$/i.test(qs.get('city') || '') ? String(qs.get('city')).toLowerCase() : '';
-  const S = { pub: false, duels: 0, wins: 0, last: null, ready: false, M: null, k: null, city: link ? link.city : '', owner: null, shown: '' };
+  // ?calle=CODE: an invitation to build a block together (gamekit-api city_pair.py). Nothing of a duel then
+  const calle = /^[a-z]{8}$/i.test(qs.get('calle') || '') ? String(qs.get('calle')).toUpperCase() : '';
+  const S = { street: false, pub: false, duels: 0, wins: 0, last: null, ready: false, M: null, k: null, city: link ? link.city : '', owner: null, shown: '' };
 
   // ---------------- counters (no ids, no cookies: city_public.py) ----------------
   function count(ev, extra) {
-    const body = JSON.stringify(Object.assign({ ev, city: S.city || 'none', block: S.k ? S.k.i : (link ? link.block : -1) }, extra || {}));
+    const body = JSON.stringify(Object.assign({ ev, city: calle ? 'calle' : S.city || 'none', block: calle ? -1 : S.k ? S.k.i : (link ? link.block : -1) }, extra || {}));
     try {
       if (navigator.sendBeacon && navigator.sendBeacon(API + '/v1/city/web', new Blob([body], { type: 'text/plain' }))) return;
       fetch(API + '/v1/city/web', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body, keepalive: true }).catch(() => null);
@@ -42,7 +44,9 @@
 
   // ---------------- install ----------------
   function playUrl() {
-    const ref = link ? 'utm_source=challenge&utm_medium=web&utm_campaign=city&utm_content=' + link.city + '-' + link.block
+    const ref = calle ? 'utm_source=challenge&utm_medium=web&utm_campaign=calle&utm_content=' + calle
+      : S.street ? 'utm_source=challenge&utm_medium=web&utm_campaign=street&utm_content=' + link.city + '-' + link.block
+      : link ? 'utm_source=challenge&utm_medium=web&utm_campaign=city&utm_content=' + link.city + '-' + link.block
       : 'utm_source=challenge&utm_medium=web&utm_campaign=city_sample&utm_content=' + (S.city || 'none');
     return 'https://play.google.com/store/apps/details?id=' + PKG + '&referrer=' + encodeURIComponent(ref) + '&hl=' + lang;
   }
@@ -319,14 +323,66 @@
     }, () => { S.pub = true; if (S.shown === 'intro') intro(); });
   }
 
+  // ---------------- 1.9.0: a player's street first (F3), and the invitation to build a block together (F2) ----------------
+  function page(title, text, buttons) {
+    $('c-t').textContent = title;
+    $('c-p').textContent = text;
+    $('c-p').hidden = !text;
+    const legal = document.createElement('p');
+    legal.className = 'h-legal';
+    legal.innerHTML = '<a href="../privacy.html">' + T('Privacidad', 'Privacy', 'Privacidade') + '</a> · ' + T('Mapa', 'Map', 'Mapa') + ' © OpenStreetMap · Cesio';
+    $('c-b').replaceChildren(...buttons.filter(Boolean), legal);
+    $('calle').hidden = false;
+  }
+  function small(label, fn) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'c-line'; b.textContent = label;
+    b.addEventListener('click', fn);
+    return b;
+  }
+  const noPic = (e) => { $('c-pic').replaceChildren(); try { console.error('[calle]', e); } catch (x) { /* no console */ } };   // the words and the button stay
+  // the owner's last blocks, as they look; the challenge stays one tap away
+  function streetPage(j) {
+    S.street = true;
+    const list = j.blocks.map((x) => ({ c: x.city, b: x.block, n: x.n, f: (x.look || {}).f || {}, d: (x.look || {}).d || {}, r: (x.look || {}).r || {} })), at = Math.max(0, list.findIndex((e) => e.c === link.city && e.b === link.block));
+    const own = T('La calle de ' + (j.nick || 'un jugador'), (j.nick ? j.nick + '’s' : 'A player’s') + ' street', 'A rua de ' + (j.nick || 'um jogador')), rule = T('Cada nivel ganado en Teselo levanta un edificio de una calle real.', 'Every level won in Teselo raises a building on a real street.', 'Cada nível vencido no Teselo ergue um prédio de uma rua real.');
+    const go = btn(T('Haz la tuya', 'Make yours', 'Faça a sua'), 'c-go', () => { if (ANDROID) { install(); return; } count('install'); location.href = '../'; });
+    page(own, rule, [go, ANDROID ? null : playBadge(), small(T('Jugar una partida contra ' + (j.nick || 'su robot'), 'Play a match against ' + (j.nick || 'their robot'), 'Jogar uma partida contra ' + (j.nick || 'o robô')), () => { S.street = false; $('calle').hidden = true; challenge(); })]);
+    window.WebCalle.blocks($('c-pic'), list, at).then((r) => r.on((i) => { const n = r.name(i); $('c-p').textContent = (n ? n + '. ' : '') + rule; })).catch(noPic);
+  }
+  function twoPage(j) {
+    const n = (j && j.nick) || '', gone = !!(j && j.gone);
+    const web = () => { count('install'); location.href = '../?calle=' + calle; };
+    if (gone) {
+      page(j.late ? T('Esta invitación ha caducado', 'This invitation has expired', 'Este convite expirou') : T('Esta invitación ya se ha usado', 'This invitation has already been used', 'Este convite já foi usado'),
+        T('En Teselo puedes construir tu propia calle e invitar a quien quieras.', 'In Teselo you can build your own street and invite anyone.', 'No Teselo você pode construir a sua rua e convidar quem quiser.'), [playBadge(), webOnly()]);
+      return;
+    }
+    const title = T((n || 'Alguien') + ' quiere construir una manzana contigo', (n || 'Someone') + ' wants to build a block with you', (n || 'Alguém') + ' quer construir um quarteirão com você');
+    const go = btn(esc(n ? T('Construir con ' + n, 'Build with ' + n, 'Construir com ' + n) : T('Construir', 'Build', 'Construir')), 'c-go', ANDROID ? install : web);
+    // the game is there already, and this page opened all the same (a browser inside another app)
+    const have = ANDROID ? small(T('Ya tengo Teselo', 'I already have Teselo', 'Já tenho o Teselo'), () => { location.href = 'intent://cesio.es/teselo/r/?calle=' + calle + '#Intent;scheme=https;package=' + PKG + ';S.browser_fallback_url=' + encodeURIComponent(playUrl()) + ';end'; }) : null;
+    page(title, T('Teselo es un puzle de bloques gratis. Cada nivel que gane uno de los dos levanta una casa.', 'Teselo is a free block puzzle. Each level either of you wins raises a house.', 'Teselo é um quebra-cabeça de blocos grátis. Cada nível que um de vocês vencer ergue uma casa.'), [go, have, ANDROID ? null : playBadge()]);
+    if (j) window.WebCalle.blocks($('c-pic'), [{ c: j.city, b: j.block, n: j.need, who: j.seq }], 0).catch(noPic);
+  }
+  const soon = (p, ms) => Promise.race([p, new Promise((ok) => { setTimeout(() => ok(null), ms); })]).catch(() => null);
+  function start() {
+    if (calle) { count('open'); soon(get('/v1/city/pair/see', { code: calle }), 9000).then(twoPage); return; }
+    if (!link) { challenge(); return; }
+    count('open');
+    soon(get('/v1/city/street/see', { city: link.city, block: link.block }), 2500).then((j) => { if (j && j.blocks && j.blocks.length) streetPage(j); else challenge(); });
+  }
   function boot() {
     $('h-get').addEventListener('click', (e) => { e.preventDefault(); install(); });
     $('h-get').href = playUrl();
     $('h-get-t').textContent = T('Instalar gratis', 'Get it free', 'Instalar grátis');
+    start();
+  }
+  // the duel of the link, or a sample one
+  function challenge() {
     seedSave();
     intro();
     loadPublic();
-    if (link) count('open');
     const f = document.createElement('iframe');
     f.id = 'f';
     f.className = 'h-frame';

@@ -562,8 +562,8 @@
     const Sh = pl.Share, FS = pl.Filesystem;
     if (FS && typeof FS.writeFile === 'function') {
       try {
-        const w = await FS.writeFile({ path: name, data: b64Of(data, mime), directory: 'CACHE' });
-        await Sh.share({ title: 'Teselo', text: txt, files: [w.uri], dialogTitle: 'Teselo' });
+        const w = await window.TzEnds.wait(FS.writeFile({ path: name, data: b64Of(data, mime), directory: 'CACHE' }), 10000, () => { throw new Error('file late'); }, 'share_file');
+        await window.TzEnds.share(Sh.share({ title: 'Teselo', text: txt, files: [w.uri], dialogTitle: 'Teselo' }), 'city_share');
         return 'shared';
       } catch (e) {
         if (isCancel(e)) return 'shared';
@@ -571,10 +571,10 @@
       }
     }
     if (whole) return 'failed';
-    try { await Sh.share({ title: 'Teselo', text: txt, dialogTitle: 'Teselo' }); return 'text'; } catch (e) { return isCancel(e) ? 'text' : 'failed'; }
+    try { await window.TzEnds.share(Sh.share({ title: 'Teselo', text: txt, dialogTitle: 'Teselo' }), 'city_share'); return 'text'; } catch (e) { return isCancel(e) ? 'text' : 'failed'; }
   }
   function blobOf(data, mime) {
-    if (typeof data.toBlob === 'function') return new Promise((ok) => { data.toBlob((b) => ok(b), mime); });
+    if (typeof data.toBlob === 'function') return window.TzEnds.blob(data, mime);
     return Promise.resolve(new (host().Blob)([data], { type: mime }));
   }
   function download(blob, name) {
@@ -591,7 +591,7 @@
     try { file = new H.File([blob], name, { type: mime }); } catch (e) { file = null; }
     const can = file && nav && typeof nav.share === 'function' && typeof nav.canShare === 'function' && nav.canShare({ files: [file] });
     if (!can) return download(blob, name);
-    try { await nav.share({ files: [file], text: txt, title: 'Teselo' }); return 'shared'; } catch (e) { return isCancel(e) ? 'shared' : download(blob, name); }
+    try { await window.TzEnds.share(nav.share({ files: [file], text: txt, title: 'Teselo' }), 'city_share'); return 'shared'; } catch (e) { return isCancel(e) ? 'shared' : download(blob, name); }
   }
   const SAID = {
     failed: () => T('No se pudo compartir', 'Could not share', 'Não foi possível compartilhar'),

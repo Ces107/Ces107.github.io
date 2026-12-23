@@ -79,7 +79,7 @@
     owners = m.owners || {};
     top = m.top || [];
     robots = m.robots || {};
-    Object.assign(M.world, { owners, top, me: m.me || null, season: m.season || null });
+    Object.assign(M.world, { owners, top, me: m.me || null, season: m.season || null, tw: m.tw || [] });   // tw: the others' towers of Infinito (tower.js)
   }
   function keepMaps() {
     const ids = Object.keys(W.maps).sort((a, b) => (W.maps[b].at || 0) - (W.maps[a].at || 0));
@@ -88,7 +88,7 @@
   function applyMap(city, j) {
     unanonMap(j);
     W.maps[city] = { owners: j.owners || {}, robots: j.robots || {}, top: j.top || [], me: j.me || null, season: j.season || null,
-      recent: j.recent || [], news: j.news || [], league: j.league || null, sponsors: j.sponsors || {}, at: Date.now() };
+      recent: j.recent || [], news: j.news || [], tw: Array.isArray(j.tw) ? j.tw : [], league: j.league || null, sponsors: j.sponsors || {}, at: Date.now() };
     if (j.war) W.war = j.war;
     if (j.guarded === false && city === sv.city) seedGuards(city);
     keepMaps();
@@ -132,8 +132,11 @@
   }
   // a block of mine here (local) that the server gives to o (null = to nobody) -> true when somebody took it
   function settle(k, o, local, day) {
-    if (o && o.mine) { delete local.m; return false; }   // the server knows it now
+    if (o && o.mine) { delete local.m; if (local.st) local.st = 1; return false; }   // the server knows it now
     if (pending(k.i)) return false;
+    // 1.9.0: built by levels (game/street.js) and not on the board yet: it is asked for by its own way, never as a duel won
+    if (local.st && !o) return false;
+    if (local.st === 2) { M.unclaim(k, o.nick); return false; }   // somebody had it before: the street goes on in the next free one
     if (!o || (local.m && isGuard(o))) { askOnce(k, day, o); return false; }
     delete local.m;
     M.unclaim(k, o.nick);
@@ -287,8 +290,8 @@
     if (askWait) return;
     W.askedPush = Date.now();
     M.saveSoon();
-    M.sheet('<h2>' + T('La manzana es tuya', 'The block is yours', 'O quarteirão é seu') + '</h2><p>' + T('¿Te avisamos si alguien te la quita?', 'Shall we tell you when someone takes it?') + '</p>',
-      [[T('Avisarme', 'Tell me'), '', () => { Promise.resolve(M.B.notifyOptIn()).catch(() => false); }], [T('Ahora no', 'Not now'), 'w']], { queue: true });
+    M.sheet('<h2><img src="art/city/bell.webp" alt="">' + T('La manzana es tuya', 'The block is yours', 'O quarteirão é seu') + '</h2><p>' + T('¿Te avisamos si alguien te la quita?', 'Shall we tell you when someone takes it?') + '</p>',
+      [[T('Avisarme', 'Tell me'), 'g', () => { Promise.resolve(M.B.notifyOptIn()).catch(() => false); }], [T('Ahora no', 'Not now'), 'w']], { queue: true });
   }
   M.on('scene', (e) => { if (askWait && e && e.to === 'map') setTimeout(askPush, 1500); });
   function claimBody(k, e, opp) {
@@ -347,22 +350,29 @@
     e.handled = true;
     attackSheet(e.k, o);
   });
+  // somebody else's block: meta.js draws it (its street, what a win pays, its robot)
+  function theirSheet(k, o, sub, extra, buttons) {
+    const rb = robots[o.pk] || o.robot || {}, plain = M.look && M.look.faceOf ? M.look.faceOf(rb) : 'calm', face = 'robots/' + (isGuard(o) ? 'boss' : plain);
+    const x = M.meta && M.meta.theirs ? M.meta.theirs(k, { floors: int(o.floors), color: o.color, lvl: rb.lvl || (isGuard(o) ? 8 : 1), face }, sub) : null;
+    const d = M.sheet((x ? x.html : '<h2>' + esc(blockName(k)) + '</h2><p>' + sub + '</p>') + extra, buttons);
+    if (x && d) x.paint(d);
+  }
   function guardSheet(k, o) {
-    const html = '<div class="wo-head"><i class="wo-dot wo-gd" style="background:' + esc(o.color) + '"></i><h2>' + esc(guardName(o, k)) + '</h2></div>' +
-      '<p class="wo-sub">' + T('Si le ganas, cobras un 50 % más de monedas.', 'Beat it and you get 50 % more coins.', 'Se você vencer, recebe 50 % a mais de moedas.') + '</p>';
-    M.sheet(html, [[T('Atacar', 'Attack'), 'g', () => M.duelAt(k)], M.gift ? M.gift.button(k) : null, [T('Mapa', 'Map'), 'w']]);
+    theirSheet(k, o, T('Si le ganas, cobras un 50 % más de monedas.', 'Beat it and you get 50 % more coins.', 'Se você vencer, recebe 50 % a mais de moedas.'), '',
+      [[T('Atacar', 'Attack'), 'g', () => M.duelAt(k)], M.gift ? M.gift.button(k) : null, [T('Mapa', 'Map'), 'w']]);
+  }
+  // 1.9.0: a block built by levels: that player's street (game/street-visit.js, over this page). Not on the web page, which has no such bridge
+  function seeButton(k, o) {
+    if (!o.st || !M.B || !M.B.visit || !M.B.cfg || M.B.cfg('city.visit.on', true) === false) return null;
+    return [T('Ver su calle', 'See their street', 'Ver esta rua'), '', () => M.B.visit({ city: sv.city, block: k.i }).then((r) => {
+      if (r === 'none') M.toast(T('Esta calle no se puede ver ahora', 'This street cannot be seen now', 'Esta rua não pode ser vista agora'), 2200);
+      if (r === 'offline') M.toast(T('No hay conexión', 'No connection', 'Sem conexão'), 2200);
+    }).catch((e) => M.report('world:visit', e))];
   }
   function attackSheet(k, o) {
     if (isGuard(o)) { guardSheet(k, o); return; }
-    const rb = robots[o.pk] || o.robot || {};
-    const one = o.floors === 1;
-    const word = one ? T('planta', 'floor') : T('plantas', 'floors');
-    const fl = o.floors ? '. ' + T('Tiene ', 'It has ', 'Tem ') + o.floors + ' ' + word : '';
-    const html = '<div class="wo-head"><i class="wo-dot" style="background:' + esc(o.color) + '"></i><h2>' + esc(o.nick) + '</h2></div>' +
-      '<p>' + esc(blockName(k)) + '</p>' +
-      '<p class="wo-sub">' + T('La defiende su robot de nivel ' + (rb.lvl || 1), 'Their level ' + (rb.lvl || 1) + ' robot defends it', 'O robô dele, de nível ' + (rb.lvl || 1) + ', defende o quarteirão') + fl + '</p>';
     const go = tookFromMe(k, o) ? T('Venganza', 'Revenge') : T('Atacar', 'Attack');
-    M.sheet(html + sponsorLine(k), [[go, 'g', () => M.duelAt(k)], M.gift ? M.gift.button(k) : null, [T('Mapa', 'Map'), 'w']]);
+    theirSheet(k, o, T('De ', 'Held by ', 'De ') + esc(o.nick), sponsorLine(k), [[go, 'g', () => M.duelAt(k)], seeButton(k, o), M.gift ? M.gift.button(k) : null, [T('Mapa', 'Map'), 'w']]);
   }
   // a lost duel against an owner's robot tells the owner «your robot held it», but only once the duel is over: a rewarded
   // continue may still turn it into a win ('duel:end' fires twice then)
@@ -470,17 +480,9 @@
     if (Date.now() - shownAt < SHOW_GAP) return;
     openReport();
   }
-  // report icons: small svg shapes (no emoji as icons); the robot one is look.js's when it is there
-  const SWORD = '<svg viewBox="0 0 24 24"><path d="M19.5 2.5H22v2.5L11.3 15.7l-3-3zM6.2 13.4l4.4 4.4-1.4 1.4-1.4-1.4-2.6 2.6.7.7-1.4 1.4-2.8-2.8 1.4-1.4.7.7 2.6-2.6-1.4-1.4z"/></svg>';
-  const SHIELD = '<svg viewBox="0 0 24 24"><path d="M12 2l8 3v6.2c0 5-3.4 9.3-8 10.8-4.6-1.5-8-5.8-8-10.8V5z"/></svg>';
-  const BOT = '<svg viewBox="0 0 24 24"><path d="M11 1.8h2v3.4h-2zM6 5.6h12a3 3 0 0 1 3 3v7.6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8.6a3 3 0 0 1 3-3zm2.5 4.4a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zm7 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zM8 21h8v1.5H8z"/></svg>';
-  const CROWN = '<svg viewBox="0 0 24 24"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5z"/></svg>';
-  function icon(kind) {
-    if (kind === 'lost') return SWORD;
-    if (kind === 'defended') return SHIELD;
-    if (kind === 'season_reward') return CROWN;
-    return (M.look && M.look.ICON && M.look.ICON.robot) || BOT;
-  }
+  // the pictures of the news: the game's own stickers
+  const ART_EV = { lost: 'robots/fierce', defended: 'city/shield', season_reward: 'city/crown', robot_lost: 'robots/calm', robot_won: 'hero/trophy' };
+  const icon = (kind) => '<img src="art/' + (ART_EV[kind] || 'robots/calm') + '.webp" alt="" draggable="false">';
   function lostText(who, what, robot) {
     return robot ? T('El robot de ' + who + ' te quitó ' + what, who + "'s robot took " + what) : T(who + ' te quitó ' + what, who + ' took ' + what);
   }
@@ -497,18 +499,18 @@
   }
   const TONE = { lost: 'wo-bad', robot_lost: 'wo-bad', defended: 'wo-good', robot_won: 'wo-good', season_reward: 'wo-gold' };
   function evRow(e) {
-    const score = e.kind === 'season_reward' ? '' : ' <b class="wo-sc">' + e.me + '–' + e.rv + '</b>';
+    const score = e.kind === 'season_reward' ? '' : '<small class="wo-sc">' + e.me + '–' + e.rv + '</small>';
     const where = e.city === sv.city ? '' : ' <small>' + esc(cityName(e.city)) + '</small>';
     const watch = e.rp ? '<button type="button" class="wo-watch" data-rp="' + int(e.rp) + '" data-id="' + int(e.id) + '">' + T('Ver', 'Watch') + '</button>' : '';
-    return '<li class="wo-ev ' + (TONE[e.kind] || '') + '"><i>' + icon(e.kind) + '</i><span>' + evText(e) + where + score + '</span>' + watch + '</li>';
+    return '<li class="wo-ev ' + (TONE[e.kind] || '') + '">' + icon(e.kind) + '<span>' + evText(e) + where + score + '</span>' + watch + '</li>';
   }
-  const box = (cls, pic, v, one, many) => '<span class="' + cls + '">' + pic + v + '<small>' + (v === 1 ? one : many) + '</small></span>';
+  const box = (cls, v, one, many) => '<span class="' + cls + '">' + v + '<small>' + (v === 1 ? one : many) + '</small></span>';
   function tally(list) {
     const n = { robot_won: 0, defended: 0, lost: 0 };
     for (const e of list) if (n[e.kind] != null) n[e.kind]++;
-    return '<div class="wo-tally">' + box('wo-good', icon('robot_won'), n.robot_won, T('ganada', 'won', 'ganho'), T('ganadas', 'won', 'ganhos')) +
-      box('wo-good', SHIELD, n.defended, T('defendida', 'defended', 'defendido'), T('defendidas', 'defended', 'defendidos')) +
-      box('wo-bad', SWORD, n.lost, T('perdida', 'lost', 'perdido'), T('perdidas', 'lost', 'perdidos')) + '</div>';
+    return '<div class="wo-tally">' + box('wo-good', n.robot_won, T('ganada', 'won', 'ganho'), T('ganadas', 'won', 'ganhos')) +
+      box('wo-good', n.defended, T('defendida', 'defended', 'defendido'), T('defendidas', 'defended', 'defendidos')) +
+      box('wo-bad', n.lost, T('perdida', 'lost', 'perdido'), T('perdidas', 'lost', 'perdidos')) + '</div>';
   }
   // «Venganza»: the last block each player took from me, while it is still theirs (another city: fly there first)
   function revengeList(list) {
@@ -560,9 +562,9 @@
     shownAt = Date.now();
     const list = W.inbox.slice(0, 20);
     const fresh = list.filter((e) => e.id > W.seenId);
-    const none = '<p>' + T('Esta noche no ha pasado nada. Gana manzanas: tu robot las defenderá.', 'Nothing happened tonight. Win blocks: your robot will defend them.') + '</p>';
+    const none = '<p class="sk-why">' + T('Esta noche no ha pasado nada. Gana manzanas: tu robot las defenderá.', 'Nothing happened tonight. Win blocks: your robot will defend them.') + '</p>';
     const rows = list.length ? '<ul class="wo-list">' + list.map(evRow).join('') + '</ul>' : none;
-    const html = '<h2>' + T('Noticias de tus manzanas', 'News of your blocks', 'Notícias dos seus quarteirões') + '</h2>' + (fresh.length ? tally(fresh) : '') + nemesis() + (M.team && M.team.reportLine ? M.team.reportLine() : '') + rows + warAt();
+    const html = '<h2><img src="art/city/bell.webp" alt="">' + T('Noticias', 'News', 'Notícias') + '</h2>' + (fresh.length ? tally(fresh) : '') + nemesis() + (M.team && M.team.reportLine ? M.team.reportLine() : '') + rows + warAt();
     const buttons = revengeList(fresh.length ? fresh : list).map((e) => [
       '<span>' + T('Venganza', 'Revenge') + '</span><span>' + esc(e.nick) + ', ' + esc(M.look && M.look.shortName ? M.look.shortName(evName(e)) : evName(e)) + '</span>', 'g', () => revenge(e)]);
     buttons.push([T('Vale', 'OK'), 'w']);
@@ -601,8 +603,7 @@
   }
   function worldHtml(list) {
     if (!list || !list.length) return '';
-    const rows = list.slice(0, 5).map(rankRow).join('');
-    return '<h3 class="wo-h3">' + T('Todas las ciudades', 'All cities') + '</h3><ol class="wo-list">' + rows + '</ol>';
+    return '<ol class="wo-list">' + list.slice(0, 5).map(rankRow).join('') + '</ol>';
   }
   // ---------------- the league of countries (city_live.py): every block a player holds counts for his country ----------------
   let regions = null;
@@ -631,8 +632,7 @@
     const cs = lg.cities || [], cmax = cs.length ? cs[0].score : 1;
     const cities = cs.length > 1 ? '<h3 class="wo-h3">' + esc(country(lg.mine)) + '</h3><ol class="wo-bars">' +
       cs.map((x) => barRow(cityName(x.city), x.score, cmax, x.city === sv.city)).join('') + '</ol>' : '';
-    return '<h3 class="wo-h3">' + T('Liga de países de esta semana', 'This week’s league of countries', 'Liga de países desta semana') + '</h3><ol class="wo-bars">' + rows + '</ol>' + cities +
-      '<p class="wo-sub">' + T('Tus manzanas dan puntos a tu país cada noche.', 'Your blocks give your country points every night.', 'Seus quarteirões dão pontos ao seu país toda noite.') + '</p>';
+    return '<ol class="wo-bars">' + rows + '</ol><p class="wo-sub">' + T('Tus manzanas dan puntos a tu país cada noche.', 'Your blocks give your country points every night.', 'Seus quarteirões dão pontos ao seu país toda noite.') + '</p>' + cities;
   }
   // an empty list: nobody holds a block, or this phone does not know yet ('wait': asking now, 'off': it could not ask)
   function noRows(state) {
@@ -644,19 +644,35 @@
     const rows = (s.top || []).map(rankRow).join('');
     const unit = s.me && s.me.blocks === 1 ? T(' manzana', ' block', ' quarteirão') : T(' manzanas', ' blocks', ' quarteirões');
     const mine = s.me && s.me.rank ? '<p class="wo-sub">' + T('Tú: puesto ', 'You: place ') + s.me.rank + T(' con ', ' with ', ' com ') + s.me.blocks + unit + '</p>' : '';
-    const prizes = (s.prizes || []).map((p, i) => '<span class="wo-top' + (i + 1) + '"><i>' + (i + 1) + '</i>+' + p + '</span>').join('');
+    const prizes = (s.prizes || []).map((p, i) => '<span class="wo-top' + (i + 1) + '"><i>' + (i + 1) + '</i><b>+' + p + ' <i class="me-c"></i></b></span>').join('');
     const empty = '<p>' + noRows(s.state) + '</p>';
-    return '<h2>' + T('Temporada en ', 'Season in ') + esc(cityName(sv.city)) + '</h2>' +
-      (s.ends ? '<p class="wo-sub">' + T('Acaba en ', 'Ends in ') + left(s.ends) + '</p>' : '') +
-      '<div class="wo-prizes">' + prizes + '</div>' + (rows ? '<ol class="wo-list">' + rows + '</ol>' : empty) + mine +
-      '<p class="wo-sub">' + T('Los 3 jugadores con más manzanas y plantas ganan monedas el lunes.', 'The 3 players with the most blocks and floors win coins on Monday.', 'Os 3 jogadores com mais quarteirões e andares ganham moedas na segunda.') + '</p>' +
-      worldHtml(s.world) + leagueHtml(s.league);
+    // one strip of tabs: this city, all the cities, the countries (only the lists the server sent)
+    const parts = [['c', T('Esta ciudad', 'This city', 'Esta cidade'), '<div class="wo-prizes">' + prizes + '</div><p class="wo-sub">' + T('Los 3 con más manzanas y plantas ganan monedas el lunes.', 'The 3 with the most blocks and floors win coins on Monday.', 'Os 3 com mais quarteirões e andares ganham moedas na segunda.') + '</p>' + (rows ? '<ol class="wo-list">' + rows + '</ol>' : empty) + mine],
+      ['w', T('Todas', 'All cities', 'Todas'), worldHtml(s.world)], ['l', T('Países', 'Countries', 'Países'), leagueHtml(s.league)]].filter((x) => x[2]);
+    if (!parts.some((x) => x[0] === tabNow)) tabNow = 'c';
+    return '<h2><img src="art/city/crown.webp" alt="">' + T('Temporada', 'Season') + '<small>' + esc(cityName(sv.city)) + (s.ends ? ' · ' + T('Acaba en ', 'Ends in ').toLowerCase() + left(s.ends) : '') + '</small></h2>' +
+      (parts.length > 1 ? '<div class="tm-tabs">' + parts.map((x) => '<button type="button" data-part="' + x[0] + '"' + (x[0] === tabNow ? ' class="me-on"' : '') + '>' + x[1] + '</button>').join('') + '</div>' : '') +
+      parts.map((x) => '<div data-list="' + x[0] + '"' + (x[0] === tabNow ? '' : ' hidden') + '>' + x[2] + '</div>').join('');
+  }
+  let tabNow = 'c';
+  function seasonTabs(d) {
+    for (const b of d.querySelectorAll('[data-part]')) {
+      b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        M.sfx('tap');
+        tabNow = b.dataset.part;
+        for (const x of d.querySelectorAll('[data-part]')) x.classList.toggle('me-on', x === b);
+        for (const x of d.querySelectorAll('[data-list]')) x.hidden = x.dataset.list !== tabNow;
+      });
+    }
   }
   function openSeason() {
+    tabNow = 'c';
     const kept = W.maps[sv.city], m = kept || {};
     const local = { top: m.top || [], me: m.me, ...m.season };
     if (!kept) local.state = online() ? 'wait' : 'off';
     const d = M.sheet(seasonHtml(local), [[T('Vale', 'OK'), 'w'], M.share && M.share.posterButton ? M.share.posterButton() : null, sponsorLink()], { cls: 'wo-sheet wo-season' });   // its own class: the report's extras (team line, lost offer) stay out
+    if (d) seasonTabs(d);
     if (!online() || !d) return;
     const city = sv.city;
     const fill = (s) => {
@@ -665,6 +681,8 @@
       // eslint-disable-next-line no-unsanitized/property -- built here; nicknames go through M.esc
       d.innerHTML = seasonHtml(s);
       btns.forEach((b) => d.appendChild(b));
+      if (M.panel) M.panel.head(d);
+      seasonTabs(d);
     };
     const off = () => { if (!kept) fill({ ...local, state: 'off' }); };   // with a kept map its last numbers stay
     M.call('GET', '/v1/city/season', { city }).then((j) => { if (j) fill({ ...local, state: '', ...unanonMap(j) }); else off(); }, off);
@@ -882,6 +900,11 @@
   // cesio.es/teselo/patrocina/, the server's code_of is the same)
   const SPONSOR_PAGE = 'https://cesio.es/teselo/patrocina/';
   function sponsorOf(k) { const m = W.maps[sv.city]; return (k && m && m.sponsors && m.sponsors[k.i]) || null; }
+  function dayWords(d) {
+    let loc = 'es';
+    if (M.PT) loc = 'pt-BR'; else if (M.EN) loc = 'en';
+    try { return new Date(d + 'T12:00:00Z').toLocaleDateString(loc, { day: 'numeric', month: 'long' }); } catch (e) { return d; }
+  }
   function utcDay() { return new Date().toISOString().slice(0, 10); }
   function sponsorCode(city, block, day) {
     let n = crc('sp:' + city + ':' + block + ':' + day) % (36 ** 4), out = '';
@@ -914,7 +937,7 @@
     const day = utcDay(), code = sponsorCode(sv.city, k.i, day);
     const offer = sp.offer ? T(esc(sp.name) + ' te invita: ', esc(sp.name) + ' treats you: ') + esc(sp.offer) : T('Has ganado en ', 'You won at ') + esc(sp.name);
     const html = sponsorHead(sp) + '<p class="wo-spoffer">' + offer + '</p>' +
-      '<p class="wo-spcode"><b>' + code + '</b><span>' + day + ' · ' + esc(blockName(k)) + '</span></p>' +
+      '<p class="wo-spcode"><b>' + code + '</b><span>' + dayWords(day) + ' · ' + esc(blockName(k)) + '</span></p>' +
       '<p class="wo-sub">' + T('Enséñalo en el local hoy. El código cambia cada día.', 'Show it at the place today. The code changes every day.') + '</p>';
     M.sheet(html, [[T('Vale', 'OK'), 'g']], { queue: true, cls: 'wo-sheet' });
   }

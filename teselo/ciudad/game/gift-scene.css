@@ -1,0 +1,30 @@
+/* Teselo 1.9.0 L6 F3 «A house for somebody» (gift-scene.js): the street from above, the house that comes down on it, and the sentence.
+   Read by the game and by the web page of the link: nothing here may need a variable of the game */
+.tz-gs { --gs-ink: #4a2c17; position: absolute; inset: 0; overflow: hidden; background: #dff3fb; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.tz-gs-far, .tz-gs-move, .tz-gs-cam { position: absolute; top: 0; left: 0; }
+.tz-gs-move { width: 100%; height: 100%; will-change: transform; }
+.tz-gs-far, .tz-gs-cam { opacity: 0; transition: opacity .45s ease-out; }
+.tz-gs.on > .tz-gs-far, .tz-gs.on .tz-gs-cam { opacity: 1; }
+.tz-gs-c { position: absolute; top: 0; left: 0; display: block; pointer-events: none; }
+.tz-gs-h { opacity: 0; will-change: transform; }
+.tz-gs-halo { position: absolute; border-radius: 50%; opacity: 0; pointer-events: none; background: radial-gradient(closest-side, rgb(255 206 116 / .95), rgb(255 176 84 / .42) 42%, rgb(255 160 70 / 0)); mix-blend-mode: soft-light; }
+.tz-gs-night .tz-gs-halo { mix-blend-mode: screen; }
+.tz-gs-dust, .tz-gs-smoke { position: absolute; top: 0; left: 0; border-radius: 50%; pointer-events: none; }
+.tz-gs-dust { background: radial-gradient(closest-side, #f6ead1, rgb(226 207 168 / .9) 60%, rgb(226 207 168 / 0)); }
+.tz-gs-smoke { width: 18px; height: 18px; background: radial-gradient(closest-side, rgb(255 255 255 / .8), rgb(255 255 255 / 0)); opacity: 0; animation: tz-gs-smoke 5.7s linear infinite; }
+@keyframes tz-gs-smoke { 0% { opacity: 0; transform: translate(0, 0) scale(.35); } 18% { opacity: .75; } 100% { opacity: 0; transform: translate(20px, -66px) scale(1.7); } }
+
+/* the letter: cream paper with its gold edge; the street's sign stands on it */
+.tz-gs-letter { position: absolute; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; max-width: 480px; margin: 0 auto; padding: 34px 20px calc(10px + env(safe-area-inset-bottom, 0px));
+  border: solid #f2a93b; border-width: 4px 0 0; border-radius: 28px 28px 0 0; background: linear-gradient(#fff9ea, #f6ebd2); box-shadow: 0 -10px 34px rgb(60 32 8 / .3); color: var(--gs-ink);
+  opacity: 0; transform: translateY(calc(100% + 60px)); transition: transform .52s cubic-bezier(.2, .8, .3, 1), opacity .2s ease-out; }
+.tz-gs-letter.on { opacity: 1; transform: none; }
+@media (min-width: 520px) { .tz-gs-letter { bottom: 20px; border-width: 4px; border-radius: 28px; padding-bottom: 14px; } }
+/* white letters on blue enamel, as the street signs of half the world */
+.tz-gs-sign { position: absolute; top: -21px; left: 50%; box-sizing: border-box; max-width: calc(100% - 44px); padding: 4px; border-radius: 9px; background: #fdfdf8; box-shadow: 0 0 0 1px rgb(20 40 90 / .35), 0 3px 0 #a9b3c9, 0 7px 14px rgb(40 24 8 / .28); transform: translateX(-50%); }
+.tz-gs-sign > span { display: block; overflow: hidden; padding: 5px 14px 6px; border-radius: 6px; background: linear-gradient(#2b62b4, #1d4a93); color: #fff; font: 400 17px/1.15 var(--font-d, "GK Fredoka", system-ui, sans-serif); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.tz-gs-line { display: flex; align-items: center; justify-content: center; min-height: 2.3em; margin: 0; font: 400 clamp(22px, 6.8vw, 30px)/1.15 var(--font-d, "GK Fredoka", system-ui, sans-serif); text-align: center; text-wrap: balance; }
+.tz-gs-by { font: 500 11px/1.2 system-ui, sans-serif; color: #7a5a3c; }
+.tz-gs > .tz-gs-by { position: absolute; right: 8px; bottom: 5px; padding: 1px 6px; border-radius: 6px; background: rgb(255 249 234 / .8); }
+@media (max-height: 600px) { .tz-gs-letter { gap: 8px; padding-top: 28px; } .tz-gs-line { min-height: 0; font-size: 21px; } }
+@media (prefers-reduced-motion: reduce) { .tz-gs-smoke { display: none; } .tz-gs-letter { transition: none; } }

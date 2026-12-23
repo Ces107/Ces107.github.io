@@ -105,7 +105,7 @@
     const u = Math.sin((q[0] - p[0]) * r / 2) ** 2 + Math.cos(p[0] * r) * Math.cos(q[0] * r) * Math.sin((q[1] - p[1]) * r / 2) ** 2;
     return Math.round(12742 * Math.asin(Math.sqrt(Math.min(1, u))));
   }
-  const good = (b) => !!(b && b.p && b.p.length > 3);
+  const good = (b) => !!(b && b.p && b.p.length > 3 && !b.more);   // more: put in by houses.js after the city's own
   const slim = (B) => (B || []).filter(good).map((b) => ({ h: b.h, p: b.p }));
   const slimAt = (B, i) => B.slice(0, i).filter(good).length;   // where building i stands in slim(B)
   const from = () => (S.trip && Date.now() >= S.trip.eta ? S.trip.to : S.at || (S.home && S.home.city) || M.sv.city);
@@ -362,7 +362,8 @@
     const st = streetOf(k.i);
     M.sheet('<div class="gg"><h2>' + T('Convierte una calle en un gigante', 'Turn a street into a giant', 'Transforme uma rua em um gigante') + '</h2><img src="' + PIC + '" alt="" width="132" height="132"><p>' +
       (st ? T('Los edificios de ', 'The buildings of ', 'Os prédios de ') + M.esc(st) : T('Los edificios de esta calle', 'The buildings of this street', 'Os prédios desta rua')) +
-      T(' y los de al lado se levantan y forman un gigante. Tú le das las manos y le enseñas a andar.', ' and the ones next to them stand up and form a giant. You hold its hands and teach it to walk.', ' e os do lado se levantam e formam um gigante. Você dá as mãos a ele e o ensina a andar.') + '</p></div>',
+      T(' y los de al lado se convierten en un gigante:', ' and the ones next to them become a giant:', ' e os do lado viram um gigante:') + '</p><ol><li>' +
+      [T('Levantas la calle', 'You lift the street', 'Você levanta a rua'), T('Formas su cuerpo con las casas', 'You make its body with the houses', 'Você forma o corpo com as casas'), T('Le enseñas a andar', 'You teach it to walk', 'Você o ensina a andar')].join('</li><li>') + '</li></ol></div>',
     [[T('Hacer el gigante', 'Make the giant', 'Fazer o gigante'), 'g', () => open(k)], [T('Elegir otra calle', 'Choose another street', 'Escolher outra rua'), 'w', choose], [T('Ahora no', 'Not now', 'Agora não'), 'w']], { cls: 'gg-sheet' });
   }
   function choose() {
@@ -415,7 +416,10 @@
   css.textContent = `
 .gg { text-align: center; }
 .gg img { display: block; margin: 6px auto 10px; }
-.gg-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 90; background: #3a7583; opacity: 0; transition: opacity .22s ease-out; }
+.gg ol { list-style: none; counter-reset: gg; display: grid; gap: 8px; width: max-content; max-width: 100%; margin: 12px auto 4px; padding: 0; text-align: left; }
+.gg li { counter-increment: gg; display: flex; align-items: center; gap: 10px; font-size: 17px; line-height: 1.2; }
+.gg li::before { content: counter(gg); flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(#2d9a7a, #14594a); color: #fff; box-shadow: 0 2px 0 #0d4034; }
+.gg-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 90; background: #a9ddee; opacity: 0; transition: opacity .22s ease-out; }
 .gg-frame.gg-in { opacity: 1; }
 .gg-say #toast.mu-toast { z-index: 91; top: 42%; left: 0; right: 0; margin: 0 auto; max-width: calc(100% - 32px); text-align: center; }
 @media (prefers-reduced-motion: reduce) { .gg-frame { transition: none; } }

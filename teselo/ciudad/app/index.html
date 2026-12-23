@@ -7,26 +7,32 @@
 <link rel="stylesheet" href="mundo.css">
 <style>
 /* first.js: the next step over «Jugar», and the parts of the map a new player has not reached yet */
-.fi-nx { left: var(--mu-m); right: var(--mu-m); bottom: calc(var(--mu-b) + 82px); max-width: 440px; margin: 0 auto; height: 46px; display: none; align-items: center; gap: 8px; padding: 0 14px 3px 8px; text-align: left;
-  border-radius: var(--mu-pill); font-family: var(--mu-fd); font-size: var(--mu-f-s); line-height: 1.1; color: var(--mu-ink);
-  background: linear-gradient(var(--mu-cream-l), var(--mu-cream-m) 85%); box-shadow: inset 0 0 0 2px var(--mu-gold), inset 0 -4px 0 var(--mu-gold), 0 8px 14px -8px rgba(0, 0, 0, .6); }
+.fi-nx { left: calc(var(--mu-m) + 4px); right: calc(var(--mu-m) + 4px); bottom: calc(var(--mu-b) + 87px); max-width: 432px; margin: 0 auto; height: 46px; display: none; align-items: center; gap: 8px; padding: 0 14px 3px 8px; text-align: left;
+  border-radius: var(--mu-r-l); font-family: var(--mu-fd); font-size: var(--mu-f-s); line-height: 1.1; color: var(--mu-brown);
+  background: linear-gradient(var(--mu-white), var(--mu-cream)); box-shadow: inset 0 0 0 1.5px var(--mu-cream-d), inset 0 -4px 0 var(--mu-cream-d); }
 .fi-on .fi-nx { display: flex; }
+.en-tag { position: absolute; left: 0; top: 0; z-index: 4; width: 0; height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.en-tag > b { position: absolute; left: 0; bottom: 14px; transform: translateX(-50%); padding: 9px 16px 11px; border-radius: 16px; white-space: nowrap; font-family: var(--mu-fd); font-size: 17px; font-weight: 400; line-height: 1.1; color: #4a2c17;
+  background: linear-gradient(#fff9ea, #f6ebd2); box-shadow: 0 0 0 3px #f2a93b, 0 4px 0 3px #c97f1e, 0 9px 10px rgba(40, 24, 8, .35); }
+.en-tag > b::after { content: ""; position: absolute; left: 50%; top: 100%; width: 24px; height: 15px; margin: 2px 0 0 -12px; background: #c97f1e; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.en-low > b { bottom: auto; top: 16px; }
+.en-low > b::after { top: auto; bottom: 100%; margin: 0 0 2px -12px; clip-path: polygon(0 100%, 100% 100%, 50% 0); }
+.en-next > b { color: #fff; background: linear-gradient(#6fd662, #2f9d3a); box-shadow: 0 0 0 3px #fff, 0 4px 0 3px #1f7428, 0 9px 10px rgba(40, 24, 8, .35); text-shadow: 0 1.5px 0 #1f7428; animation: en-bob .6s ease-in-out 3 .2s; }
+.en-next > b::after { background: #1f7428; }
+.en-next.en-low > b::after { background: #fff; }
+@keyframes en-bob { 50% { transform: translateX(-50%) translateY(-9px); } }
+@media (prefers-reduced-motion: reduce) { .en-next > b { animation: none; } }
 .fi-nx:active { transform: translateY(3px); }
 .fi-im { flex: none; width: 34px; height: 34px; object-fit: contain; }
 .fi-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .fi-n { flex: none; font-weight: 400; color: var(--mu-title); }
 .fi-c { flex: none; display: flex; align-items: center; gap: 4px; font-style: normal; color: var(--mu-gold-d); }
 .fi-c:empty, .fi-n:empty { display: none; }
-.fi-c::after { content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--mu-coin); box-shadow: inset 0 0 0 1.5px var(--mu-gold-d); }
-.fi-on .mu-rules { bottom: calc(var(--mu-b) + 136px); }
-.me-week .me-gf, .me-week .me-sw { width: 26px; height: 26px; margin: 3px 0 0; object-fit: contain; border-radius: 6px; }
-.me-stats { grid-template-columns: repeat(2, 1fr) !important; }
-.me-to { font-style: normal; color: var(--mu-green); }
-.me-to::before { content: " \2192 "; opacity: .6; }
-.me-fc:empty { display: none; }
+.fi-c::after { content: ""; width: 20px; height: 20px; border-radius: 50%; background: url("art/city/coin.webp") center / contain no-repeat, var(--mu-coin); }
 .fi-cy { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 4px; }
-.fi-cy .fi-ct { flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 104px; margin: 0; padding: 8px 4px; font-size: var(--mu-f-s); line-height: 1.1; text-align: center; color: var(--mu-ink);
-  background: linear-gradient(var(--mu-cream-l), var(--mu-cream-m) 85%); box-shadow: inset 0 0 0 2px var(--mu-gold), inset 0 -4px 0 var(--mu-gold); }
+.fi-cy .fi-ct { flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 104px; margin: 0; padding: 8px 4px; font-size: var(--mu-f-s); line-height: 1.1; text-align: center; color: var(--mu-brown); text-shadow: none; border-radius: var(--mu-r-l);
+  background: linear-gradient(var(--mu-white), var(--mu-panel1)); box-shadow: inset 0 0 0 2px var(--mu-edge), inset 0 -5px 0 var(--mu-edge); transition: transform 0.08s ease-out; }
+.fi-cy .fi-ct:active { transform: translateY(3px); }
 .fi-cy img { width: 64px; height: 64px; object-fit: contain; }
 .fi-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
 .fi-row img { flex: none; width: 48px; height: 48px; object-fit: contain; }
@@ -38,12 +44,36 @@
 .fi-more .mu-rb-robot, .fi-more .mu-rb-album, .fi-more .mu-rb-missions, .fi-more .mu-rb-pass, .fi-more .mu-rb-shop,
 .fi-fold .mu-rb-bell, .fi-fold .mu-rb-season, .fi-fold .mu-rb-team, .fi-no-feed .wo-feed, .fi-no-season .wo-lg { display: none !important; }
 </style>
+<link rel="stylesheet" href="skin190.css">
 </head>
 <body class="mu-s-map">
+<script>
+/* 1.9.0: the picture the city left when it was closed (core.js keepPic: page cache 'tz-city', its facts in tz_city_pic) is on the
+   screen before any script of the city runs. Only the same player's, of the same city, screen, number of blocks and time of day */
+(function () {
+  'use strict';
+  var K = window.TzKept = { v: 3, img: null, ready: false, on: null, cam: null, hour: function (h) { return h >= 21 || h < 7 ? 'n' : h >= 18 || h < 9 ? 'g' : 'd'; } };
+  K.count = function (sv) { var o = (sv.own || {})[sv.city] || {}, n = 0; for (var i in o) if (o[i] && o[i].on) n++; return n; };
+  try {
+    var k = JSON.parse(localStorage.getItem('tz_city_pic')), sv = JSON.parse(localStorage.getItem('tz_city2')), B = window.parent !== window ? window.parent.TzCity : null;
+    if (!k || !sv || !window.caches || k.v !== K.v || k.c !== sv.city || k.pid !== sv.pid || k.n !== K.count(sv) || k.w !== window.innerWidth || k.h !== window.innerHeight || k.t !== K.hour(new Date().getHours())) return;
+    if (B && (B.link || (B.cfg && B.cfg('city.map.kept', true) === false))) return;
+    var e = B && B.entry ? B.entry() : null;
+    if (e && e.go) return;   /* the picture of Inicio grows into the city: it is the opening */
+    var im = K.img = new Image();
+    im.id = 'kept'; im.alt = ''; im.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:0';
+    window.caches.open('tz-city').then(function (c) { return c.match('/tz-city-kept'); }).then(function (r) { return r ? r.blob() : null; }).then(function (b) {
+      if (!b || !K.img) return null;
+      im.src = URL.createObjectURL(b);
+      return im.decode().then(function () { if (!K.img) return; K.ready = true; K.cam = k.cam; document.body.insertBefore(im, document.body.firstChild); if (K.on) K.on(); });
+    }).catch(function () { K.img = null; });   /* no picture: the city opens as it always did */
+  } catch (x) { K.img = null; }
+})();
+</script>
 <canvas id="v"></canvas>
 <div id="ui" class="mu-ui">
 <button id="top" class="mu-p mu-top mu-onmap" type="button"></button>
-<button id="x" class="mu-p mu-x" type="button" aria-label="Salir">✕</button>
+<button id="x" class="mu-p mu-x" type="button" aria-label="Salir"></button>
 <div id="msg" class="mu-p mu-msg mu-onmap"></div>
 <div id="rules" class="mu-p mu-rules mu-onmap"></div>
 <div id="bot" class="mu-p mu-bot mu-onmap"><button id="rob" class="mu-btn" type="button"></button><button id="go" class="mu-btn mu-go" type="button"></button></div>
@@ -55,7 +85,12 @@
 <div id="c" class="mu-osm mu-onmap">© OpenStreetMap</div>
 <div id="load" class="mu-load" aria-hidden="true"><img src="art/hero/day.webp" alt="" width="132" height="130"><i></i><b></b></div>
 </div>
+<script src="../game/fingers.js"></script>
+<script src="../game/ends.js"></script>
+<script src="../game/alive.js"></script>
+<script src="houses.js"></script>
 <script src="core.js"></script>
+<script src="panel.js"></script>
 <script src="rules.js"></script>
 <script src="duel.js"></script>
 <script src="robot.js"></script>
@@ -63,18 +98,41 @@
 <script src="world.js"></script>
 <script src="meta.js"></script>
 <script src="look.js"></script>
+<script src="../game/facades.js"></script>
+<script src="../game/roofs.js"></script>
+<script src="scape.js"></script>
+<script src="../game/shopfronts.js"></script>
+<script src="shops.js"></script>
 <script src="first.js"></script>
 <script src="cities.js"></script>
 <script src="towns.js"></script>
 <script src="money.js"></script>
+<script src="../game/fiestas.js"></script>
 <script src="calendar.js"></script>
 <script src="share.js"></script>
 <script src="gift.js"></script>
 <script src="giant.js"></script>
 <script src="sounds.js"></script>
+<script src="clock.js"></script>
+<script src="ambience.js"></script>
 <script src="music.js"></script>
-<script src="gl.js"></script>
+<script src="net.js"></script>
+<script src="entry.js"></script>
 <script src="fx.js"></script>
 <script src="props.js"></script>
+<script src="tower.js"></script>
+<script src="../game/square.js"></script>
+<script src="square.js"></script>
+<script src="light/sky.js"></script>
+<script src="light/face.js"></script>
+<script src="light/city.js"></script>
+<script src="light/engine.js"></script>
+<script src="light/walk.js"></script>
+<script src="light/life.js"></script>
+<script src="light/tower.js"></script>
+<script src="light/era.js"></script>
+<script src="light/square.js"></script>
+<script src="light/roofs.js"></script>
+<script src="light/era-sound.js"></script>
 </body>
 </html>

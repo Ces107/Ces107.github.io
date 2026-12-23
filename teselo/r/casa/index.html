@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#58b0ea">
+<title>Alguien ha hecho una casa en tu calle</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cesio.es/teselo/r/casa/">
+<meta property="og:site_name" content="Teselo">
+<meta property="og:title" content="Alguien ha hecho una casa en tu calle">
+<meta property="og:description" content="Ábrelo para verla.">
+<meta property="og:image" content="https://cesio.es/teselo/r/casa/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<base href="../../ciudad/">
+<link rel="icon" href="../icon-192.png">
+<style>
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: #58b0ea; }
+#scene { position: fixed; inset: 0; background: linear-gradient(#58b0ea, #dff3fb 55%, #f3ead4); }
+.night #scene { background: linear-gradient(#111a40, #45569a 55%, #39456f); }
+.gold #scene { background: linear-gradient(#7f8fd0, #ffcf9a 55%, #e9cfa6); }
+#hello { position: absolute; top: 24%; right: 26px; left: 26px; margin: 0 auto; max-width: 420px; color: #3b2413; font: 400 clamp(24px, 7.4vw, 34px)/1.15 "GK Fredoka", system-ui, sans-serif; text-align: center; text-wrap: balance; transition: opacity .4s ease-out; }
+.night #hello { color: #fff6e0; }
+#hello.off { opacity: 0; }
+</style>
+<script>
+(function (d) {
+  var n = (navigator.language || 'es').toLowerCase().slice(0, 2), l = n === 'es' || n === 'pt' ? n : 'en', h = new Date().getHours();
+  window.GIFT_LANG = l; window.TZ_MUNDO = 'app/';
+  window.GamekitArt = { pic: function (g, k) { return 'art/map/' + k + '.webp'; } };
+  d.documentElement.lang = l;
+  d.documentElement.className = h >= 21 || h < 7 ? 'night' : h < 9 || h >= 18 ? 'gold' : '';
+  // the map is asked for before the rest has loaded (casa.js reads the whole link and checks it)
+  var A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', t = location.hash.slice(1), b = '', i, c = '';
+  if (!/^[\w-]{10,90}$/.test(t)) return;
+  for (i = 0; i < 18; i++) b += (64 + A.indexOf(t.charAt(i) || 'A')).toString(2).slice(1);
+  function at(a, k) { return parseInt(b.slice(a, a + k), 2); }
+  if (b.slice(0, 6) === '000100') {
+    for (i = 0; i <= at(6, 4); i++) c += String.fromCharCode(97 + at(10 + i * 5, 5));
+    if (/^[a-z]+$/.test(c)) ['.js', '.g.js'].forEach(function (x) { var e = d.createElement('link'); e.rel = 'preload'; e.as = 'script'; e.href = 'app/city/' + c + x; d.head.appendChild(e); });
+  }
+})(document);
+</script>
+<link rel="stylesheet" href="font.css?v=e7d19b5d">
+<link rel="stylesheet" href="game/gift-scene.css?v=e7d19b5d">
+<link rel="stylesheet" href="casa.css?v=e7d19b5d">
+<script defer src="game/ends.js?v=e7d19b5d"></script>
+<script defer src="app/houses.js?v=e7d19b5d"></script>
+<script defer src="game/city-names.js?v=e7d19b5d"></script>
+<script defer src="game/facades.js?v=e7d19b5d"></script>
+<script defer src="game/street.js?v=e7d19b5d"></script>
+<script defer src="game/street-scene.js?v=e7d19b5d"></script>
+<script defer src="game/gift-scene.js?v=e7d19b5d"></script>
+<script defer src="casa.js?v=e7d19b5d"></script>
+</head>
+<body>
+<main id="scene"><p id="hello">Alguien ha hecho una casa en tu calle</p></main>
+<noscript><p style="position:fixed;bottom:24px;left:24px;right:24px;text-align:center;font:20px system-ui"><a href="../">Teselo</a></p></noscript>
+<script>document.getElementById('hello').textContent = { es: 'Alguien ha hecho una casa en tu calle', en: 'Someone has made a house on your street', pt: 'Alguém fez uma casa na sua rua' }[window.GIFT_LANG];</script>
+</body>
+</html>

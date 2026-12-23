@@ -115,6 +115,7 @@
     if (!IMG[g]) {
       IMG[g] = new Image();
       IMG[g].decoding = 'async';
+      IMG[g].onload = () => { if (M.duel && M.duel.G) { M.kick(); } };   // a duel at rest is drawn once more
       IMG[g].src = src(g);
     }
     const im = IMG[g];
@@ -129,8 +130,9 @@
     el.innerHTML = '<i>' + T('Hoy en', THE.has(M.cc) ? 'Today in the' : 'Today in') + ' ' + M.esc(cname()) + '</i>' + shown().map((x) => '<i class="du-chip">' + imgTag(x, 'du-gi') + GENES[x][0] + '</i>').join('');
   }
   function explain() {
-    M.sheet('<h2>' + T('Hoy en', THE.has(M.cc) ? 'Today in the' : 'Today in') + ' ' + M.esc(cname()) + '</h2>' + shown().map((x) => '<p class="du-rule">' + imgTag(x, 'du-gb') + '<b>' + GENES[x][0] + '</b>' + (wxWord(x) ? ' <small>' + M.esc(wxWord(x)) + '</small>' : '') + '<br>' + GENES[x][1] + '</p>').join('') +
-      '<p>' + T('Mañana habrá otras reglas.', 'Tomorrow there are other rules.', 'Amanhã haverá outras regras.') + '</p>', [[T('Vale', 'OK'), '']]);
+    const row = (x) => '<li>' + imgTag(x, 'du-gb') + '<p><b>' + GENES[x][0] + '</b>' + GENES[x][1] + (wxWord(x) ? '<small>' + M.esc(wxWord(x)) + '</small>' : '') + '</p></li>';
+    M.sheet('<h2 class="du-won"><span>' + T('Hoy en', THE.has(M.cc) ? 'Today in the' : 'Today in') + ' ' + M.esc(cname()) + '</span></h2><ul class="du-rules">' + shown().map(row).join('') + '</ul>' +
+      '<p class="du-small">' + T('Mañana habrá otras reglas', 'Tomorrow there are other rules', 'Amanhã haverá outras regras') + '</p>', [[T('Vale', 'OK'), 'g']], { cls: 'du-end' });
   }
   // a landmark block plays with one rule more: the first of this list (from a seed) that is not on already
   const EXTRA = ['ice', 'fog', 'wind', 'golden', 'gold', 'surround', 'mirror', 'double', 'lines', 'steal'];

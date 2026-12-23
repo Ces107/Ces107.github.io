@@ -63,6 +63,7 @@
     s.async = true;
     s.onload = decodeSoon;
     s.onerror = () => { packAsked = false; };   // offline cache miss: the game's cues stand in
+    window.TzEnds.clock(20000, s.onerror);
     document.head.appendChild(s);
   }
   function bytes(b64) {

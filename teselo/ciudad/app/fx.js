@@ -4,9 +4,8 @@
  * and flies back to its place showing the new owner's colour on its other face, floor by floor, the building squashing
  * and stretching as each floor lands. A new floor drops onto the roof as a ring of tiles; a bomb in the duel throws the
  * squares it clears as debris.
- * One solver for both backends (metres, h up, fixed step 1/60, typed arrays, nothing allocated per frame):
- *   2D: the canvas map; each tile's 4 corners projected like core's P, the rebuilt building drawn in its depth slot
- *   3D: S14's three.js scene (M.gl), one InstancedMesh of tiles (see gl3d below)
+ * Metres, h up, fixed step 1/60, typed arrays, nothing allocated per frame: each tile's 4 corners projected like core's P, the
+ * rebuilt building drawn in its depth slot. Painted map only: in the city in real light (light/) the houses grow with their shadow.
  * Off: HQ city.fx = false, prefers-reduced-motion, a phone under 40 fps (core's own rise plays instead).
  * Public: M.fx.{capture(k, done) -> bool, lost(k), floor(k), bomb(x, y, w, col), demo(kind), busy(), stats(), cfg} */
 (function () {
@@ -20,7 +19,6 @@
   const CFG = {
     on: true,
     tiles: 300,     // 2D tiles for one capture
-    tiles3d: 600,   // 3D tiles for one capture
     shatter: 1050,  // ms of physics before the tiles fly home
     fly: 520,       // ms of one tile's flight home
     gap: 110,       // ms between two floors landing, at most
@@ -150,12 +148,6 @@
 
   // the colour core draws a building with (st = the block's style of this frame)
   const colourOf = (b, col, mine, base) => col || (mine && b.c) || base || '#dcd5c7';
-  // 3D lights the hour itself: the colours before look.js tints them (b.c0 = a tile's own colour, grey = the free cream)
-  function raw3(b, col, mine, k) {
-    if (typeof col === 'string' && col.charAt(0) === '#') return col;
-    if (mine) return b.c0 || b.c || '#86a8d8';
-    return k.lm ? '#ecc77e' : '#dcd5c7';
-  }
   function palIdx(e, col) {
     let i = e.pal.indexOf(col);
     if (i < 0 && e.pal.length < 32) { e.pal.push(col); i = e.pal.length - 1; }
@@ -307,14 +299,14 @@
     if (!e || !k || !M.C) return false;
     if (!active()) top = 0;
     const room = N - top;
-    const budget = Math.min(room, Math.round((is3d() ? CFG.tiles3d : CFG.tiles) * scale));
+    const budget = Math.min(room, Math.round(CFG.tiles * scale));
     if (budget < 40) return false;
     reset(e);
     const bl = prepBlock(e, k);
     if (!bl) { e.on = false; return false; }
     const st = M.blockStyle(k), h1 = Math.max(0.12, Number(st.h) || 1), h0 = Math.max(0.12, Number(old.h) || 0.22);
     bl.forEach((b) => { e.H1.push(Math.max(2.4, (b.h || 8) * h1)); e.H0.push(Math.max(1.2, (b.h || 8) * h0)); });
-    const s = tileSize(bl, e.H1, budget, true), d3 = is3d();
+    const s = tileSize(bl, e.H1, budget, true);
     e.kind = kind; e.k = k; e.t0 = performance.now(); e.a = top; e.cap = budget; e.done = done || null;
     let end = 0;
     bl.forEach((b, q) => {
@@ -323,8 +315,8 @@
       e.gap.push(Math.min(CFG.gap, CFG.stack / (R + 1)));
       e.T0.push(CFG.shatter + CFG.fly * 0.85 + Math.min(1, d) * CFG.spread);
       end = Math.max(end, e.T0[q] + R * e.gap[q]);
-      SLOT.c0 = palIdx(e, d3 ? raw3(b, old.raw, old.mine, k) : colourOf(b, old.col, old.mine, old.base));
-      SLOT.c1 = palIdx(e, d3 ? raw3(b, hookCol[k.i], hookMine[k.i], k) : colourOf(b, st.col, st.mine, st.base));
+      SLOT.c0 = palIdx(e, colourOf(b, old.col, old.mine, old.base));
+      SLOT.c1 = palIdx(e, colourOf(b, st.col, st.mine, st.base));
       SLOT.q = q;
       walls(e, q, b, s);
       roof(e, q, b, s);
@@ -336,7 +328,6 @@
     top += e.n;
     e.hide = true;
     setHide(k, 1);
-    if (is3d()) gl3d.begin(e);
     M.kick();
     return true;
   }
@@ -365,7 +356,6 @@
     e.end = 1150;
     shades(e);
     top += e.n;
-    if (is3d()) gl3d.begin(e);
     M.kick();
     return true;
   }
@@ -388,7 +378,6 @@
     e.on = false;
     for (let i = e.a; i < e.a + e.n; i++) ST[i] = OFF;
     if (e.hide && e.k) setHide(e.k, 0);
-    if (is3d()) gl3d.end(e);
     const d = e.done;
     e.done = null; e.k = null; e.q = null;
     if (d) { try { d(); } catch (x) { M.report('fx done', x); } }
@@ -396,8 +385,6 @@
   }
   function setHide(k, v) {
     if (k.i < NK) hide[k.i] = v;
-    if (!M.gl || typeof M.gl.hideBlock !== 'function') return;
-    try { M.gl.hideBlock(k, !!v); } catch (x) { M.report('gl.hideBlock', x); }
   }
 
   /* ================================================================ per frame =========================== */
@@ -437,13 +424,13 @@
     for (let k = 0; k < steps; k++) stepTile(i, DT);
   }
   // in 3D the tiles at their places are the rebuilt building until the end; in 2D the drawn floor takes them
-  function advance(e, t, steps, d3) {
+  function advance(e, t, steps) {
     for (let i = e.a; i < e.a + e.n; i++) {
       const s = ST[i];
       if (s === PHYS) physics(i, t, steps);
       else if (s === FLY) flight(i, t);
       else if (s === DROP) drop(i, t);
-      else if (s === HOLD && t >= TL[i] && !d3) ST[i] = OFF;
+      else if (s === HOLD && t >= TL[i]) ST[i] = OFF;
     }
   }
   // fixed step: the physics runs at 60 Hz whatever the frame rate (at most 4 steps a frame)
@@ -567,7 +554,7 @@
     for (const e of EF) if (e.on && e.k === k) return e;
     return null;
   }
-  underLayer.own3d = true;   // gl.js: not a ground mark
+  underLayer.own3d = true;   // not a mark on the ground (core.js, light/engine.js)
   let frameT = 0;
   function wrapBld() {
     const base = M.bldAfter;
@@ -575,7 +562,7 @@
       const i = b && b.k ? b.k.i : -1;
       if (i >= 0 && i < NK && hide[i]) {
         const e = effectOf(b.k), q = e && e.q ? e.q.get(b) : undefined;
-        if (e && q !== undefined && !is3d()) prism(g, e, q, b, frameT - e.t0);
+        if (e && q !== undefined) prism(g, e, q, b, frameT - e.t0);
         return;
       }
       if (base) base(g, b, s, t);
@@ -595,38 +582,32 @@
     samples++;
     if (samples > 30 && ema > 1000 / CFG.minFps) slowTill = now + 60000;    // under 40 fps: no effects for a minute
   }
-  // under the buildings, before core draws them: this frame's clock and camera for the rebuilt buildings (bldAfter);
-  // in 3D the whole update runs here, so gl.js renders this frame's tiles (its map layer draws the scene)
+  // under the buildings, before core draws them: this frame's clock and camera for the rebuilt buildings (bldAfter)
   function underLayer(g, now) {
     if (!active()) { lastStep = 0; return false; }
     frameT = now;
-    if (is3d()) {
-      redraw3();
-      return update(g, now, true);
-    }
     camera();
     return true;
   }
   // the map layer: physics + 2D tiles (the rebuilt buildings are drawn by the bldAfter wrapper)
   function mapLayer(g, now) {
-    if (!active() || is3d()) return false;
-    if (glBlind()) {
+    if (!active()) return false;
+    if (inLight()) {
       for (const e of EF) if (e.on) finish(e);
       return false;
     }
-    return update(g, now, false);
+    return update(g, now);
   }
-  function update(g, now, d3) {
+  function update(g, now) {
     const c0 = performance.now(), n = steps(now);
     frameT = now;
-    if (!d3) camera();
+    camera();
     for (const e of EF) {
       if (!e.on) continue;
       const t = now - e.t0;
-      if (t >= e.end || (slowFrames > 20 && e.kind !== 'floor') || glBlind()) { finish(e); continue; }
-      advance(e, t, n, d3);
-      if (d3) gl3d.draw(e, t);
-      else drawTiles(g, e);
+      if (t >= e.end || (slowFrames > 20 && e.kind !== 'floor') || inLight()) { finish(e); continue; }
+      advance(e, t, n);
+      drawTiles(g, e);
     }
     slowFrames = ema > 34 ? slowFrames + 1 : 0;                              // under 30 fps mid-effect: end it now
     const d = performance.now() - c0;
@@ -705,131 +686,11 @@
     }
   }
 
-  /* ================================================================ 3D (S14's three.js scene) =========== *
-   * Expected from gl.js: M.gl = {on, three (THREE), scene, camera, v3(x, y, h, out Vector3) world metres -> scene},
-   * optional hideBlock(k, bool). Tiles = one InstancedMesh (unit box), matrices from the solver, colour per face turned
-   * to the viewer. The rebuilt building is the tiles themselves until the effect ends (then gl.js shows the block). */
-  const is3d = () => !!(M.gl && M.gl.on && M.gl.three && M.gl.scene && M.gl.camera);
-  // world metres -> scene: gl.js's own v3 if it has one, else its geometry's mapping (x, h, y)
-  function v3(x, y, h, out) {
-    if (typeof M.gl.v3 === 'function') return M.gl.v3(x, y, h, out);
-    return out.set(x, h, y);
-  }
-  // gl.js draws a frame only when something changed: the tiles did (their shadows too)
-  function redraw3() { if (M.gl && M.gl.touch) M.gl.touch(true); }
-  const gl3d = {
-    mesh: null, mat: null, cols: null, up: { value: 0 }, L: new Float32Array(12), det: 1,
-    ensure() {
-      if (this.mesh && this.mesh.parent === M.gl.scene) return this.mesh;   // a new scene (lost context, 3D off and on): a new mesh
-      const T = M.gl.three, geo = new T.BoxGeometry(1, 1, 0.14);
-      this.mat = new T.MeshLambertMaterial({ vertexColors: false });
-      // after dark the tiles keep some light of their own, as the player's blocks do: the capture reads at night too
-      const up = this.up;
-      this.mat.onBeforeCompile = (sh) => {
-        sh.uniforms.uUp = up;
-        sh.fragmentShader = 'uniform float uUp;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uUp;');
-      };
-      this.mesh = new T.InstancedMesh(geo, this.mat, N);
-      this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      this.mesh.frustumCulled = false;
-      this.mesh.castShadow = true;                                      // the tiles' shadows fall on the street with the city's
-      this.mesh.count = 0;
-      this.cols = [];
-      for (let i = 0; i < N; i++) this.mesh.setColorAt(i, new T.Color(1, 1, 1));
-      M.gl.scene.add(this.mesh);
-      this.basis();
-      return this.mesh;
-    },
-    // world metres -> scene units: a linear map L (+ origin) read from gl.js's own v3()
-    basis() {
-      const T = M.gl.three, v = new T.Vector3(), o = new T.Vector3(), L = this.L;
-      v3(0, 0, 0, o);
-      [[1, 0, 0], [0, 1, 0], [0, 0, 1]].forEach((u, c) => {
-        v3(u[0], u[1], u[2], v);
-        L[c * 3] = v.x - o.x; L[c * 3 + 1] = v.y - o.y; L[c * 3 + 2] = v.z - o.z;
-      });
-      L[9] = o.x; L[10] = o.y; L[11] = o.z;
-      const det = L[0] * (L[4] * L[8] - L[7] * L[5]) - L[3] * (L[1] * L[8] - L[7] * L[2]) + L[6] * (L[1] * L[5] - L[4] * L[2]);
-      this.det = det < 0 ? -1 : 1;                                        // a mirror map: flip the thin axis (the box is symmetric)
-    },
-    begin(e) {
-      try {
-        const T = M.gl.three, m = this.ensure();
-        e.c3 = e.pal.map((c) => new T.Color(c));
-        m.count = Math.max(m.count, e.a + e.n);
-      } catch (x) { M.report('fx 3d', x); }
-    },
-    end() {
-      if (this.mesh && !active()) this.mesh.count = 0;
-      redraw3();
-    },
-    draw(e, t) {
-      if (!this.mesh) return;
-      try { this.fill(e, t); } catch (x) { M.report('fx 3d', x); }
-    },
-    fill(e, t) {
-      const th = M.look && M.look.th;
-      this.up.value = th && typeof th.d === 'number' ? 0.55 * (1 - th.d) : 0;
-      const m = this.mesh, el = m.instanceMatrix.array, cam = M.gl.camera, cp = cam && cam.position;
-      for (let i = e.a; i < e.a + e.n; i++) {
-        const o = i * 16;
-        if (ST[i] === OFF) { el.fill(0, o, o + 16); continue; }
-        axes(QX, i * 4);
-        place3(e, i, t);
-        this.col(m, e, i, cp);
-        this.put(el, o, i);
-      }
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    },
-    // the instance matrix: the tile's axes times its size (12 % grout), at P3 (the squashed place once its floor stands)
-    put(el, o, i) {
-      const L = this.L;
-      col3(el, o, L, AX, 1.76 * HX[i]);
-      col3(el, o + 4, L, AY, 1.76 * HY[i]);
-      col3(el, o + 8, L, AZ, this.det * Math.min(0.5, Math.min(HX[i], HY[i]) * 0.3));
-      el[o + 12] = L[9] + L[0] * P3[0] + L[3] * P3[1] + L[6] * P3[2];
-      el[o + 13] = L[10] + L[1] * P3[0] + L[4] * P3[1] + L[7] * P3[2];
-      el[o + 14] = L[11] + L[2] * P3[0] + L[5] * P3[1] + L[8] * P3[2];
-      el[o + 15] = 1;
-    },
-    // the face the camera sees: front = the old colour, back = the new one
-    col(m, e, i, cp) {
-      const L = this.L;
-      let f = 1;
-      if (cp) {
-        const wx = L[9] + L[0] * P3[0] + L[3] * P3[1] + L[6] * P3[2], wy = L[10] + L[1] * P3[0] + L[4] * P3[1] + L[7] * P3[2], wz = L[11] + L[2] * P3[0] + L[5] * P3[1] + L[8] * P3[2];
-        const nx = L[0] * AZ[0] + L[3] * AZ[1] + L[6] * AZ[2], ny = L[1] * AZ[0] + L[4] * AZ[1] + L[7] * AZ[2], nz = L[2] * AZ[0] + L[5] * AZ[1] + L[8] * AZ[2];
-        f = nx * (cp.x - wx) + ny * (cp.y - wy) + nz * (cp.z - wz);
-      }
-      const c = e.c3[f >= 0 ? C0[i] : C1[i]];
-      if (c && m.instanceColor) m.setColorAt(i, c);
-    },
-  };
-  // where tile i is drawn: its place, or in 3D (the tiles are the rebuilt building) squashed with its building's stack
-  const P3 = new Float32Array(3);
-  function place3(e, i, t) {
-    const p = i * 3;
-    P3[0] = PX[p]; P3[1] = PX[p + 1]; P3[2] = PX[p + 2];
-    if (ST[i] !== HOLD || t < TL[i] || e.kind === 'floor') return;
-    const b = e.bl[BI[i]], sq = stack(e, BI[i], t), wide = 1 / Math.sqrt(sq.k);
-    if (!b) return;
-    P3[0] = b.m[0] + (PX[p] - b.m[0]) * wide; P3[1] = b.m[1] + (PX[p + 1] - b.m[1]) * wide; P3[2] = PX[p + 2] * sq.k;
-  }
-  // one column of the instance matrix: the scene image of a world axis, times its length
-  function col3(el, o, L, a, len) {
-    el[o] = (L[0] * a[0] + L[3] * a[1] + L[6] * a[2]) * len;
-    el[o + 1] = (L[1] * a[0] + L[4] * a[1] + L[7] * a[2]) * len;
-    el[o + 2] = (L[2] * a[0] + L[5] * a[1] + L[8] * a[2]) * len;
-    el[o + 3] = 0;
-  }
-
   /* ================================================================ triggers ============================= */
-  // the 3D city on but its scene not exposed (or gone): no 2D tiles over the GL canvas, the effect is skipped
-  const glBlind = () => !!(M.gl && M.gl.on) && !is3d();
-  const on = () => CFG.on && !reduce && !slow() && !!M.C && !glBlind();
+  // the city in real light: no painted tiles over it, the block rises there with its shadow
+  const inLight = () => !!(M.light && M.light.on);
+  const on = () => CFG.on && !reduce && !slow() && !!M.C && !inLight();
   function onScreen(k) {
-    if (is3d()) return true;
     const cam = M.cam, x = (k.x0 + k.x1) / 2, y = (k.y0 + k.y1) / 2;
     camera();
     const X = sx(x, y), Y = sy(x, y, 0), pad = 60 + Math.hypot(k.x1 - k.x0, k.y1 - k.y0) * cam.z;
@@ -840,13 +701,13 @@
   let snap = null;
   function snapshot(k) {
     const r = k && k.i < NK ? refs[k.i] : null;
-    snap = r ? { i: k.i, city: M.sv && M.sv.city, col: r.col, raw: hookCol[k.i], mine: !!r.mine, base: r.base, h: r.h, at: Date.now() } : null;
+    snap = r ? { i: k.i, city: M.sv && M.sv.city, col: r.col, mine: !!r.mine, base: r.base, h: r.h, at: Date.now() } : null;
   }
   function before(k) {
     const fresh = snap && snap.i === k.i && snap.city === (M.sv && M.sv.city) && Date.now() - snap.at < 20 * 60000;
     if (fresh) return snap;
     const r = refs[k.i];
-    return { col: null, raw: null, mine: false, base: (r && r.base) || '#dcd5c7', h: 0.22 };
+    return { col: null, mine: false, base: (r && r.base) || '#dcd5c7', h: 0.22 };
   }
   // core's capture (M.riseBlock) -> the shatter and the rebuild; false = core's own rise plays
   FX.capture = function (k, done) {
@@ -857,7 +718,7 @@
     if (!k || !on() || !onMap() || effectOf(k) || !onScreen(k)) return false;
     const i = k.i;
     const col = hookMine[i] ? null : hookCol[i];
-    return startShatter('lost', k, { col, raw: col, mine: !!hookMine[i] || !col, base: null, h: hookH[i] || 1 }, null);
+    return startShatter('lost', k, { col, mine: !!hookMine[i] || !col, base: null, h: hookH[i] || 1 }, null);
   };
   // a floor built: wait one frame so the block's new height is known, then drop the ring
   const pendFloor = { i: -1, h0: 0, at: 0 };
@@ -890,7 +751,7 @@
     for (const e of EF) if (e.on) left = Math.max(left, e.end - (now - e.t0));
     return Math.max(0, Math.round(left));
   };
-  FX.stats = () => ({ fps: Math.round(1000 / ema), ms: Math.round(cost * 100) / 100, scale: Math.round(scale * 100) / 100, slow: slow(), tiles: EF.reduce((n, e) => n + (e.on ? e.n : 0), 0), d3: is3d() });
+  FX.stats = () => ({ fps: Math.round(1000 / ema), ms: Math.round(cost * 100) / 100, scale: Math.round(scale * 100) / 100, slow: slow(), tiles: EF.reduce((n, e) => n + (e.on ? e.n : 0), 0) });
   // for the node check (coord/v140/tools/s16-fx-check.cjs): the lowest tile centre in flight or on the street
   FX._probe = () => {
     let minZ = 1e9;
@@ -931,7 +792,6 @@
     try {
       CFG.on = M.B.cfg('city.fx', true) !== false;
       CFG.tiles = Math.max(60, Math.min(N, Math.trunc(Number(M.B.cfg('city.fxTiles', CFG.tiles)) || CFG.tiles)));
-      CFG.tiles3d = Math.max(60, Math.min(N, Math.trunc(Number(M.B.cfg('city.fxTiles3d', CFG.tiles3d)) || CFG.tiles3d)));
     } catch (x) { M.report('fx cfg', x); }
   }
   function wrapRise() {
