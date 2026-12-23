@@ -193,7 +193,7 @@
   // the defender's in the night war: its seat (the attacker has the last word), each point of its floors' def, the «guard»
   // chip. The squares of a head start alone win nothing (whoever completes their line has them), so «first» thinks more too
   const SEAT_TACT = 0.06, DEF_TACT = 0.05, GUARD_TACT = 0.06;
-  const GREY_EDGE = 0.65;   // the machine on a free block (city_world.py GREY; what b.edge means: simRun)
+  const GREY_BOT = { lvl: 3, edge: 0.65, second: 1 };   // the machine on a free block (city_world.py GREY; what they mean: smDefTact, smSecond)
   // r: omitted = my robot; an opp object or a snapshot {lvl, chips} otherwise. -> 0-1
   function tact(r) {
     r = r || { lvl: lvl(), chips: st.chips };
@@ -790,6 +790,15 @@
     const t = b.edge ? tact(a) + EDGE_TACT * (1 - b.edge) : tact(b) + SEAT_TACT;
     return Math.min(1, t + DEF_TACT * smDef(b) + ((b.chips || []).includes('guard') ? GUARD_TACT : 0));
   }
+  // b.second (only the machine on a free block): the chance that it places a second piece in a round. From level 6 on it
+  // already thinks in every move, so this is its answer to the attacker's chips: by his level, for each point they are worth
+  // (the thinking they add, and SECOND_FAST for the piece more of «fast»). city_sim.py second_chance
+  const SECOND = [0, 0, 0, 0, 0, 0.11, 0.53, 0.78, 1.08, 1.4], SECOND_FAST = 0.08;
+  function smSecond(b, a) {
+    if (!b.second) return 0;
+    const k = Math.max(1, Math.min(10, int(a.lvl, 1))) - 1;
+    return Math.min(1, SECOND[k] * (tact(a) - TACT[k] + ((a.chips || []).includes('fast') ? SECOND_FAST : 0)));
+  }
   // squares a robot has placed before the first round: the block's floors (def, 0-6) and the «guard» chip when it defends,
   // the «first» chip in either seat
   function smHeadStart(r, defends) {
@@ -857,7 +866,7 @@
     // at: the replay's time in tenths; late: the golden end; skip: turns side 2 loses; togo: pieces it still places in this turn
     const b = { rnd, on, cells, n: cells.length, at: 0, late: false, log: null, bank: [0, 0, 0], shown: [0, 0, 0], pmin,
       pmax: Math.max(pmin, Math.min(6, int(rule.max, 4))), nhand: Math.max(1, Math.min(5, int(rule.hand, 3))),
-      skip: 0, togo: 0, gust: false, left: SM.ROUNDS, sizes: [] };
+      skip: 0, togo: 0, second: 0, gust: false, left: SM.ROUNDS, sizes: [] };
     for (const g of ['steal', 'surround', 'bomb', 'grow', 'lines', 'golden', 'wind', 'mirror', 'double']) b['g_' + g] = on.includes(g);
     smGrid(b, cells);
     smLines(b, cells);
@@ -1242,7 +1251,7 @@
   function smTurnB(b, sides, r) {
     if (b.skip) { b.skip--; return; }
     b.gust = b.g_wind && (r + 1) % 3 === 0;
-    for (b.togo = 1; b.togo && b.free; b.togo--) if (!smMirror(b, sides[1], r) && !smPlay(b, sides[1], sides[0])) return;
+    for (b.togo = b.second && b.rnd() < b.second ? 2 : 1; b.togo && b.free; b.togo--) if (!smMirror(b, sides[1], r) && !smPlay(b, sides[1], sides[0])) return;
   }
   // round r (from 0): side 2 places, then side 1; -> false when no square is left: the fight is over
   function smRound(b, sides, r) {
@@ -1280,6 +1289,7 @@
     const sides = [smSide(a, bd.on, bd.nhand), smSide(b, bd.on, bd.nhand)];
     sides[1].who = 2;
     sides[1].tact = smDefTact(b, a);
+    bd.second = smSecond(b, a);
     smHead(bd, 2, smHeadStart(b, true));
     smHead(bd, 1, smHeadStart(a, false));
     for (const sd of sides) for (let h = 0; h < sd.hand.length; h++) sd.hand[h] = smDeal(bd, sd);
@@ -1633,7 +1643,7 @@
     const ks = M.play || [];
     if (!ks.length) return;
     const k = ks[Math.floor(Math.random() * ks.length)], seed = 'spar' + Date.now(), rv = rival();
-    const r = sim(k.cells, today(), me(), rv ? rv.robot : { lvl: 3, edge: GREY_EDGE }, seed, true);
+    const r = sim(k.cells, today(), me(), rv ? rv.robot : GREY_BOT, seed, true);
     const b = rv ? { nick: T('El robot de ', "Robot of ") + rv.nick, color: rv.color, face: face(rv.robot) } : { nick: T('Robot gris', 'Grey robot', 'Robô cinza'), color: '#8d887a' };
     replay({ cells: k.cells, log: r.log, gold: r.gold, score: [r.a, r.b], title: (k.names && k.names[0]) || T('Manzana ', 'Block ') + (k.i + 1),
       a: { nick: T('Tu robot', 'Your robot'), color: '#3f8fc9', face: face() }, b, back: page });

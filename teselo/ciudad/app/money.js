@@ -37,7 +37,7 @@
   };
 
   // ---------- state: sv.money ----------
-  const DEF = () => ({ v: 1, d0: '', ia: 0, oa: 0, short1: 0, day: null, cfg: {}, ev: null, last: null, paid: [], srv: {}, bq: null, al: {} });
+  const DEF = () => ({ v: 1, d0: '', ia: 0, oa: 0, short1: 0, day: null, cfg: {}, ev: null, last: null, paid: [], srv: {}, bq: null, al: {}, cut: [] });
   function S() {
     const sv = M.sv;
     if (!sv.money || typeof sv.money !== 'object') sv.money = {};
@@ -203,7 +203,24 @@
     if (!B || !rwOk('rescue') || (Number(cont) || 0) >= cfg.rw.rescues) return false;
     return !adsInfo().instant || dayN('rescue') < cfg.rw.rescuesFree;
   }
-  function rewarded(place, cb) {
+  // what a video of the city pays if the app dies under it (ui.js City.rewarded): n = coins, paid at the game's next start;
+  // the rest is paid here when the city opens (payOwed). null = nothing makes sense by then: the duel or the run is gone
+  const PROMISE = {
+    city_coins: () => ({ n: cfg.rw.coinsN }),
+    city_double: () => ({ n: M.meta.last.n }),
+    city_rent: () => ({ n: M.meta.pending() }),   // the rent itself still waits in the city: this is its double
+    city_chest: () => {   // the chest was opened before the video
+      const C = M.meta.cfg, rent = M.meta.pending();
+      return { n: C.chest[(Math.max(1, M.meta.streak().n) - 1) % C.chest.length] + (rent >= C.rentMin ? rent : 0) };
+    },
+    city_boost: () => ({ t: warAt(), c: cityId() }),
+    city_tier: () => ({ t: M.meta.pass().end }),
+  };
+  function promiseOf(place, given) {
+    const p = given || (PROMISE[place] ? safe(PROMISE[place], null) : null);
+    return p ? { ...p, g: 1 } : null;
+  }
+  function rewarded(place, cb, promise) {
     const B = M.B;
     if (!B || !B.rewarded) { cb(false); return; }
     let done = false;
@@ -213,7 +230,7 @@
       track('rw', { k: place + ':' + (ok ? 'ok' : 'no') });
       cb(!!ok);
     };
-    try { B.rewarded(end, 'city_' + place); } catch (e) {
+    try { B.rewarded(end, 'city_' + place, promise); } catch (e) {
       if (M.report) M.report('money rewarded', e);
       end(false);
     }
@@ -228,7 +245,7 @@
       if (typeof f === 'function') Object.defineProperty(w, k, { value: f.bind(raw), enumerable: true, writable: true });
       else Object.defineProperty(w, k, { get: () => raw[k], enumerable: true });
     }
-    w.rewarded = (cb, place) => raw.rewarded((ok, why) => {
+    w.rewarded = (cb, place, promise) => raw.rewarded((ok, why) => {
       if (ok) {
         M.emit('city:ad', { kind: 'r' });
         if (!place || place === 'city_rescue') dayBump('rescue');
@@ -236,7 +253,7 @@
       }
       else if (why === 'nofill' || why === 'timeout') M.toast(T('Ahora no hay anuncios', 'No ads right now', 'Sem anúncios agora'), 2200);   // the game's own toast is under this frame
       if (typeof cb === 'function') cb(ok);
-    }, place);
+    }, place, promiseOf(place, promise));
     M.B = w;
   }
 
@@ -256,6 +273,7 @@
     if (lossRun >= LOSS_RUN) return 'losses';
     if (Date.now() - s.ia < cfg.inter.gap * 1000) return 'gap';
     if (!atResult && (M.scene === 'duel' || M.cur)) return 'duel';
+    if (M.giant && M.giant.up && M.giant.up()) return 'giant';   // never in the middle of its game
     return '';
   }
   // day0: the install day's slot is free for who has played day0From duels (the game's own gate, retain.js, holds that day)
@@ -325,7 +343,25 @@
   }
   // the game's own per-game hooks (S1's bridge): a city duel is a game for the ads layer's «games between interstitials»
   // floor (ads.js levelEnded), as a level is, and a won one grows the Hucha like a won level
+  const near = () => { if (ftueDone() && M.B && M.B.nearAd) safe(() => M.B.nearAd(interRules())); };   // ads load on demand: the end of this may want one
   function duelEnded(won) { const B = M.B; if (B && B.duelEnded) safe(() => B.duelEnded({ won: !!won })); }
+  // a finished stretch of play with the giant (its first steps alone, a journey begun, an arrival: giant.js) counts as a duel
+  // played for every rule above: the first day's count, the duels of the session, the gaps, the day's most. It is neither
+  // won nor lost: a run of lost duels stays as it was
+  function played() {
+    const s = S();
+    sess.duels++;
+    if (s.d0 === M.today()) s.d0n = (s.d0n || 0) + 1;
+    duelEnded(false);
+    M.saveSoon();
+  }
+  // the player leaves the giant's page after at least one of those -> Promise<shown> | null
+  function giantLeft() {
+    lastEnd = { t: Date.now(), moves: 1 };
+    const p = interSlot();
+    lastEnd = null;   // refused: nothing opens later over the map
+    return p;
+  }
 
   // ---------- the city offer sheet: the game's shop (coins, «Sin anuncios», the starter pack) + a coin ▶ ----------
   const WHY = {
@@ -437,6 +473,7 @@
   // the ▶ pays the next floor's coins and builds it (net 0 coins; the server takes the floor as any other). A build that
   // fails takes the coins back (the ad stays uncounted)
   function floorAd(k, done) {
+    const price = M.meta.cost(M.meta.floors(k) + 1);
     rewarded('floor', (ok) => {
       let built = false;
       if (ok && canFloorAd(k)) {
@@ -447,7 +484,7 @@
         else baseSpend(cost, 'rw_floor');
       }
       if (done) done(built);
-    });
+    }, { n: price });   // cut off by the app's death: the floor's price in coins
   }
   const kOf = (k) => (typeof k === 'number' && M.C && M.C.K ? M.C.K[k] : k);
   // a ready-made M.sheet button for S3's build sheet: [label, cls, fn] or null; after() reopens the sheet
@@ -500,6 +537,37 @@
       }
       if (done) done(ok);
     });
+  }
+  // the videos that were cut off by the app's death and pay something of the city's own, each once: its id is saved here
+  // with the prize, before the debt leaves the game's save
+  const CUT = () => T('Tu premio del vídeo que se cortó: ', 'Your reward from the video that was cut off: ', 'Seu prêmio do vídeo que foi interrompido: ');
+  function boostOwed(pr) {
+    if (pr.t !== warAt() || S().srv.night === pr.t) return false;   // that night's attack is over
+    dayBump('boost');
+    S().bq = { city: pr.c, t: Date.now() };
+    M.toast(CUT() + T('a las ' + warTime() + ' tu robot ataca ' + cfg.boost.tries + ' veces más', 'at ' + warTime() + ' your robot attacks ' + cfg.boost.tries + ' more times', 'às ' + warTime() + ' seu robô ataca mais ' + cfg.boost.tries + ' vezes'), 4500);
+    return true;
+  }
+  function tierOwed(pr) {
+    const p = M.meta.pass();
+    if (pr.t !== p.end || p.tier >= p.tiers) return false;   // another week's pass, or a finished one
+    if (M.sv.meta && M.sv.meta.ps) M.sv.meta.ps.ad = M.today();   // the day's one (meta.js tierAd)
+    M.meta.passAdd(p.need - p.pts);
+    M.toast(CUT() + T('+1 nivel del pase', '+1 pass tier', '+1 nível do passe'), 4500);
+    return true;
+  }
+  function payOwed() {
+    const B = M.B, s = S();
+    if (!B || !B.owedAd) return;
+    const once = (pay) => (pr, id) => {
+      if (s.cut.includes(id)) return false;
+      const ok = pay(pr);
+      if (ok) { s.cut = [...s.cut, id].slice(-6); M.save(); }
+      return ok;
+    };
+    B.owedAd('city_boost', once(boostOwed));
+    B.owedAd('city_tier', once(tierOwed));
+    for (const p of B.owedPaid()) if (p === 'coins' || p === 'floor') dayBump(p);   // paid in coins at the start: the day's count
   }
   function boostHtml() {
     const base = S().srv.base || 3;
@@ -682,6 +750,7 @@
     if (lost && lost.city !== cityId()) lost = null;
     rentCheck();
     evShow();
+    safe(payOwed);
     live(true);
   }
   function onResume(e) {
@@ -692,7 +761,7 @@
   function onDuelStart(d) {
     const o = d && d.opp;
     lastEnd = null;
-    if (ftueDone() && M.B && M.B.nearAd) safe(() => M.B.nearAd(interRules()));   // ads load on demand: this duel's end may want one
+    near();
     albumAt = albumHave();
     track('duel', { k: OPP(o), n: d && d.k && d.k.cells ? d.k.cells.length : 0, lvl: o && o.lvl, gene: genes(M.rules && M.rules.R) });
     if (o && o.revenge) track('revenge', { k: OPP(o) });
@@ -808,6 +877,6 @@
   M.money = {
     cfg, get, track, rentX, live: () => live(true), event: evNow,
     rentHours, canFloorAd, floorAd, canBoost, boost, offer: (why, o) => offer(why || 'slot', o),
-    floorButton, boostButton, interWhy, breakThen, buy, applied: () => applied, adsInfo, play, rwOk, canRescue, warAt,
+    floorButton, boostButton, interWhy, breakThen, played, giantLeft, near, buy, applied: () => applied, adsInfo, play, rwOk, canRescue, warAt,
   };
 })();

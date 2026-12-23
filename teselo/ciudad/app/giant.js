@@ -130,6 +130,7 @@
     store();
     notice();
     track('trip', km);
+    stretch();
     return { ...S.trip };
   }
   const tripNow = () => (S.trip ? { ...S.trip } : null);
@@ -139,7 +140,7 @@
     M.badge({ trip: way ? { at: t.eta, who: S.who || '', es: 'El gigante que hiciste con tu calle ha llegado a ' + nm, en: 'The giant you made from your street has arrived in ' + nm, pt: 'O gigante que você fez com a sua rua chegou a ' + nm } : null });
   }
   function tripDone() {
-    if (S.trip) { S.at = S.trip.to; S.again = { n: 0, at: Date.now() }; }
+    if (S.trip) { S.at = S.trip.to; S.again = { n: 0, at: Date.now() }; stretch(); }
     delete S.trip;
     store();
     notice();
@@ -158,8 +159,8 @@
   }
   // coins: written down here first, then into the wallet with their key in one write (ui.js giantPay). A phone that dies in
   // the middle pays them on the next start, once
-  function pay(n, why) {
-    S.owe = [...(S.owe || []), { key: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), n, why }];
+  function pay(n, why, key) {
+    S.owe = [...(S.owe || []), { key: key || Date.now().toString(36) + Math.random().toString(36).slice(2, 8), n, why }];
     store();
     settle();
   }
@@ -180,7 +181,9 @@
 
   // ---------------- videos: the city's own way (money.js, ui.js City.rewarded): its caps, «Sin esperas», its words without an ad ----------------
   const PLACE = { arrive: 'giant_arrive', coins: 'giant_coins' }, SOON = 120000;   // no video for the last two minutes of a journey
-  const extra = () => (S.again && S.again.n) || 0;
+  // the arrival's key: its second coins are paid once, here or by the game at its start when the video was cut off (ui.js)
+  const againKey = () => 'again' + S.again.at;
+  const extra = () => (S.again && S.again.n && !(M.B && M.B.giantPaid && M.B.giantPaid(againKey())) ? S.again.n : 0);
   function canGive(k) {
     if (k === 'arrive') return !!S.trip && S.trip.eta - Date.now() > SOON;
     return k === 'coins' && extra() > 0;
@@ -202,8 +205,9 @@
     }
     const n = extra();
     if (!n) return 0;
+    const key = againKey();
     delete S.again;   // in the same write as the coins: once
-    pay(n, 'giant_x2');
+    pay(n, 'giant_x2', key);
     return n;
   }
   let busyTo = 0, sayT = 0;
@@ -237,10 +241,23 @@
       track((ok ? 'rw_' : 'rwno_') + k, n);
       end(!!ok, n);
     };
-    try { M.B.rewarded(got, 'city_' + PLACE[k]); } catch (e) { M.report('giant reward', e); got(false); }
+    // what it pays if the app dies under the video: these coins, or the end of this journey (arriveOwed)
+    const promise = k === 'coins' ? { g: 1, n: extra(), a: S.again.at } : { g: 1, t: S.trip.at };
+    try { M.B.rewarded(got, 'city_' + PLACE[k], promise); } catch (e) { M.report('giant reward', e); got(false); }
   }
+  // the app died under the video that ended a journey: it ends now, if it is still that one
+  function arriveOwed(pr) {
+    if (!S.trip || S.trip.at !== pr.t || S.trip.eta <= Date.now()) return false;
+    earn('arrive');
+    const c = M.cities.name(S.trip.to);
+    M.toast(T('Tu premio del vídeo que se cortó: tu gigante ya ha llegado a ' + c, 'Your reward from the video that was cut off: your giant has arrived in ' + c, 'Seu prêmio do vídeo que foi interrompido: seu gigante já chegou a ' + c), 4500);
+    return true;
+  }
+  // a stretch of play is over (it walks alone, it sets off, it arrives): a duel played, for the city's ad rules
+  function stretch() { if (M.money && M.money.played) M.money.played(); }
+  // giant/main.js calls it once the page has gone, only when a stretch ended in this visit
   function left() {
-    const p = M.after ? M.after() : null;
+    const p = M.money && M.money.giantLeft ? M.money.giantLeft() : null;
     return Promise.resolve(p).then((shown) => !!shown, () => false);
   }
 
@@ -260,7 +277,8 @@
       + 'https://cesio.es/teselo/gigante/' + (town ? '?c=' + id + '&g=' : id + '/?g=') + h.b;
   }
   function hostOf() {
-    return { lang: M.lang, get edges() { return edges(); }, here, places, place, trip, tripNow, tripDone, coins, track,
+    return { lang: M.lang, get edges() { return edges(); }, here, places, place, trip, tripNow, tripDone, coins,
+      track(step, n) { track(step, n); if (step === 'first10') stretch(); },
       offer, extra, rewarded, hurry: tripNow, left,
       load: () => S.page || null,
       save(o) {
@@ -304,6 +322,7 @@
       f.className = 'gg-frame';
       f.addEventListener('load', () => shown(f));
       document.body.appendChild(f);
+      if (M.money && M.money.near) M.money.near();   // leaving it may want an ad
       if (M.note) M.note('giant');
       track('open', saved ? 1 : 0);
     };
@@ -406,6 +425,7 @@
     const p = S.page && S.page.home;
     if (S.home && p && p.name && M.towns && M.towns.learn) M.towns.learn(S.home.city, p.name);   // a town this phone never opened has its name
     settle();
+    if (M.B && M.B.owedAd) M.B.owedAd('city_' + PLACE.arrive, arriveOwed);
     notice();   // this giant's journey: a new phone has no notice yet, and another account's is not ours
     setTimeout(rail, 0);
   });
