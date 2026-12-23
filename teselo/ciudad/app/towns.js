@@ -5,6 +5,7 @@
    the others (window.CITY_DATA[id], M.setCity), so ownership, guardians and the war work by id.
    API (S6's picker calls it, see cities.js): M.towns = {search(q) -> Promise<[{id, gid, name, admin, cc, n, ready, pop}]>,
    gen(gid, onPct) -> Promise<id>, load(id, then, {name}), stop(), learn(id, name), name(id), has(id), list(), credit}.
+   1.7.0: + data(id) -> Promise<data>, a town's map without opening it (the giant's street), this phone's copy first.
    Offline: only cached towns open. Data: © OpenStreetMap contributors (ODbL); prebuilt towns: Overture Maps;
    names: GeoNames (CC BY 4.0). */
 (function () {
@@ -28,7 +29,8 @@
   function note(id, d) {
     const x = idx();
     x[id] = { name: String(d.name || name(id)).slice(0, 80), cc: String(d.cc || '').slice(0, 2), n: int(d.n), at: Date.now() };
-    const old = Object.keys(x).filter((k) => k !== id && k !== (M.sv && M.sv.city)).sort((a, b) => x[a].at - x[b].at);
+    const giant = (k) => !!(M.giant && M.giant.needs && M.giant.needs(k));   // the giant's own street is there: that map stays
+    const old = Object.keys(x).filter((k) => k !== id && k !== (M.sv && M.sv.city) && !giant(k)).sort((a, b) => x[a].at - x[b].at);
     while (Object.keys(x).length > KEEP && old.length) { const k = old.shift(); delete x[k]; idbDel(k); }
     if (M.saveSoon) M.saveSoon();
   }
@@ -111,8 +113,8 @@
   const WHY = {
     cap: () => T('Hoy ya has creado 5 pueblos. Mañana puedes crear más.', 'You made 5 towns today. More tomorrow.', 'Hoje você já criou 5 cidades. Amanhã tem mais.'),
     busy: () => T('Ahora hay mucha cola. Prueba en un rato.', 'The queue is full right now. Try again soon.', 'A fila está cheia agora. Tente daqui a pouco.'),
-    small: (n) => T(n + ' aún tiene pocas manzanas con edificios en el mapa abierto.', n + ' has too few mapped blocks on the open map yet.', n + ' ainda tem poucos quarteirões mapeados.'),
-    wait: (n) => T('Ahora no se puede dibujar ' + n + '. Vuelve en un rato: se hace sola.', n + ' cannot be drawn right now. Come back in a while: it builds itself.', 'Agora não dá para desenhar ' + n + '. Volte daqui a pouco: ela se faz sozinha.'),
+    small: (n) => T(n + ' tiene muy pocas manzanas para jugar.', n + ' has too few blocks to play.', n + ' tem poucos quarteirões para jogar.'),
+    wait: (n) => T('Ahora no se puede crear ' + n + '. Vuelve en un rato.', n + ' cannot be made right now. Come back in a while.', 'Agora não dá para criar ' + n + '. Volte daqui a pouco.'),
     slow: () => T('Está tardando mucho. Vuelve a probar en un rato.', 'This is taking long. Try again in a while.', 'Está demorando. Tente de novo daqui a pouco.'),
     fail: () => T('No se ha podido crear. Prueba otra vez.', 'Could not build it. Try again.', 'Não foi possível criar. Tente de novo.'),
     offline: () => T('Sin conexión', 'No connection', 'Sem conexão'),
@@ -123,16 +125,16 @@
       '<div class="tw-bar"><i class="tw-fill"></i></div><p class="tw-q"></p>' +
       `<p class="tw-cr">${M.esc(credit)}</p></div>`;
   }
-  const BUILDING = () => T('Levantando sus calles reales…', 'Raising its real streets…', 'Levantando suas ruas reais…');
+  const BUILDING = () => T('Creando las calles de tu pueblo…', 'Making the streets of your town…', 'Criando as ruas da sua cidade…');
   const OPENING = () => T('Abriendo su mapa…', 'Opening its map…', 'Abrindo o mapa…');
   function paint(s) {
     if (!s.el) return;
     if (s.real) s.shown = Math.min(Math.max(s.shown + 0.6, s.pct), Math.max(s.pct + 14, 4), 99);   // creeps between the server's steps
     else s.shown += (92 - s.shown) * 0.09;                                                          // a download: no steps to tell
     const f = s.el.querySelector('.tw-fill'), q = s.el.querySelector('.tw-q');
-    if (f) f.style.width = Math.round(s.shown) + '%';
+    if (f) f.style.transform = 'scaleX(' + (s.shown / 100).toFixed(3) + ')';
     if (!q || !s.real) return;
-    q.textContent = s.ahead > 0 ? T('Hay ' + s.ahead + ' delante', s.ahead + ' ahead in the queue', s.ahead + ' na frente') : Math.round(s.shown) + ' %';
+    q.textContent = s.ahead > 0 ? T('Pueblos que van antes que el tuyo: ' + s.ahead, 'Towns before yours: ' + s.ahead, 'Cidades antes da sua: ' + s.ahead) : Math.round(s.shown) + ' %';
   }
   function openProgress(id, nm, real) {
     const s = { id, pct: 0, shown: 0, ahead: 0, real, el: null, timer: 0 };
@@ -175,6 +177,20 @@
   function cached(id) {
     if (mem[id]) return Promise.resolve(mem[id]);
     return idbGet(id).then((txt) => { try { return txt ? JSON.parse(txt) : null; } catch (e) { return null; } });
+  }
+  // a town's data without going there (giant.js): this phone's copy first, so it opens without a connection. One that had to
+  // be downloaded is kept: only the giant asks, for the town of its own street
+  function data(id) {
+    return cached(id).then((d) => {
+      if (d && d.B) return d;
+      return fetchData(id).then((x) => {
+        if (M.cities && M.cities.clean) M.cities.clean(x);
+        mem[id] = x;
+        keep(id, x);
+        note(id, x);
+        return x;
+      });
+    });
   }
   function failed(why, nm) {
     if (M.toast) M.toast((WHY[why] || WHY.fail)(nm || T('Este pueblo', 'This town', 'Esta cidade')), 3200);
@@ -238,7 +254,7 @@
   }
 
   M.towns = {
-    search, gen, load, name, learn, credit,
+    search, gen, load, data, name, learn, credit,
     stop: () => { ask++; },
     has: (id) => TOWN.test(String(id)),
     list: () => { const x = idx(); return Object.keys(x).sort((a, b) => x[b].at - x[a].at).map((id) => ({ id, ...x[id] })); },

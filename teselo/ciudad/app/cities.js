@@ -129,19 +129,12 @@
     return (t && t.name && t.name(id)) || (TOWN.test(id) ? T('Otro pueblo', 'Another town', 'Outra cidade') : id);
   }
   const has = (id) => !!BY[id] || !!town(id);
-  // a short plain line about the city's real shape, from its numbers (no invented prose)
-  function traits(id) {
-    const c = BY[id];
-    if (!c || c.ch.d == null) return [];
-    const o = [];
-    if (c.ch.reg >= 0.6) o.push(T('Cuadrícula', 'Grid', 'Quadrícula'));
-    else if (c.ch.reg <= 0.2) o.push(T('Casco antiguo', 'Old town', 'Centro antigo'));
-    if (c.ch.h >= 20) o.push(T('Alta', 'Tall'));
-    else if (c.ch.h <= 12) o.push(T('Baja', 'Low', 'Baixa'));
-    if (c.ch.d >= 0.7) o.push(T('Compacta', 'Packed'));
-    else if (c.ch.d <= 0.45) o.push(T('Abierta', 'Open', 'Aberta'));
-    if (c.lm >= 10) o.push(T('Monumental', 'Monumental'));
-    return o;
+  // under the name: how many blocks of it are mine, or how many it has
+  function blocksLine(id, n) {
+    const own = (M.sv && M.sv.own && M.sv.own[id]) || {}, mine = Object.keys(own).filter((i) => own[i] && own[i].on).length;
+    if (!n) return '';
+    return mine ? T('Tienes ' + Math.min(mine, n) + ' de ' + n + ' manzanas', 'You have ' + Math.min(mine, n) + ' of ' + n + ' blocks', 'Você tem ' + Math.min(mine, n) + ' de ' + n + ' quarteirões')
+      : T(n + ' manzanas', n + ' blocks', n + ' quarteirões');
   }
 
   // the player's country: their profile, then the phone's time zone, then the language region; '' = unknown
@@ -287,21 +280,14 @@
     }
     return b;
   }
-  // my blocks there / the city's, or the city's alone where I have none
-  function countHtml(id, n) {
-    const own = (M.sv && M.sv.own && M.sv.own[id]) || {}, mine = Object.keys(own).filter((i) => own[i] && own[i].on).length;
-    if (!n) return '';
-    return '<span class="ci-n">' + (mine ? '<b>' + Math.min(mine, n) + '</b>/' : '') + esc(n) + '</span>';
-  }
   function rowHtml(c, cid) {
     const tint = /^#[0-9a-f]{6}$/.test(c.tint) ? ' style="--ci-t: ' + c.tint + '"' : '';
-    const tr = traits(c.id).slice(0, 2).join(' · ');
+    const tr = blocksLine(c.id, c.n);
     const cls = c.id === cid ? 'ci-row ci-on' : 'mu-w ci-row';
     return '<button class="' + cls + '" type="button" data-city="' + c.id + '"' + tint + '>' +
       (c.em ? img('ci-em', emblem(c.id), 40) : '<i class="ci-em"></i>') +
       '<span class="ci-nm">' + esc(cityName(c)) + (tr ? '<small>' + esc(tr) + '</small>' : '') + '</span>' +
-      badgeHtml(c.id) + (c.gene ? img('ci-ge', 'art/genes/' + c.gene + '.webp', 28) : '') +
-      countHtml(c.id, c.n) + '</button>';
+      badgeHtml(c.id) + (c.gene ? img('ci-ge', 'art/genes/' + c.gene + '.webp', 28) : '') + '</button>';
   }
   const hay = (c) => fold([c.es, c.en, c.pt, cname(c.cc), (CN[c.cc] || []).join(' '), c.cc].join(' '));
   const PIN = '<svg viewBox="0 0 24 24"><path d="M12 1.8c-4.2 0-7.4 3.2-7.4 7.3 0 5.3 6.2 11.6 6.5 11.9.5.5 1.3.5 1.8 0 .3-.3 6.5-6.6 6.5-11.9 0-4.1-3.2-7.3-7.4-7.3zm0 4.6a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6z"/></svg>';
@@ -319,7 +305,7 @@
   }
   function townHtml(t, cid) {
     return '<button class="' + (t.id === cid ? 'ci-row ci-on' : 'mu-w ci-row') + '" type="button" data-gid="' + esc(t.id) + '">' + townPic(t) +
-      '<span class="ci-nm">' + esc(t.name || name(t.id)) + (t.admin ? '<small>' + esc(t.admin) + '</small>' : '') + '</span>' + countHtml(t.id, t.n) + '</button>';
+      '<span class="ci-nm">' + esc(t.name || name(t.id)) + '<small>' + esc([t.admin, blocksLine(t.id, t.n)].filter(Boolean).join(', ')) + '</small></span></button>';
   }
   // towns opened before (kept on the phone: they open without the network)
   function myTowns(f, cid) {
@@ -363,7 +349,7 @@
   }
   function picker() {
     const html = '<h2>' + esc(T('Ciudades', 'Cities', 'Cidades')) + '</h2><div class="ci-pk">' +
-      '<input class="ci-q" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="' + esc(T('Tu ciudad o tu pueblo', 'Your city or town', 'Sua cidade')) + '">' +
+      '<input class="ci-q" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" aria-label="' + esc(T('Tu ciudad o tu pueblo', 'Your city or town', 'Sua cidade')) + '" placeholder="' + esc(T('Tu ciudad o tu pueblo', 'Your city or town', 'Sua cidade')) + '">' +
       '<div class="ci-ls"></div><div class="ci-tw"></div></div>';
     // the last button: S2's «¿Tienes un negocio aquí?» link to the sponsor page
     const el = M.sheet(html, [[esc(T('Cerrar', 'Close', 'Fechar')), 'w'], sponsorButton()].filter(Boolean), { cls: 'ci-sheet' });
@@ -416,5 +402,5 @@
     });
   }
 
-  M.cities = { list: CITIES, has, get: (id) => BY[id] || null, name, emblem, traits, flag, country, cname, def, abroad, cur, data, load, picker, badges, brand, clean };
+  M.cities = { list: CITIES, has, get: (id) => BY[id] || null, name, emblem, flag, country, cname, def, abroad, cur, data, load, picker, badges, brand, clean };
 })();

@@ -253,8 +253,8 @@
   const WORDS = { block: ['manzana', 'manzanas', 'block', 'blocks', 'quarteirão', 'quarteirões'], floor: ['planta', 'plantas', 'floor', 'floors', 'andar', 'andares'] };
   const count = (n, w) => { const x = WORDS[w], j = n === 1 ? 0 : 1; return n + ' ' + T(x[j], x[2 + j], x[4 + j]); };
   function numbersLine(st) {
-    let s = count(st.n, 'block') + (st.fl ? ' · ' + count(st.fl, 'floor') : '');
-    if (st.rank) s += ' · ' + T(st.rank + 'º en ' + cityName(), '#' + st.rank + ' in ' + cityName(), st.rank + 'º em ' + cityName());
+    let s = count(st.n, 'block') + (st.fl ? ', ' + count(st.fl, 'floor') : '');
+    if (st.rank) s += ', ' + T(st.rank + 'º en ' + cityName(), '#' + st.rank + ' in ' + cityName(), st.rank + 'º em ' + cityName());
     return s;
   }
   const blockName = (k) => (k.names && k.names[0]) || T('Manzana ', 'Block ', 'Quarteirão ') + (k.i + 1);
@@ -327,49 +327,72 @@
     } catch (e) { M.report('share:poster', e); return 'failed'; } finally { busy = false; }
   }
   // the preview sheet: the poster small, «Compartir» / «Ahora no»
-  async function openPoster(why) {
+  async function openPoster() {
     if (!M.C || !stats().n) { M.toast(T('Gana una manzana primero', 'Win a block first', 'Ganhe um quarteirão primeiro'), 2000); return; }
     let p = null;
-    try { p = await poster(); } catch (e) { M.report('share:poster', e); return; }
-    const show = () => {
-      const d = M.sheet('<div class="sh"><h2>' + M.esc(T('Tu ' + cityName(), 'Your ' + cityName(), 'Sua ' + cityName())) + '</h2><div class="sh-prev"></div></div>', [
-        [T('Compartir', 'Share', 'Compartilhar'), '', () => { send(p.cv, 'image/png', 'teselo-' + sv.city + '.png', posterText(p.st), 'poster'); }],
-        [T('Ahora no', 'Not now', 'Agora não'), 'w'],
-      ], { cls: 'sh-sheet' });
-      if (d) preview(d, p.cv);
-    };
-    if (why === 'milestone') whenFree(show);
-    else show();
+    const name = 'teselo-' + sv.city + '.png';
+    const d = M.sheet('<div class="sh"><h2>' + M.esc(T('Tu ' + cityName(), 'Your ' + cityName(), 'Sua ' + cityName())) + '</h2><div class="sh-prev"></div></div>', [
+      [T('Compartir', 'Share', 'Compartilhar'), 'g', () => { if (p) send(p.cv, 'image/png', name, posterText(p.st), 'poster'); }],
+      [T('Ahora no', 'Not now', 'Agora não'), 'w'],
+    ], { cls: 'sh-sheet' });
+    if (!d) return;
+    p = await fill(d, d.querySelector('.sh-prev'), poster, (q) => q.cv, 'share:poster');
   }
-  // after the sheets that are open or waiting (the report, the build sheet ...), on the map
-  function whenFree(fn, n) {
-    const tries = n || 0;
-    if (tries > 20) return;
-    if (!M.sheetOpen() && M.scene === 'map') { fn(); return; }
-    setTimeout(() => whenFree(fn, tries + 1), 1500);
-  }
-  function preview(d, cv) {
-    const box = d.querySelector('.sh-prev');
-    if (!box) return;
-    const pv = document.createElement('canvas'), w = 540, h = Math.round(w * cv.height / cv.width);
-    pv.width = w; pv.height = h;
-    pv.className = 'sh-cv';
-    pv.getContext('2d').drawImage(cv, 0, 0, w, h);
+  // the sheet is up at once: a pale sheet of the picture's own size until it is drawn, and its green button rests meanwhile.
+  // -> what make() gave, or null: then the sheet closes and says so (only if it is still the one on the screen)
+  async function fill(d, box, make, cvOf, where) {
+    const w = 540, h = 675, pv = document.createElement('canvas'), g = pv.getContext('2d'), btn = d.querySelector(':scope > button.mu-g');
+    pv.width = w; pv.height = h; pv.className = 'sh-cv';
+    g.fillStyle = C.land; g.fillRect(0, 0, w, h);
+    text(g, T('Preparando la imagen…', 'Getting the picture ready…', 'Preparando a imagem…'), w / 2, h / 2, { size: 34, col: C.ink, align: 'center', max: w - 60 });
     box.appendChild(pv);
+    if (btn) btn.disabled = true;
+    try {
+      const made = await make();
+      g.drawImage(cvOf(made), 0, 0, w, h);
+      if (btn) btn.disabled = false;
+      return made;
+    } catch (e) {
+      M.report(where, e);
+      if (box.isConnected && M.sheetOpen()) {
+        M.closeSheet();
+        M.toast(T('No se ha podido preparar la imagen. Prueba otra vez.', 'The picture could not be prepared. Try again.', 'Não foi possível preparar a imagem. Tente de novo.'), 3000);
+      }
+      return null;
+    }
+  }
+  // after the sheets that are open or waiting (the report, the build sheet ...), on the map. Ten minutes at most, then no()
+  function whenFree(fn, no, n) {
+    const tries = n || 0;
+    if (tries > 400) { no(); return; }
+    if (!M.sheetOpen() && M.scene === 'map') { fn(); return; }
+    setTimeout(() => whenFree(fn, no, tries + 1), 1500);
   }
   function posterButton() {
-    return M.C && stats().n ? [T('Compartir mi ciudad', 'Share my city', 'Compartilhar minha cidade'), 'w', () => { openPoster('button'); }] : null;
+    return M.C && stats().n ? [T('Compartir mi ciudad', 'Share my city', 'Compartilhar minha cidade'), 'w', () => { openPoster(); }] : null;
   }
   // the milestones: 3, 8, 15 ... blocks in this city; one offer a day, never in the first-time tour
-  function milestone() {
-    if (sv.ftue && sv.ftue.step && sv.ftue.step !== 'done') return;
-    const n = stats().n, day = M.today();
+  // the milestone this city has reached and nobody has been shown yet, 0 = none
+  function due() {
+    const n = stats().n;
     let got = 0;
     for (const m of MILESTONES) if (n >= m) got = m;
-    if (!got || (S.at[sv.city] || 0) >= got || S.day === day) return;
-    S.at[sv.city] = got; S.day = day;
-    M.saveSoon();
-    setTimeout(() => { openPoster('milestone'); }, 1400);
+    return (S.at[sv.city] || 0) >= got || S.day === M.today() ? 0 : got;
+  }
+  // it counts as offered when it is on the screen, not before: a player who goes straight to the next duel gets it afterwards
+  let offering = false;
+  function milestone() {
+    if ((sv.ftue && sv.ftue.step && sv.ftue.step !== 'done') || offering || !due()) return;
+    const city = sv.city, no = () => { offering = false; };
+    offering = true;
+    setTimeout(() => whenFree(() => {
+      no();
+      const got = sv.city === city ? due() : 0;   // in another city by now: this one asks again after its next won duel
+      if (!got) return;
+      S.at[city] = got; S.day = M.today();
+      M.saveSoon();
+      openPoster();
+    }, no), 1400);
   }
 
   // ---------------- the capture card ----------------
@@ -535,15 +558,19 @@
     if (!cap || !cap.Plugins || (typeof cap.isNativePlatform === 'function' && !cap.isNativePlatform())) return null;
     return cap.Plugins;
   }
-  async function nativeSend(pl, data, mime, name, txt) {
+  async function nativeSend(pl, data, mime, name, txt, whole) {
     const Sh = pl.Share, FS = pl.Filesystem;
     if (FS && typeof FS.writeFile === 'function') {
       try {
         const w = await FS.writeFile({ path: name, data: b64Of(data, mime), directory: 'CACHE' });
         await Sh.share({ title: 'Teselo', text: txt, files: [w.uri], dialogTitle: 'Teselo' });
         return 'shared';
-      } catch (e) { if (isCancel(e)) return 'shared'; }
+      } catch (e) {
+        if (isCancel(e)) return 'shared';
+        M.report('share:file', e);
+      }
     }
+    if (whole) return 'failed';
     try { await Sh.share({ title: 'Teselo', text: txt, dialogTitle: 'Teselo' }); return 'text'; } catch (e) { return isCancel(e) ? 'text' : 'failed'; }
   }
   function blobOf(data, mime) {
@@ -566,18 +593,27 @@
     if (!can) return download(blob, name);
     try { await nav.share({ files: [file], text: txt, title: 'Teselo' }); return 'shared'; } catch (e) { return isCancel(e) ? 'shared' : download(blob, name); }
   }
+  const SAID = {
+    failed: () => T('No se pudo compartir', 'Could not share', 'Não foi possível compartilhar'),
+    picture: () => T('No se ha podido enviar la imagen. Prueba otra vez.', 'The picture could not be sent. Try again.', 'Não foi possível enviar a imagem. Tente de novo.'),
+    text: () => T('No se ha podido añadir la imagen al mensaje, solo el texto', 'The picture could not be added to the message, only the text', 'Não foi possível adicionar a imagem à mensagem, só o texto'),
+    saved: () => T('Imagen guardada', 'Picture saved', 'Imagem salva'),
+  };
+  // opt.whole: the picture or nothing, never the text alone (a paid gift); opt.quiet: the caller tells the player.
   // -> 'shared' | 'text' | 'saved' | 'failed'
-  async function send(data, mime, name, txt, kind) {
+  async function send(data, mime, name, txt, kind, opt) {
+    const o = opt || {};
     let how = 'failed';
     try {
       const pl = plugins();
-      how = pl && pl.Share && typeof pl.Share.share === 'function' ? await nativeSend(pl, data, mime, name, txt) : await webSend(data, mime, name, txt);
+      how = pl && pl.Share && typeof pl.Share.share === 'function' ? await nativeSend(pl, data, mime, name, txt, !!o.whole) : await webSend(data, mime, name, txt);
     } catch (e) { M.report('share:send', e); }
-    if (how === 'failed') M.toast(T('No se pudo compartir', 'Could not share', 'Não foi possível compartilhar'), 2000);
-    if (how === 'saved') M.toast(T('Imagen guardada', 'Picture saved', 'Imagem salva'), 2000);
+    const said = SAID[how === 'failed' && o.whole ? 'picture' : how];
+    if (said && !o.quiet) M.toast(said(), how === 'saved' ? 2000 : 3000);
     if (M.B && M.B.track) M.B.track('share', { k: kind + ':' + how, city: sv.city || '' });
     return how;
   }
 
-  M.share = { poster, card, gif, send, openPoster, sharePoster, shareCard, shareGif, posterButton, winButton, replayButton, stats, MILESTONES };
+  M.share = { poster, card, gif, send, openPoster, sharePoster, shareCard, shareGif, posterButton, winButton, replayButton, stats, MILESTONES,
+    draw: { canvas, fontReady, rr, text, tile, brand, drawCity, credit, withLinks, portal, fill, VIVID } };   // gift.js draws its certificate with these
 })();

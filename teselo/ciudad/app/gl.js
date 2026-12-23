@@ -12,6 +12,10 @@
   const T = M.T;
   const FOV = 34 * Math.PI / 180;             // vertical field of view: a mild perspective (a city seen from a hill)
   const TANH = Math.tan(FOV / 2);
+  // 1.5.1: the 3D map is off for good (the flat one looks better): it never starts, there is no switch, a phone that had it on
+  // is back on the flat map, and three.js is not in the app (kept in game-blocks/parked/three). The network (M.net), the taps on
+  // buildings (M.gl.pick) and the sun stay in use. To bring it back: true here, and the vendor folder back in src/mundo
+  const ON = false;
   const HK = 'city.gl';                         // HQ kill switch: city.gl = false keeps every phone on the 2D map
   const TEST_N = 30, TEST_SKIP = 6, MAX_MS = 36;   // the first 30 frames (after 6 of warm-up) must average <= 36 ms
   const TIERS = [{ dpr: 2, sh: 2, map: 1536 }, { dpr: 1.5, sh: 1, map: 1024 }, { dpr: 1, sh: 0, map: 512 }];   // sh: 2 soft shadows, 1 hard, 0 none
@@ -83,6 +87,7 @@
   // may this phone show the 3D view now? ('' = yes, else why not)
   function why() {
     const s = st0();
+    if (!ON) return 'parked';
     if (!hqOn()) return 'hq';
     if (!hasGL2()) return 'gl2';
     if (s.pref === 'off') return 'off';
@@ -1409,7 +1414,7 @@
   }
   let waitT = 0, offT = 0, onAt = 0;
   function later(ms) {
-    if (waitT || G.on || G.state === 'loading') return;
+    if (!ON || waitT || G.on || G.state === 'loading') return;
     waitT = setTimeout(() => {
       waitT = 0;
       if (G.on || !M.C || why()) return;
@@ -1534,6 +1539,7 @@
     M.emit('gl:drop', {});
   }
   function setPref(pref) {
+    if (!ON) return;
     const s = st0();
     s.pref = pref === 'on' || pref === 'off' ? pref : 'auto';
     if (s.pref === 'on') { s.slow = 0; s.crash = 0; s.tier = startTier(); G.slowSession = false; G.lost = 0; G.lostAway = 0; G.bad = 0; }
@@ -1656,6 +1662,7 @@
 
   M.on('boot', () => {
     M.layers.under.push(under2d);      // the network on the 2D map, under its buildings
+    if (!ON) { delete M.sv.gl; return; }   // what 1.5.0 saved about 3D goes
     M.layers.map.unshift(mapLayer);
     wrapTouch();
     mountBtn();
@@ -1670,7 +1677,7 @@
   M.on('props:ready', () => { if (city) lampMap(); });
   for (const e of ['hud', 'block:won', 'block:lost', 'world:sync', 'tick:minute', 'scene']) M.on(e, () => { DIRTY.marks = true; });
   for (const e of ['scene', 'ftue', 'duel:done', 'sheet:close']) M.on(e, () => later(700));   // the map may be still again
-  const away = () => { FT.last = 0; SLOW.last = 0; st0().live = 0; };
+  const away = () => { FT.last = 0; SLOW.last = 0; if (ON) st0().live = 0; };
   M.on('hide', away);
   M.on('close', away);
   window.addEventListener('pagehide', () => { away(); M.save(); });

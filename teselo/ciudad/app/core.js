@@ -25,6 +25,60 @@
   }
   const PTD = ptDict();
   const ptOf = (es) => (PTD ? PTD.tr(es) : es);
+  // 1.5.1 S1: the page stays out of sight (the menu under it stays on screen) until the map's first whole frame: city, plate,
+  // rail and coins at their places. A phone that needs longer than SIGN_MS sees the loading picture (#load: the button's own
+  // picture and the city's name), which goes once the map is whole. #load is over everything from the start and takes the
+  // taps: nobody presses a city they cannot see. The unfinished map is never shown
+  const still = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const SIGN_MS = 700, SIGN_MIN = 400;
+  function frameOf() {
+    try { return window.frameElement; } catch (e) { return null; }   // another origin: nothing to hold
+  }
+  const frame = frameOf();
+  let hold = frame && frame.animate ? frame.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 3000 }) : null;   // an old WebView: the game's own fade, over #load
+  let loading = true, signAt = 0;
+  function fadeIn() {
+    const h = hold;
+    hold = null;
+    if (!h) return;
+    if (h.playState !== 'running' && h.playState !== 'pending') return;   // on screen already (the page was busy for 3 s)
+    frame.style.opacity = '1';   // the game sets it when the page has loaded: this may be earlier
+    h.cancel();
+    if (!still()) frame.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+  }
+  function sign() {
+    if (!loading) return;
+    signAt = performance.now();
+    document.body.classList.add('mu-sign');   // ✕ stands over the picture: a way out
+    fadeIn();
+  }
+  const signT = setTimeout(sign, SIGN_MS);
+  setTimeout(lift, 15000);   // whatever failed, the picture never stays for good
+  function lift() {
+    if (!loading) return;
+    const left = signAt ? signAt + SIGN_MIN - performance.now() : 0;   // a picture that shows for one moment is a blink
+    if (left > 0) { setTimeout(lift, left); return; }
+    loading = false;
+    clearTimeout(signT);
+    const seen = signAt || !hold || hold.playState === 'finished';
+    $('load').classList.add(seen ? 'mu-out' : 'mu-off');
+    document.body.classList.remove('mu-sign');
+    fadeIn();
+  }
+  // lift once the plate has its emblem (half a second at most: a town may have none) and two frames were drawn after it
+  function liftSoon() {
+    if (!loading) return;
+    const t0 = performance.now(), im = new Image();
+    let n = 0;
+    im.src = M.look && M.look.emblemUrl ? M.look.emblemUrl(sv.city) || '' : '';
+    const look = () => {
+      if (!loading) return;
+      if (im.complete || performance.now() - t0 > 500) n++;
+      if (n > 2) lift(); else requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }
+
   const T = (es, en, pt) => {
     if (PT) return pt === undefined || pt === null ? ptOf(es) : pt;
     return EN ? en : es;
@@ -176,7 +230,12 @@
     emit('save:full', sv);   // quota: modules drop what they can (the robot its oldest demonstrations), then once more
     return trySave();
   }
-  function keep() { if (B && B.keep) safe(() => B.keep(copyOf(sv))); }
+  // the giant made of the player's street (giant.js) goes beside it, if there is room: the city comes first (ui.js City.keep)
+  function keep() {
+    if (!B || !B.keep) return;
+    const giant = M.giant && M.giant.copies ? safe(() => M.giant.copies(), undefined) : undefined;   // undefined = the one in the save stays
+    safe(() => B.keep(copyOf(sv), giant));
+  }
   let saveT = 0;
   function saveSoon() { if (!saveT) saveT = setTimeout(() => { saveT = 0; save(); }, 400); }
 
@@ -229,7 +288,8 @@
   function sfx(name, a, b) { if (B && B.sfx) safe(() => B.sfx(name, a, b)); }
 
   // ---------------- canvas + camera ----------------
-  const cv = $('v'), g = cv.getContext('2d');
+  const cv = $('v');
+  let g = cv.getContext('2d');   // the screen; for a moment, the map's ready picture (inPicture)
   const cam = { x: 0, y: 0, z: 1, r: 0.62, t: 0.92, cy: 0.5 };
   let dpr = 1, raf = 0, flight = null, rise = null;
   const DUR = 700;
@@ -289,12 +349,52 @@
     startFlight(f);
   }
   function startFlight(f) {
+    pan = null; glide = null;   // a finger that was already down takes the map again when the flight ends
     f.from = { ...cam };
     f.t0 = performance.now();
     flight = f;
     kick();
   }
-  function kick() { if (!raf) raf = requestAnimationFrame(tick); }
+  // 1.5.1 S2: with a sheet over the map the map is one still picture, and it stays still while the sheet slides in or out.
+  // A module that asks for a frame from outside the frame (a floor went up, the server answered) gets 0.9 s of moving map
+  let slideTo = 0, liveTo = 0, heldT = 0, inTick = false;
+  function resting() {
+    if (flight || rise || pan || glide || ghost.t || active() !== 'map') return false;
+    const now = performance.now();
+    if (now < slideTo) {
+      if (!heldT) heldT = setTimeout(() => { heldT = 0; kick(); }, slideTo - now + 16);
+      return true;
+    }
+    return M.scene === 'sheet' && now >= liveTo;
+  }
+  let asleep = false;   // giant.js: another page covers the city: not one frame is drawn under it
+  function sleep(on) { asleep = !!on; if (on) { cancelAnimationFrame(raf); raf = 0; picDrop(); } else askKick(); }
+  function kick() { if (!raf && !asleep && !resting()) raf = requestAnimationFrame(tick); }
+  function askKick() {
+    stale = allOld = true;   // something on the map may have changed: new pictures of it
+    if (!inTick) liveTo = Math.max(performance.now(), slideTo) + 900;
+    kick();
+  }
+  // the last picture fades out over the new one: the map and a duel's board, or two cities, never swap in one frame
+  const ghost = { cv: null, t: 0 };
+  const GHOST_MS = 200;
+  function ghostTake() {
+    if (still() || document.hidden || !M.C || !cv.width) return;
+    if (!ghost.cv) ghost.cv = document.createElement('canvas');
+    ghost.cv.width = cv.width; ghost.cv.height = cv.height;
+    ghost.cv.getContext('2d').drawImage(cv, 0, 0);
+    ghost.t = -1;   // its time starts with the first frame that draws it
+  }
+  function ghostDraw(now) {
+    if (!ghost.t) return;
+    if (ghost.t < 0) ghost.t = now;
+    const u = (now - ghost.t) / GHOST_MS;
+    if (u >= 1) { ghost.t = 0; ghost.cv.width = 0; return; }   // its memory goes back
+    g.globalAlpha = 1 - u;
+    g.drawImage(ghost.cv, 0, 0, M.W, M.H);
+    g.globalAlpha = 1;
+    kick();
+  }
   // f() now, or once no duel and no result sheet is up (a link or a push must not change the city under a running duel).
   // Only the last one asked waits, 10 minutes at most
   let whenT = 0;
@@ -311,21 +411,24 @@
   }
   function size() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w0 = M.W, h0 = M.H;
     M.W = window.innerWidth; M.H = window.innerHeight;
     cv.width = M.W * dpr; cv.height = M.H * dpr;
-    if (M.C) Object.assign(cam, M.cur ? boardCam(M.cur) : home());
+    // the map stays where the player left it (the keyboard of the search made it jump back to the start); turned round = the start
+    if (M.C && M.cur) Object.assign(cam, boardCam(M.cur));
+    else if (M.C && (!w0 || !h0 || w0 !== M.W)) Object.assign(cam, home());
     emit('resize', { W: M.W, H: M.H });
-    kick();
+    if (!raf && !asleep) raf = requestAnimationFrame(tick);   // the size wiped the canvas: always drawn again, under a sheet too (kick() rests there)
   }
   const shc = {};
   function shade(h, f) {
     if (typeof h !== 'string' || h.length !== 7 || h[0] !== '#') return h || '#000';   // only #rrggbb is shaded
-    const k = h + f.toFixed(2);
-    if (shc[k]) return shc[k];
+    const k = Math.round(f * 100), of = shc[h] || (shc[h] = []);   // no text built per wall
+    if (of[k]) return of[k];
     const n = Number.parseInt(h.slice(1), 16);
     const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.trunc(v * f))));
-    shc[k] = 'rgb(' + c.join(',') + ')';
-    return shc[k];
+    of[k] = 'rgb(' + c.join(',') + ')';
+    return of[k];
   }
 
   // ---------------- the city ----------------
@@ -368,10 +471,12 @@
       C = JSON.parse(JSON.stringify(data));
       r = prep(C);
     } catch (e) { report('city ' + id, e); cityFail(id); return false; }
+    if (M.C) { emit('city:leave', { id: sv.city }); ghostTake(); }   // its last numbers, while the map is still that city's
     M.C = C; M.cur = null; rise = null; styles.length = 0;
-    flight = null; waiting.length = 0;   // a flight on its way was to a place of the city before
+    flight = null; waiting.length = 0; pan = null; glide = null;   // a flight on its way was to a place of the city before
     M.play = r.play; M.order = r.order; M.ctr = r.ctr;
-    if (failMsg) { failMsg = false; msg(''); }
+    if (failMsg || (tourName && $('msg').textContent === tourName)) { failMsg = false; msg(''); }   // the tour's line says the city left behind
+    tourName = '';
     sv.city = id;
     Object.assign(cam, home());
     dropStale(C);
@@ -379,7 +484,35 @@
     save();
     hud();
     emit('city:loaded', { id });
-    kick();
+    plate(id);
+    note('city ' + id);
+    askKick();
+  }
+
+  // 1.5.1: look.js takes the emblem off the plate and puts the next one on when its picture has loaded: for 70 ms the plate
+  // was a pin and shorter. One of our own cities (each has a picture) keeps the plate's shape: the picture lands in its place
+  function plate(id) {
+    if (!M.cities.get || !M.cities.get(id) || !M.look || !M.look.emblemUrl) return;
+    $('top').style.setProperty('--mu-emblem', 'url("' + M.look.emblemUrl(id) + '")');
+    $('top').classList.add('mu-emb');
+  }
+  // the city's screens in the bug report's log (the game's own log is in the page around this one)
+  let said = '';
+  function bugLog() {
+    try { return window.parent !== window ? window.parent.GamekitBugLog : null; } catch (e) { return null; }   // another origin: no log to write to
+  }
+  function note(s) {
+    if (s === said) return;
+    said = s;
+    const L = bugLog();
+    if (L && L.note) L.note('city', s);
+  }
+  function noteScene() {
+    if (M.scene === 'sheet') {
+      const h = $('sheet').querySelector('h2, h3'), c = sheetOpt && sheetOpt.cls;
+      note('sheet ' + ((h && h.textContent) || c || '?').trim().slice(0, 40) + (M.under === 'duel' ? ' (duel)' : ''));
+    } else if (M.scene === 'duel') note('duel block ' + (M.cur ? M.cur.i : '?'));
+    else note(M.scene);
   }
 
   // ---------------- my blocks on this phone: sv.own[city][k.i] = { on, t, l, s } (S2's world may mirror the server's map here) ----------------
@@ -413,15 +546,15 @@
   function decayLocal() {
     if (!M.opts.localDecay) return;
     const o = mineAll(), now = Date.now(), rb = robotMe();
-    let lost = 0, kept = 0, on = Object.keys(o).filter((i) => o[i].on).length;
+    let lost = 0, on = Object.keys(o).filter((i) => o[i].on).length;
     for (const i of Object.keys(o)) {
       const b = o[i];
       if (!b.on || now - b.t <= (b.s || 1) * 20 * 36e5) continue;
       // grey never takes the last three, nor more than two in one absence: somebody back after three days still has a city
       if (on <= 3 || lost >= 2) { b.t = now; continue; }
-      if (rb.n >= 30 && Math.random() < rb.acc * 0.8) { b.t = now; kept++; } else { b.on = 0; lost++; on--; }
+      if (rb.n >= 30 && Math.random() < rb.acc * 0.8) { b.t = now; } else { b.on = 0; lost++; on--; }
     }
-    if (lost) msg(T('El gris ha recuperado ' + lost, 'Grey took back ' + lost) + (kept ? T(' · tu robot salvó ' + kept, ' · your robot saved ' + kept) : ''));
+    if (lost) msg(lost === 1 ? T('Has perdido 1 manzana', 'You lost 1 block', 'Você perdeu 1 quarteirão') : T('Has perdido ' + lost + ' manzanas', 'You lost ' + lost + ' blocks', 'Você perdeu ' + lost + ' quarteirões'));
   }
   function robotMe() { return (M.robot && M.robot.me && safe(() => M.robot.me(), null)) || { n: 0, acc: 0 }; }
 
@@ -456,9 +589,16 @@
     for (let i = 0; i < a.length; i++) Pin(b.p[i][0], b.p[i][1], h, a[i]);
     return a;
   }
+  // which way round the outline runs: 1 or -1. The walls that look away from the camera are behind the building itself: not painted
+  function turnOf(b) {
+    let a = 0;
+    for (let i = 0, j = b.p.length - 1; i < b.p.length; j = i++) a += b.p[j][0] * b.p[i][1] - b.p[i][0] * b.p[j][1];
+    return a > 0 ? 1 : -1;
+  }
   function bld(b, f, col) {
+    if (!b.sg) b.sg = turnOf(b);
     const n = b.p.length, h = b.h * f, s = pts(b, 'ss', 0), t = pts(b, 'st', h);
-    if (h * Math.sin(cam.t) > 0.3) for (let i = 1; i < n; i++) wall(b, i, s, t, col);
+    if (h * Math.sin(cam.t) > 0.3) for (let i = 1; i < n; i++) { if ((s[i - 1][0] - s[i][0]) * b.sg > 0) wall(b, i, s, t, col); }
     g.fillStyle = col; g.strokeStyle = shade(col, 0.72); g.lineWidth = 0.8;
     g.beginPath();
     g.moveTo(t[0][0], t[0][1]);
@@ -528,6 +668,167 @@
     if (M.opts.drawBuildings !== false) { drawMap(); return; }
     for (const k of M.C.K) blockStyle(k);
   }
+  // ---------------- 1.6.2: the map as one ready picture ----------------
+  // Painting the city means about a thousand buildings, wall by wall. While only the place or the size of the view changes, the whole
+  // map just slides and scales, so it is painted once, larger than the screen, and that picture is moved under the finger. The next
+  // picture is painted a few buildings per frame, ahead of where the finger goes, and takes over when it is whole. Turning, tilting, a
+  // rising block or an effect: painted straight on the screen, as always. HQ: live config 'city.map' {cache: false} turns it off
+  // A second, coarser picture has the whole city: where a fast finger outruns the first one, it fills the rest until the next is ready
+  const PIC = { on: true, px: 7e6, far: 4e6, ms: 5, n: 150, age: 4000 };
+  let pic = null, all = null, job = null, spare = null, stale = true, allOld = true;
+  const near0 = (a, b) => Math.abs(a - b) < 1e-6;
+  function steady(p) { return p.C === M.C && p.W === M.W && p.H === M.H && near0(p.cam.r, cam.r) && near0(p.cam.t, cam.t) && near0(p.cam.cy, cam.cy); }
+  function still2d() {
+    if (!PIC.on || !M.C || active() !== 'map' || M.cur || rise || M.proj || M.opts.drawBuildings === false) return false;
+    if (flight && ['r', 't', 'cy'].some((q) => q in flight.to && !near0(flight.to[q], cam[q]))) return false;
+    return !(M.look && M.look.moving && M.look.moving()) && !(M.fx && M.fx.busy && M.fx.busy());
+  }
+  // where the picture p lies on the screen now: [x, y, scale]
+  const PAT = [0, 0, 1], PQ = [0, 0];
+  function lies(p) {
+    const s = cam.z / p.cam.z, q = Pin(p.cam.x, p.cam.y, 0, PQ);
+    PAT[0] = q[0] - (M.W / 2 + p.mx) * s; PAT[1] = q[1] - (M.H * cam.cy + p.my) * s; PAT[2] = s;
+    return PAT;
+  }
+  function covers(p) {
+    const [x, y, s] = lies(p);
+    return s > 0.5 && s < 1.9 && x <= 0.5 && y <= 0.5 && x + p.w * s >= M.W - 0.5 && y + p.h * s >= M.H - 0.5;
+  }
+  // how the view moves, in screen px per ms
+  function drift() {
+    const v = glide || (pan && pan.m > SLOP && performance.now() - pan.lt < 80 ? pan : null);
+    if (!v) return [0, 0];
+    const a = Pin(cam.x, cam.y, 0, PQ), x = a[0], y = a[1], b = Pin(cam.x + v.vx, cam.y + v.vy, 0, PQ);
+    return [b[0] - x, b[1] - y];
+  }
+  // is a new picture wanted? the old one is out of date, too large or small, or the finger is coming to its end
+  function wanted(p, now) {
+    if (!p || stale || !steady(p) || now - p.at > PIC.age) return true;
+    const [x, y, s] = lies(p), moving = !!(pan || glide || flight);
+    if (s > 1.25 || s < 0.8 || (!moving && Math.abs(s - 1) > 0.004)) return true;
+    const gx = [-x, x + p.w * s - M.W], gy = [-y, y + p.h * s - M.H];
+    if (!moving) return Math.min(...gx) < p.mx * 0.3 || Math.min(...gy) < p.my * 0.3;
+    const d = drift();
+    return (Math.abs(d[0]) > 0.02 && gx[d[0] > 0 ? 1 : 0] < p.mx * 0.75) || (Math.abs(d[1]) > 0.02 && gy[d[1] > 0 ? 1 : 0] < p.my * 0.75);
+  }
+  function jobStart(now) {
+    const wide = M.W > 600, mx = Math.round(M.W * (wide ? 0.2 : 0.4)), my = Math.round(M.H * (wide ? 0.15 : 0.22)), w = M.W + 2 * mx, h = M.H + 2 * my, q = Math.min(dpr, Math.sqrt(PIC.px / (w * h)));
+    const c = spare || document.createElement('canvas'), W = Math.round(w * q), H = Math.round(h * q);
+    spare = null;
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    const d = drift(), ahead = (v, m) => Math.max(-m * 0.5, Math.min(m * 0.5, v * 220)), X = M.W / 2, Y = M.H * cam.cy;
+    const at = flight || !(d[0] || d[1]) ? [cam.x, cam.y] : inv(X + ahead(d[0], mx), Y + ahead(d[1], my));
+    stale = false;
+    return { cv: c, g: c.getContext('2d'), C: M.C, order: M.order, W: M.W, H: M.H, w, h, mx, my, q, i: -1, at: now, props: null, cam: { x: at[0], y: at[1], z: cam.z, r: cam.r, t: cam.t, cy: cam.cy } };
+  }
+  // the whole city in one picture, at the opening view's scale
+  function jobAll(now) {
+    const c = Math.cos(cam.r), s = Math.sin(cam.r), ct = Math.cos(cam.t), z = Math.max(M.W / 900, M.H / 800);
+    let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+    for (const b of M.order) {
+      const u = b.m[0] * c - b.m[1] * s, v = b.m[0] * s + b.m[1] * c;
+      u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+    }
+    u0 -= 90; u1 += 90; v0 -= 200; v1 += 90;   // room for the outlines, and for the roofs at the far side
+    const w = Math.ceil((u1 - u0) * z), h = Math.ceil((v1 - v0) * ct * z), q = Math.min(dpr, Math.sqrt(PIC.far / (w * h))), u = (u0 + u1) / 2, v = (v0 + v1) / 2;
+    const p = (all && all.cv) || document.createElement('canvas'), W = Math.round(w * q), H = Math.round(h * q);
+    all = null; allOld = false;
+    if (p.width !== W || p.height !== H) { p.width = W; p.height = H; }
+    return { all: true, cv: p, g: p.getContext('2d'), C: M.C, order: M.order, W: M.W, H: M.H, w, h, mx: w / 2 - M.W / 2, my: h / 2 - M.H * cam.cy, q, i: -1, at: now, props: null,
+      cam: { x: u * c + v * s, y: v * c - u * s, z, r: cam.r, t: cam.t, cy: cam.cy } };
+  }
+  // f() with the picture's own size, camera and canvas in place of the screen's; everything back afterwards, whatever happens
+  function inPicture(j, f) {
+    const W = M.W, H = M.H, c = { ...cam }, g0 = g, F = M.props && M.props.F, f0 = F ? { ...F } : null;
+    M.W = j.w; M.H = j.h; Object.assign(cam, j.cam); cam.cy = (j.H * j.cam.cy + j.my) / j.h; g = j.g; M.still = true;
+    if (F && j.props) Object.assign(F, j.props);
+    try { f(); } finally {
+      if (F) { j.props = { ...F }; Object.assign(F, f0); }
+      M.W = W; M.H = H; Object.assign(cam, c); g = g0; M.still = false;
+    }
+  }
+  function jobOpen(j, now) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, j.cv.width, j.cv.height);
+    g.setTransform(j.q, 0, 0, j.q, 0, 0);
+    runLayer(M.layers.under, now);
+    for (const k of M.C.K) blockStyle(k);
+    j.i = 0;
+  }
+  // a few buildings more; true = the picture is whole
+  function jobStep(j, now) {
+    if (j.i < 0) { inPicture(j, () => jobOpen(j, now)); return false; }
+    const t0 = performance.now();
+    inPicture(j, () => {
+      const pad = 90 * cam.z;
+      for (let n = 0; j.i < j.order.length && n < PIC.n; j.i++) {
+        const b = j.order[j.i];
+        if (offScreen(b, pad)) continue;
+        drawBuilding(b, 1);
+        if ((++n & 7) === 0 && performance.now() - t0 > PIC.ms) { j.i++; break; }
+      }
+      g.globalAlpha = 1;
+      if (j.i >= j.order.length) runLayer(M.layers.map.filter((f) => f.still), now);
+    });
+    return j.i >= j.order.length;
+  }
+  function jobOff() {
+    if (job && job.all) all = { cv: job.cv, C: null };   // only its canvas is kept
+    else if (job) spare = job.cv;
+    job = null;
+  }
+  // painted straight for a while (or the app was away): the old pictures are of another moment, they are never shown again
+  function picDrop() {
+    jobOff();
+    if (pic) pic.C = null;
+    if (all) all.C = null;
+    stale = allOld = true;
+  }
+  const calm = () => !pan && !glide && !flight;
+  function jobNeeded(now) { return wanted(pic, now) || (calm() && (allOld || !all || !steady(all))); }
+  // more to prepare: the next picture, or at rest the one of the whole city
+  function jobNext(now) {
+    if (pic && !stale && steady(pic) && (!all || !steady(all))) return jobAll(now);   // once, also under a moving finger
+    if (wanted(pic, now)) return jobStart(now);
+    return jobNeeded(now) ? jobAll(now) : null;
+  }
+  function blit(p) {
+    const [x, y, s] = lies(p), r = (v) => (Math.abs(s - 1) < 1e-4 ? Math.round(v * dpr) / dpr : v);
+    g.drawImage(p.cv, r(x), r(y), p.w * s, p.h * s);
+  }
+  // one more step of the picture on its way; true = there is one for this view
+  function picStep(now) {
+    if (job && (!steady(job) || job.order !== M.order)) jobOff();
+    if (sortedR !== cam.r || sortedFor !== M.order) return false;   // drawMap puts the buildings in order first
+    if (!job) job = jobNext(now);
+    if (job && jobStep(job, now)) {
+      if (job.all) all = job;
+      else { spare = pic ? pic.cv : null; pic = job; }
+      job = null;
+    }
+    return !!pic && steady(pic);
+  }
+  // the whole city, only outside the sharp picture
+  function blitAround() {
+    const [x, y, s] = lies(pic);
+    g.save();
+    g.beginPath(); g.rect(0, 0, M.W, M.H); g.rect(x + 1, y + 1, pic.w * s - 2, pic.h * s - 2); g.clip('evenodd');
+    blit(all);
+    g.restore();
+  }
+  // the map from the picture: true = it is on the screen; false = paint it straight (no picture reaches this view yet)
+  function picDraw(now) {
+    if (!picStep(now)) return false;
+    if (!covers(pic)) {
+      if (!all || !steady(all)) return false;
+      blitAround();
+    }
+    if (stale) for (const k of M.C.K) blockStyle(k);   // names and heights that changed while a picture is on its way
+    blit(pic);
+    if (M.props && M.props.live) { try { M.props.live(g, now, dpr); } catch (e) { report('cars', e); } }
+    return true;
+  }
   function background() {
     try { return M.bg || '#1c2627'; } catch (e) { report('bg', e); return '#1c2627'; }   // look.js may make M.bg a getter (the sky)
   }
@@ -548,37 +849,63 @@
     M.cur = null;
     if (sheetOpt) closeSheet();
     go('map');
-    toast(T('Algo ha fallado. Vuelves al mapa.', 'Something went wrong. Back to the map.'), 2400);
+    toast(T('El duelo se ha cerrado por un error. Elige otra manzana.', 'The duel closed because of an error. Pick another block.', 'O duelo fechou por um erro. Escolha outro quarteirão.'), 2400);
   }
-  function tick(now) {
-    raf = 0;
-    let more = !!pan || !!flight || !!rise || !!glide;
+  // the camera's own movements -> something was moving
+  function stepAll(now) {
+    const more = !!pan || !!flight || !!rise || !!glide;
     if (glide) stepGlide(now);
     if (flight) stepFlight(now);
     if (rise) stepRise(now);
-    const sc = M.scenes[active()];
-    if (sceneCall(sc, 'step', now)) more = true;
+    return more;
+  }
+  // the map from its ready picture -> it is on the screen
+  function mapPicture(now) {
+    if (!still2d()) { picDrop(); return false; }
+    try { return picDraw(now); } catch (e) { PIC.on = false; job = pic = all = spare = null; report('map picture', e); return false; }
+  }
+  // the map painted straight (under = what lies below the buildings, look.js: shadows, ground marks) and its layers -> one more frame
+  function mapLayers(now, ready) {
+    if (!M.C) return false;
+    if (ready) return runLayer(M.layers.map.filter((f) => !f.still), now);
+    const under = runLayer(M.layers.under, now);
+    try { mapPass(); } catch (e) { report('map', e); }
+    return runLayer(M.layers.map, now) || under;
+  }
+  function tick(now) {
+    raf = 0;
+    inTick = true;
+    const moved = stepAll(now), sc = M.scenes[active()], more = sceneCall(sc, 'step', now) || moved;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = background(); g.fillRect(0, 0, M.W, M.H);
-    const under = M.C ? runLayer(M.layers.under, now) : false;   // look.js: shadows, ground marks (below the buildings)
-    if (M.C) { try { mapPass(); } catch (e) { report('map', e); } }
-    const lay = M.C ? runLayer(M.layers.map, now) : false;
-    const drew = sceneCall(sc, 'draw', g, now);
+    const lay = mapLayers(now, mapPicture(now)), drew = sceneCall(sc, 'draw', g, now);
     const over = runLayer(M.layers.over, now), ui = runLayer(M.layers.ui, now);
-    if (more || under || lay || drew || over || ui) kick();
+    ghostDraw(now);
+    if (more || lay || drew || over || ui || job || (still2d() && jobNeeded(now))) kick();
+    inTick = false;
   }
 
   // ---------------- scenes and input ----------------
+  // the button at the top: out of the city from the map, back to the map from anywhere else
+  function exitName(vis) {
+    const x = $('x'), map = vis === 'map';
+    x.textContent = map ? '✕' : '←';
+    x.setAttribute('aria-label', map ? T('Salir de la ciudad', 'Leave the city', 'Sair da cidade') : T('Volver al mapa', 'Back to the map', 'Voltar ao mapa'));
+  }
   function go(name) {
-    const from = M.scene;
+    const from = M.scene, was = active();
     if (from === name) return;
     scErr = 0;
     if (name === 'sheet') M.under = from === 'sheet' ? M.under : from;
     M.scene = name;
+    letGo();
     const vis = name === 'sheet' ? M.under : name;
+    if (vis !== was) ghostTake();
+    if (vis !== was && vis === 'duel') { toastQ.length = 0; toastDrop(); }   // the map's words would lie across the duel's clock and rules
     document.body.classList.toggle('mu-s-map', vis === 'map');
     document.body.classList.toggle('mu-s-duel', vis === 'duel');
-    $('x').textContent = vis === 'map' ? '✕' : '←';
+    exitName(vis);
+    noteScene();
     emit('scene', { from, to: name });
     if (vis === 'map') hud();
     kick();
@@ -609,79 +936,134 @@
     sfx('pick');
     M.duel.start(k, M.opp(k));
   }
-  function pinchDist() {
-    const p = Object.values(touches);
-    return p.length < 2 ? 0 : Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+  // ---- the fingers on the map: the point of the city under them stays under them, with one finger or two. Each time a finger
+  // comes or goes the hold starts again from where the fingers are now, so nothing jumps
+  const SLOP = 8;
+  function fingers() {
+    const p = Object.values(touches), a = p[0], b = p[1];
+    if (!a) return null;
+    return b ? { n: 2, X: (a.x + b.x) / 2, Y: (a.y + b.y) / 2, d: Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)) } : { n: 1, X: a.x, Y: a.y, d: 0 };
+  }
+  function grab(moved) {
+    const f = fingers();
+    if (!f) { pan = null; return; }
+    pan = { n: f.n, X: f.X, Y: f.Y, d: f.d, z: cam.z, w: M.inv(f.X, f.Y), m: moved, vx: 0, vy: 0, lx: cam.x, ly: cam.y, lt: performance.now() };
+  }
+  // the city's point w goes to the screen's X, Y
+  function putAt(w, X, Y) {
+    const a = M.inv(X, Y);
+    cam.x += w[0] - a[0]; cam.y += w[1] - a[1];
+    clampCam();
+  }
+  function letGo() {
+    for (const id of Object.keys(touches)) delete touches[id];
+    pan = null; glide = null;
+  }
+  // a flight nobody waits for gives way to the finger; one with an end to reach (a duel's way in, a capture) goes on
+  function flying() {
+    if (flight && !flight.done && !waiting.length) flight = null;
+    return !!(flight || rise);
   }
   const mapScene = {
     down(e) {
+      if (e.isPrimary) letGo();   // the first finger of a new touch: one whose end was never told (a sheet took it) is forgotten
       touches[e.pointerId] = { x: e.clientX, y: e.clientY };
       glide = null;
-      if (flight || rise) return;
-      const n = Object.keys(touches).length;
-      if (n === 2) pan = { pinch: pinchDist(), z: cam.z, m: 99 };
-      else if (n === 1) pan = { X: e.clientX, Y: e.clientY, x: cam.x, y: cam.y, m: 0, vx: 0, vy: 0, lx: cam.x, ly: cam.y, lt: performance.now() };
+      if (flying()) { pan = null; return; }
+      grab(Object.keys(touches).length > 1 ? 99 : 0);
       kick();
     },
     move(e) {
-      if (touches[e.pointerId]) touches[e.pointerId] = { x: e.clientX, y: e.clientY };
-      if (!pan) return;
-      if (pan.pinch) { zoomTo(pan.z * pinchDist() / (pan.pinch || 1)); return; }
-      pan.m = Math.max(pan.m, Math.hypot(e.clientX - pan.X, e.clientY - pan.Y));
-      if (pan.m > 8) {
-        const a = M.inv(pan.X, pan.Y), b = M.inv(e.clientX, e.clientY);
-        cam.x = pan.x + a[0] - b[0]; cam.y = pan.y + a[1] - b[1];
-        clampCam();
-        track(pan);
-      }
-    },
-    up(e) {
-      delete touches[e.pointerId];
-      const p = pan;
-      if (!p || p.pinch) {
-        if (!Object.keys(touches).length) pan = null;
+      const o = touches[e.pointerId];
+      if (!o) return;
+      o.x = e.clientX; o.y = e.clientY;
+      if (flight || rise) return;
+      if (!pan) { grab(99); return; }   // the flight ended under the finger
+      const f = fingers();
+      if (f.n === 1 && pan.m <= SLOP) {
+        pan.m = Math.max(pan.m, Math.hypot(f.X - pan.X, f.Y - pan.Y));
+        if (pan.m > SLOP) grab(99);     // from here, without the first 8 px as a jump
         return;
       }
-      pan = null;
-      if (p.m <= 8) { tapAt(e.clientX, e.clientY); return; }
-      if (performance.now() - p.lt < 80 && Math.hypot(p.vx, p.vy) > 0.02) { glide = { vx: p.vx, vy: p.vy, t: performance.now() }; kick(); }
-      emit('map:moved', { x: cam.x, y: cam.y });
+      if (f.n === 2) cam.z = zIn(pan.z * f.d / pan.d);
+      putAt(pan.w, f.X, f.Y);
+      track(pan);
+      kick();
     },
-    cancel(e) { delete touches[e.pointerId]; pan = null; },
-    wheel(e) { zoomTo(cam.z * (e.deltaY > 0 ? 0.9 : 1.1)); },
+    up(e) {
+      if (!touches[e.pointerId]) return;
+      delete touches[e.pointerId];
+      const p = pan;
+      if (!p) return;
+      if (Object.keys(touches).length) { grab(99); return; }   // one finger of the pinch is still down: it goes on dragging
+      pan = null;
+      if (p.m <= SLOP) { tapAt(p.X, p.Y); return; }
+      const v = Math.hypot(p.vx, p.vy) * cam.z;   // px per ms
+      if (p.n === 1 && performance.now() - p.lt < 60 && v > 0.12) {
+        const q = Math.min(1, 3.2 / v);
+        glide = { vx: p.vx * q, vy: p.vy * q, t: performance.now() };
+      } else emit('map:moved', { x: cam.x, y: cam.y });
+      kick();
+    },
+    cancel(e) {
+      delete touches[e.pointerId];
+      if (Object.keys(touches).length && !flight && !rise) grab(99); else pan = null;
+      kick();
+    },
+    wheel(e) {
+      if (flying()) return;
+      const w = M.inv(e.clientX, e.clientY);
+      cam.z = zIn(cam.z * (e.deltaY > 0 ? 0.9 : 1.1));
+      putAt(w, e.clientX, e.clientY);
+      kick();
+    },
     back() { return false; },
   };
   // the map keeps sliding after a flick and slows down (world metres per ms, smoothed over the last moves)
   let glide = null;
   function track(p) {
-    const t = performance.now(), dt = Math.max(1, t - p.lt);
-    p.vx = p.vx * 0.6 + (cam.x - p.lx) / dt * 0.4;
-    p.vy = p.vy * 0.6 + (cam.y - p.ly) / dt * 0.4;
+    const t = performance.now(), dt = t - p.lt;
+    if (dt < 4) return;   // several moves in one frame: measured together with the next one
+    p.vx = p.vx * 0.5 + (cam.x - p.lx) / dt * 0.5;
+    p.vy = p.vy * 0.5 + (cam.y - p.ly) / dt * 0.5;
     p.lx = cam.x; p.ly = cam.y; p.lt = t;
   }
   function stepGlide(now) {
     if (flight || M.scene !== 'map') { glide = null; return; }
-    const dt = Math.min(40, now - glide.t), k = Math.exp(-dt / 220);
+    const dt = Math.max(0, Math.min(40, now - glide.t)), k = Math.exp(-dt / 320);
     glide.t = now;
     cam.x += glide.vx * dt; cam.y += glide.vy * dt;
     glide.vx *= k; glide.vy *= k;
+    const x = cam.x, y = cam.y;
     clampCam();
-    if (Math.hypot(glide.vx, glide.vy) < 0.004) { glide = null; emit('map:moved', { x: cam.x, y: cam.y }); }
+    if (cam.x !== x) glide.vx = 0;   // the edge of the city stops it that way only
+    if (cam.y !== y) glide.vy = 0;
+    if (Math.hypot(glide.vx, glide.vy) * cam.z < 0.02) { glide = null; emit('map:moved', { x: cam.x, y: cam.y }); }
   }
-  function zoomTo(z) {
-    const h = home().z;
-    cam.z = Math.max(h * 0.6, Math.min(h * 5, z));
-    kick();
+  // how far out and in: from (nearly) the whole city to one block as wide as the screen
+  function zIn(z) {
+    const h = Math.max(M.W / 900, M.H / 800);
+    return Math.max(h * 0.6, Math.min(h * 3.6, z));
   }
-  // the camera stays over the city (a lost thumb never leaves the player on an empty screen)
+  // the middle of the screen stays on the playable city: no drag or flick ends on empty ground
+  let edge = null;
   function clampCam() {
     if (!M.play.length) return;
-    const R = 900;
-    cam.x = Math.max(M.ctr[0] - R, Math.min(M.ctr[0] + R, cam.x));
-    cam.y = Math.max(M.ctr[1] - R, Math.min(M.ctr[1] + R, cam.y));
+    if (!edge || edge.of !== M.play) {
+      edge = { of: M.play, x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+      for (const k of M.play) {
+        edge.x0 = Math.min(edge.x0, k.x0); edge.y0 = Math.min(edge.y0, k.y0);
+        edge.x1 = Math.max(edge.x1, k.x1); edge.y1 = Math.max(edge.y1, k.y1);
+      }
+    }
+    cam.x = Math.max(edge.x0, Math.min(edge.x1, cam.x));
+    cam.y = Math.max(edge.y0, Math.min(edge.y1, cam.y));
   }
   function route(kind, e) {
-    if (M.scene === 'sheet') return;
+    if (M.scene === 'sheet') {
+      if (kind === 'up' || kind === 'cancel') letGo();   // the sheet came up under the finger
+      return;
+    }
     const sc = M.scenes[M.scene];
     if (sc && sc[kind]) { try { sc[kind](e); } catch (x) { report(M.scene + ' input ' + kind, x); sceneErr(); } }
   }
@@ -725,7 +1107,10 @@
     sheetOpt = opt;
     s.classList.add('mu-open');
     d.scrollTop = 0;
+    slideTo = performance.now() + 320;   // mundo.css: the paper rises in 0.3 s
+    if (M.scene === 'sheet') noteScene();
     go('sheet');
+    toastClear(d);
     emit('sheet:open', { opt });
     return d;
   }
@@ -734,6 +1119,8 @@
     const s = $('sheet');
     s.classList.remove('mu-open');
     sheetOpt = null;
+    slideTo = performance.now() + 220;
+    if ($('toast').classList.contains('mu-t-foot')) toastDrop();   // it stood on the paper that goes
     if (M.scene === 'sheet') go(M.under || 'map');
     emit('sheet:close', {});
     if (sheetQ.length) { clearTimeout(pumpT); pumpT = setTimeout(pump, 160); }
@@ -748,10 +1135,14 @@
   }
   // on the map a toast waits for the one before it (each keeps at least 1.5 s; three wait at most, the same words once);
   // in a duel the newest replaces the old one at once
-  let toastT = 0, toastAt = 0;
+  let toastT = 0, toastAt = 0, toastMs = 0, dropTo = 0;
   const toastQ = [];
   function toast(text, ms) {
     const t = $('toast'), left = toastAt + 1500 - performance.now();
+    if (performance.now() < dropTo) {   // the one before is still fading in another place
+      toastQ.push([text, ms]);
+      return;
+    }
     if (M.scene === 'duel') toastQ.length = 0;
     else if (t.classList.contains('mu-open') && (left > 0 || toastQ.length)) {
       if (t.textContent === text || toastQ.some((q) => q[0] === text)) return;
@@ -763,11 +1154,45 @@
     }
     toastShow(text, ms);
   }
+  // over a tall sheet the place under the plate is the sheet's own title: there the toast stands at the paper's foot, over
+  // its fixed button if it has one. -> px from the bottom, 0 = the usual place is free (the paper's layout: no slide in it)
+  function toastFoot(t) {
+    if (M.scene !== 'sheet') return 0;
+    t.classList.remove('mu-t-foot');
+    t.classList.add('mu-t-map');
+    const d = $('sheet').firstElementChild;
+    if (t.offsetTop + t.offsetHeight + 4 <= d.offsetTop) return 0;
+    const b = d.querySelector('.lk-cta');
+    return 18 + (b ? b.offsetHeight + 12 : 0);
+  }
+  // away now, with its fade; the ones that wait come after it
+  function toastDrop() {
+    const t = $('toast');
+    if (!t.classList.contains('mu-open')) return;
+    t.classList.remove('mu-open');
+    dropTo = performance.now() + 200;
+    clearTimeout(toastT);
+    toastT = setTimeout(toastNext, 200);
+  }
+  // a tall sheet comes up under a notice of the map: the notice leaves its title; one that nobody could read yet comes back at the foot
+  function toastClear(paper) {
+    const t = $('toast');
+    if (!t.classList.contains('mu-open') || !t.classList.contains('mu-t-map')) return;
+    const over = t.offsetTop + t.offsetHeight + 4 > paper.offsetTop;
+    if (!over) return;
+    if (performance.now() - toastAt < 1000) toastQ.unshift([t.textContent, toastMs]);
+    toastDrop();
+  }
   function toastShow(text, ms) {
     const t = $('toast');
     t.textContent = text;
+    // its place is chosen when it shows and kept until it goes: it jumped with every sheet and duel
+    const foot = toastFoot(t);
+    t.classList.toggle('mu-t-map', !foot && M.scene !== 'duel');
+    t.classList.toggle('mu-t-foot', !!foot);
+    if (foot) t.style.setProperty('--mu-foot', foot + 'px');
     t.classList.add('mu-open');
-    toastAt = performance.now();
+    toastAt = performance.now(); toastMs = ms;
     clearTimeout(toastT);
     toastT = setTimeout(toastNext, toastQ.length ? 1500 : ms || 2400);
   }
@@ -784,7 +1209,7 @@
     const n = M.play.filter((k) => blockStyle(k).mine).length;   // the style hooks know the server's map too (world.js)
     // eslint-disable-next-line no-unsanitized/property -- numbers and a city name from our own list
     $('top').innerHTML = '<b>' + n + '<small> / ' + M.play.length + '</small></b><span>' + esc(M.cities.name(sv.city)) + '</span>';
-    $('go').textContent = T('Jugar', 'Play') + (night() ? ' ×2' : '');
+    $('go').textContent = T('Jugar', 'Play');
     emit('hud', {});
   }
 
@@ -811,8 +1236,10 @@
   };
 
   // a city that did not load (no file, offline first open, broken data): say so and open the picker
-  let failMsg = false;
+  let failMsg = false, tourName = '';
   function cityFail(id) {
+    lift();
+    note('city failed ' + id);
     emit('city:fail', { id });
     if (!M.C) { msg(T('Esta ciudad no se ha podido abrir. Elige otra.', 'This city did not open. Pick another one.')); failMsg = true; }
     toast(T('No se ha podido abrir la ciudad', 'Could not open the city'), 2600);
@@ -824,7 +1251,7 @@
   // a grey block with a landmark (S6: k.lm, its name in k.names[0]) is a boss duel (duel.js: faster, an extra rule); never in the FTUE
   function opp(k) {
     const ftue = sv.ftue.step === 'duel';
-    return { kind: 'grey', nick: T('Gris', 'Grey'), color: '#8d887a', w: [0.5, 0.5, 0.1, 0.9, 0.1, 0.1], pace: null, lvl: 1, boss: !ftue && !!(k && k.lm), ftue };
+    return { kind: 'grey', nick: T('Robot gris', 'Grey robot', 'Robô cinza'), color: '#8d887a', w: [0.5, 0.5, 0.1, 0.9, 0.1, 0.1], pace: null, lvl: 1, boss: !ftue && !!(k && k.lm), ftue };
   }
   function freeBlocks() { return M.play.filter((k) => !own(k) && !blockStyle(k).owner); }
   // the nearest one nobody holds, else the nearest that is not mine; null = the whole city is mine
@@ -883,13 +1310,14 @@
   }
   function tourWords(k) {
     const o = M.opp(k);
-    if (o.guard) return T('La guarda un guardián. Gánasela.', 'A guardian holds this block. Win it.', 'Um guardião cuida deste quarteirão. Ganhe dele.');
-    if (o.kind === 'robot') return T('Es de ' + o.nick + '. Quítasela.', 'It belongs to ' + o.nick + '. Take it.', 'É de ' + o.nick + '. Tome dele.');
-    return T('Esta manzana es de nadie. Gánala.', 'Nobody owns this block. Win it.');
+    if (o.guard) return T('Gana al guardián y la manzana es tuya.', 'Beat the guardian and the block is yours.', 'Vença o guardião e o quarteirão é seu.');
+    if (o.kind === 'robot') return T('Gana al robot de ' + o.nick + ' y la manzana es tuya.', 'Beat ' + o.nick + '\'s robot and the block is yours.', 'Vença o robô de ' + o.nick + ' e o quarteirão é seu.');
+    return T('Gana el duelo y la manzana es tuya.', 'Win the duel and the block is yours.', 'Vença o duelo e o quarteirão é seu.');
   }
   function ftueFly() {
     const h = high();
-    msg(M.cities.name(sv.city));
+    tourName = M.cities.name(sv.city);
+    msg(tourName);
     fly(h, () => {
       const k = (M.first && safe(() => M.first.first(), null)) || nearestFree(M.ctr[0], M.ctr[1]);
       if (!k) { ftue.done('all'); return; }
@@ -940,6 +1368,7 @@
   }
   function leave() {
     sv.seen = Date.now();
+    note('closed');
     emit('close', {});
     save();
     keep();
@@ -956,7 +1385,7 @@
   }
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { hiddenAt = Date.now(); sv.seen = hiddenAt; emit('hide', {}); save(); keep(); return; }
+    if (document.hidden) { picDrop(); hiddenAt = Date.now(); sv.seen = hiddenAt; emit('hide', {}); save(); keep(); return; }
     const away = hiddenAt ? Date.now() - hiddenAt : 0;
     hiddenAt = 0;
     emit('resume', { awayMs: away, boot: false });
@@ -969,7 +1398,7 @@
     if (w !== wasWar) {
       wasWar = w;
       emit('war', { on: w });
-      if (w && M.C) toast(T('Hora de la guerra: premios ×2 hasta las 22:00', 'War hour: prizes ×2 until 22:00'), 3200);
+      if (w && M.C) toast(T('Hasta las 22:00 cada duelo da el doble de monedas', 'Until 22:00 every duel gives double coins', 'Até as 22:00 cada duelo dá o dobro de moedas'), 3200);
       hud();
     }
     if (d !== wasDay) { wasDay = d; emit('day', { day: d }); }
@@ -990,11 +1419,11 @@
     T, EN, PT, lang: LANG, B, sv, save, saveSoon, on, emit, report, esc, today, night, cc: 'ES',
     coins, spend, grant, me, call, after, sfx,
     C: null, play: [], order: [], ctr: [0, 0], cur: null, W: 0, H: 0, bg: '#1c2627', COL,
-    cam, P, Pin, inv, fly, whenMap, home, boardCam, mid, kick, shade, ease, g, cv,
+    cam, P, Pin, inv, fly, whenMap, home, boardCam, mid, sleep, kick: askKick, kickLive: kick, styleOf: (k) => styles[k.i], still: false, shade, ease, g, cv,
     layers: { under: [], map: [], over: [], ui: [] },
     styleHooks: [], blockStyle, own, claim, unclaim, mine: mineAll, freeBlocks, nearestFree, riseBlock,
     scene: 'map', under: 'map', scenes: { map: mapScene, sheet: {} }, go, tapBlock, duelAt: duel, opp,
-    sheet, closeSheet, sheetOpen: () => !!sheetOpt, toast, msg, hud, badge,
+    sheet, closeSheet, sheetOpen: () => !!sheetOpt, toast, msg, hud, badge, note,
     ftue, goBack, leave, setCity,
     cities: defaultCities,
     opts: { localDecay: true, sendResult: true, drawBuildings: true },
@@ -1020,6 +1449,7 @@
   function afterCity() {
     if (booted || !M.C) return;
     booted = true;
+    liftSoon();
     const first = sv.ftue.step === 'fly';
     const away = sv.seen ? Date.now() - sv.seen : 0;
     emit('resume', { awayMs: away, boot: true });
@@ -1031,6 +1461,7 @@
     else if (sv.ftue.step === 'map') ftueMap();
   }
   function boot() {
+    exitName('map');
     $('x').addEventListener('click', () => goBack());
     // a tap on the dim part around a sheet = back (a sheet with back: false stays)
     $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet') && sheetOpt) goBack(); });
@@ -1043,9 +1474,11 @@
       if (k) duel(k);
       else M.cities.picker();   // the whole city is mine: another one
     });
+    try { if (B && B.cfg) PIC.on = B.cfg('city.map', { cache: true }).cache !== false; } catch (e) { report('city.map', e); }
     size();
     for (const m of MODS) if (!M.loaded.includes(m) && !M[m]) report('module ' + m + ' did not load', new Error(m));
     emit('boot', {});
+    if (sv.city) $('load').lastElementChild.textContent = M.cities.name(sv.city);
     bootCity();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

@@ -9,7 +9,7 @@
 //   M.cal.next(n?, city?)       -> the next n fiestas of that city (today's first)
 //   M.cal.list(cc, city, from, to) -> every fiesta of a country / city between two days ('YYYY-MM-DD')
 //   M.cal.gene()                -> the gene the fiesta adds to the open city's duels today, or null (already on / none)
-//   M.cal.line(ev)              -> «Fallas · Bombas en cada duelo · hasta el 19 mar»
+//   M.cal.line(ev)              -> «Fallas hasta el 19 mar»
 //   M.cal.upcomingHtml(n?)      -> '<ul class="ca-next">' of the next n fiestas (sticker, name, days) for any sheet
 //   M.cal.easter(y) -> [month, day];  M.cal.cc(city) -> country code;  M.cal.TABLE
 // HQ (bridge cfg): city.cal.on (true) the whole calendar, city.cal.gene (true) the gene in the duels.
@@ -242,14 +242,11 @@
     const m = +s.slice(5, 7) - 1, d = +s.slice(8, 10);
     return M.EN ? MON.en[m] + ' ' + d : d + ' ' + T(MON.es[m], '', MON.pt[m]);
   }
-  function geneName(g) { return M.rules && M.rules.name ? M.rules.name(g) : g; }
-  // «Fallas · Bombas en cada duelo · hasta el 19 mar» (a one-day fiesta: no «hasta»)
+  // «Fallas hasta el 19 mar» (a one-day fiesta: «Hoy: San Juan»). Its rule is already among the rules at the foot of the map
   function line(ev) {
     if (!ev) return '';
     // static pieces only (S17's Portuguese dictionary is keyed by whole Spanish strings)
-    let s = ev.name + ' · ' + geneName(ev.gene) + ' ' + T('en cada duelo', 'in every duel', 'em cada duelo');
-    if (ev.days > 1) s += ' · ' + T('hasta el', 'until', 'até') + ' ' + dayText(ev.end);
-    return s;
+    return ev.days > 1 ? ev.name + ' ' + T('hasta el', 'until', 'até') + ' ' + dayText(ev.end) : T('Hoy:', 'Today:', 'Hoje:') + ' ' + ev.name;
   }
 
   // ---------------- the gene in the day's rule: M.rules.R gets it (a copy, cached), M.rules.has / M.has follow ----------------
@@ -279,15 +276,14 @@
   }
 
   // ---------------- «Novedades»: core's line under the city plate, on the map ----------------
-  // no fiesta today: the next one when it is a week away or less («Fallas en 3 días · Bombas en cada duelo»)
+  // no fiesta today: the next one when it is a week away or less («Fallas en 3 días»)
   function soon() {
     const nx = next(1)[0];
     if (!nx) return '';
     const cc = cityCc(), n = Math.round((msOf(nx.start) - msOf(localDay(cc, Date.now()))) / DAY);
     if (n < 1 || n > 7) return '';
-    const g = geneName(nx.gene);
     const when = n === 1 ? T('mañana', 'tomorrow', 'amanhã') : T('en', 'in', 'em') + ' ' + n + ' ' + T('días', 'days', 'dias');
-    return nx.name + ' ' + when + ' · ' + g + ' ' + T('en cada duelo', 'in every duel', 'em cada duelo');
+    return nx.name + ' ' + when;
   }
   let shown = '';
   function paint() {

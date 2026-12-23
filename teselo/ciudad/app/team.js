@@ -69,7 +69,7 @@
     M.call('GET', '/v1/city/team', { city: id }).then((j) => {
       busy = false;
       if (id !== city()) sync(true);   // the city changed meanwhile
-      if (!j || j.city !== id) return;
+      if (!j || j.city !== id) { loaded(); return; }
       j.got = Date.now();
       S.views[id] = j;
       keepViews();
@@ -77,8 +77,9 @@
       fresh(j);
       M.saveSoon();
       M.kick();
+      loaded();
       M.emit('team:sync', { city: id });
-    }, () => { busy = false; if (id !== city()) sync(true); });
+    }, () => { busy = false; if (id !== city()) sync(true); else loaded(); });
   }
   function fresh(j) {
     intro(j);
@@ -98,10 +99,10 @@
     S.intro = S.intro || {};
     if (S.intro[id] || (M.ftue && M.ftue.step !== 'done') || (mates < 2 && !fr)) return;
     S.intro[id] = 1;
-    const who = mates >= 2 ? T(esc(j.team.name) + ': ' + mates + ' con manzanas aquí', esc(j.team.name) + ': ' + mates + ' with blocks here') : friendsWord(fr);
+    const who = mates >= 2 ? T(esc(j.team.name) + ': ' + mates + ' jugadores con manzanas aquí', esc(j.team.name) + ': ' + mates + ' players with blocks here', esc(j.team.name) + ': ' + mates + ' jogadores com quarteirões aqui') : friendsWord(fr);
     M.sheet('<div class="tm-head">' + dot(j.team ? colOf(j.team) : '#8d887a') + '<h2>' + esc(cityName(id)) + '</h2></div><p>' + who + '</p><p class="tm-sub">' +
-      T('Un barrio entero de tu equipo se pinta de vuestro color y paga más alquiler. Por la noche vuestros robots se cubren entre vecinos.',
-        'A whole district of your team takes your colour and pays more rent. At night your robots cover each other next door.') + '</p>',
+      T('Si tu equipo gana un barrio entero, da más alquiler.',
+        'If your team wins a whole district, it pays more rent.', 'Se sua equipe ganhar um bairro inteiro, ele dá mais aluguel.') + '</p>',
     [[T('Ver equipo', 'See team'), 'g', open], [T('Vale', 'OK'), 'w']], { queue: true, cls: 'tm-sheet' });
   }
 
@@ -109,24 +110,31 @@
   const LOG_TXT = {
     help: (x) => T('Has recuperado ' + esc(nameOf(x)) + ' para ' + esc(x.nick), 'You won back ' + esc(nameOf(x)) + ' for ' + esc(x.nick)),
     saved: (x) => T(esc(x.nick) + ' ha recuperado ' + esc(nameOf(x)) + ' para ti', esc(x.nick) + ' won back ' + esc(nameOf(x)) + ' for you'),
-    war: (x) => T('Guerra de equipos: ' + x.rank + '.º', 'Team war: #' + x.rank),
-    boost: (x) => T('Has reforzado ' + esc(nameOf(x)), 'You reinforced ' + esc(nameOf(x))),
-    boosted: (x) => T(esc(x.nick) + ' ha reforzado ' + esc(nameOf(x)) + ' para esta noche', esc(x.nick) + ' reinforced ' + esc(nameOf(x)) + ' for tonight'),
+    war: (x) => T('Tu equipo ha quedado en el puesto ' + x.rank, 'Your team finished in place ' + x.rank, 'Sua equipe ficou na posição ' + x.rank),
+    boost: (x) => T('Has ayudado a defender ' + esc(nameOf(x)), 'You helped defend ' + esc(nameOf(x)), 'Você ajudou a defender ' + esc(nameOf(x))),
+    boosted: (x) => T(esc(x.nick) + ' te ayuda a defender ' + esc(nameOf(x)) + ' esta noche', esc(x.nick) + ' helps you defend ' + esc(nameOf(x)) + ' tonight', esc(x.nick) + ' ajuda você a defender ' + esc(nameOf(x)) + ' esta noite'),
   };
+  let asking = false;
   function claim(j) {
     const due = (j.log || []).filter((x) => !x.paid && x.coins > 0).map((x) => x.id);
     for (const x of j.log || []) if (x.kind === 'boosted' && !S.toasted.includes(x.id)) note(x);
-    if (!due.length || !online()) return;
-    M.call('POST', '/v1/city/team/claim', { ids: due }).then((r) => {
-      if (!r || !r.coins) return;
+    // S.asked: rows asked for whose answer never came; the server says those again (its own `paid` is already 1)
+    const again = Array.isArray(S.asked) ? S.asked.slice(0, 20) : [], ids = [...new Set([...again, ...due])].slice(0, 40);
+    if (!ids.length || !online() || asking) return;
+    S.asked = ids; asking = true; M.saveSoon();
+    M.call('POST', '/v1/city/team/claim', { ids, again }).then((r) => {
+      asking = false;
+      if (!r) return;
+      S.asked = []; M.saveSoon();
+      if (!r.coins) return;
       M.grant(int(r.coins), 'team');
       const got = (j.log || []).filter((x) => (r.ids || []).includes(x.id));
       for (const x of got) x.paid = 1;
       const first = got[0];
-      M.toast((first && LOG_TXT[first.kind] ? textOf(first) + ' · ' : '') + '+' + int(r.coins), 3200);
+      M.toast((first && LOG_TXT[first.kind] ? textOf(first) + '. ' : '') + '+' + int(r.coins) + T(' monedas', ' coins', ' moedas'), 3200);
       if (M.sfx) M.sfx('coin');
       M.saveSoon();
-    }, () => {});
+    }, () => { asking = false; });
   }
   // toasts are plain text: the markup helpers above escape for sheets, so strip back to text here
   function textOf(x) { const d = document.createElement('div'); d.innerHTML = LOG_TXT[x.kind](x); return d.textContent; }   // eslint-disable-line no-unsanitized/property -- esc()'d
@@ -307,26 +315,31 @@
     g.arcTo(x, y, x + w, y, r);
     g.closePath();
   }
+  let tFade = null;
+  function nameTag(g, o, clear) {   // a team's name under the district it holds
+    M.Pin(o.d.c[0], o.d.c[1], 0, PT);
+    const w = Math.min(180, g.measureText(o.info.name).width + 18), y = PT[1] + 14, key = o.d.id === undefined ? o.info.name : o.d.id;
+    const on = clear(PT[0] - w / 2, PT[1]) && clear(PT[0] + w / 2, PT[1]) && clear(PT[0], PT[1] + 36), a = tFade ? tFade.at(key, on) : Number(on);
+    if (a <= 0) return;
+    g.globalAlpha = 0.95 * a; g.fillStyle = colOf(o.info);
+    pill(g, PT[0] - w / 2, y, w, 22); g.fill();
+    g.fillStyle = '#ffffff';
+    g.fillText(o.info.name, PT[0], y + 12, w - 10);
+  }
   function labels(g) {
-    if (!view || !M.Pin || !onMap()) return;
+    if (!view || !M.Pin || !onMap()) return false;
+    if (!tFade && M.look && M.look.fader) tFade = M.look.fader();
+    if (tFade) tFade.begin();
     g.save();
     const font = (M.look && M.look.font) || 'sans-serif', clear = (M.look && M.look.clear) || (() => true);
     g.font = '400 13px ' + font;
     g.textBaseline = 'middle';
     g.textAlign = 'center';
-    for (const o of ownedNow()) {
-      if (!o || !o.info.name) continue;
-      M.Pin(o.d.c[0], o.d.c[1], 0, PT);
-      if (!clear(PT[0], PT[1])) continue;
-      const w = Math.min(180, g.measureText(o.info.name).width + 18), y = PT[1] + 14;
-      g.globalAlpha = 0.95; g.fillStyle = colOf(o.info);
-      pill(g, PT[0] - w / 2, y, w, 22); g.fill();
-      g.fillStyle = '#ffffff';
-      g.fillText(o.info.name, PT[0], y + 12, w - 10);
-    }
+    for (const o of ownedNow()) if (o && o.info.name) nameTag(g, o, clear);
     faces(g);
     sos(g);
     g.restore();
+    return !!tFade && tFade.more();
   }
   // my friends' blocks: their robot's face over the block (look.js's stickers; nothing until the file loaded)
   function faces(g) {
@@ -382,35 +395,35 @@
   function rallyOf(o) { return (view && view.rallies || []).find((r) => !r.mine && r.pk === o.pk) || null; }
   function allySheet(k, o, a) {
     const boosted = view && view.boosts && view.boosts[k.i];
-    const tname = view.team ? ' · ' + esc(view.team.name) : '';
+    const tname = view.team ? ': ' + esc(view.team.name) : '';
     const who = a === 'team' ? T('De tu equipo', 'Your team') + tname : T('Tu amigo', 'Your friend');
     const html = '<div class="tm-head"><i class="tm-dot" style="background:' + esc(o.color) + '"></i><h2>' + esc(o.nick) + '</h2></div>' +
-      '<p>' + esc(blockName(k)) + ' · ' + who + '</p>' +
-      (boosted ? '<p class="tm-sub">' + T('Reforzada esta noche por ', 'Reinforced tonight by ') + esc(boosted) + '</p>' : '');
+      '<p>' + esc(blockName(k)) + '</p><p class="tm-sub">' + who + '</p>' +
+      (boosted ? '<p class="tm-sub">' + T('Esta noche ayuda a defenderla ' + esc(boosted), esc(boosted) + ' helps defend it tonight', 'Esta noite ' + esc(boosted) + ' ajuda a defendê-lo') + '</p>' : '');
     const bt = [];
     const r = rallyOf(o);
-    if (r) bt.push([T('Ayudar', 'Help') + ' · ' + esc(nameOf(r)), 'g', () => help(r)]);
-    if (!boosted) bt.push([T('Reforzar esta noche', 'Reinforce for tonight'), '', () => boost(k)]);
+    if (r) bt.push([T('Ayudar en ', 'Help at ', 'Ajudar em ') + esc(nameOf(r)), 'g', () => help(r)]);
+    if (!boosted) bt.push([T('Ayudar a defenderla esta noche', 'Help defend it tonight', 'Ajudar a defendê-lo esta noite'), '', () => boost(k)]);
     if (a === 'friend') bt.push([T('Retar', 'Challenge'), 'g', () => M.duelAt(k)]);
     bt.push([T('Vale', 'OK'), 'w']);
     M.sheet(html, bt, { cls: 'tm-sheet' });
   }
 
   // ---------------- rally: ask, help, rescue ----------------
-  function ask(x) {
-    if (!online()) { M.toast(T('Sin conexión', 'No connection'), 2000); return; }
+  function ask(x, b) {
+    if (!online()) { b.disabled = false; M.toast(NO_NET(), 2000); return; }
     M.call('POST', '/v1/city/team/rally', { city: city(), block: x.block, name: nameOf(x) }).then((r) => {
       if (r && r.ok === false) { M.toast(T('Ya has pedido ayuda 3 veces hoy', 'You asked for help 3 times today'), 2600); return; }
-      M.toast(T('Tu equipo lo verá', 'Your team will see it'), 2400);
+      M.toast(T('Tu equipo verá que pides ayuda', 'Your team will see that you need help', 'Sua equipe verá que você pede ajuda'), 2400);
       track('team_rally', { city: city() });
       sync(true);
-    }, () => M.toast(T('No se ha podido pedir', 'Could not ask'), 2200));
+    }, (err) => { b.disabled = false; M.toast(noAnswer(err) ? NO_NET() : T('No se ha podido pedir ayuda', 'Could not ask for help', 'Não foi possível pedir ajuda'), 2200); });
   }
   function help(r) {
     const k = blockAt(r.block);
     if (!k) return;
     const o = ownerOf(k.i);
-    if ((o && o.mine) || mineAt(k.i)) { M.toast(T('Ya es tuya', 'It is yours already'), 2000); return; }
+    if ((o && o.mine) || mineAt(k.i)) { M.toast(T('Esta manzana ya es tuya', 'This block is already yours', 'Este quarteirão já é seu'), 2000); return; }
     track('team_help', { city: city() });
     M.fly(M.boardCam(k), () => M.duelAt(k), 500);
   }
@@ -430,19 +443,24 @@
       }, (err) => { if (!err || !err.status || err.status >= 500) S.resq.push(x); });
     }
   }
-  function say(rid, p) {
-    if (!online()) return;
-    M.call('POST', '/v1/city/team/say', { rally: rid, p }).then(() => sync(true), () => {});
-    M.toast(phrase('p:' + p), 1400);
+  const NO_NET = () => T('Sin conexión', 'No connection', 'Sem conexão');
+  const noAnswer = (err) => !err || !err.status;   // nothing came back: no network, not a «no» from the server
+  function say(rid, p, b) {
+    const no = (err) => { b.disabled = false; M.toast(noAnswer(err) ? NO_NET() : T('No se ha podido enviar el mensaje', 'The message could not be sent', 'Não foi possível enviar a mensagem'), 2200); };
+    if (!online()) { no(null); return; }
+    M.call('POST', '/v1/city/team/say', { rally: rid, p }).then(() => {
+      M.toast(T('Mensaje enviado: ', 'Message sent: ', 'Mensagem enviada: ') + phrase('p:' + p), 1800);
+      sync(true);
+    }, no);
   }
   function boost(k) {
     if (!online()) { M.toast(T('Sin conexión', 'No connection'), 2000); return; }
     M.call('POST', '/v1/city/team/boost', { city: city(), block: k.i }).then((r) => {
-      if (r && r.ok === false) { M.toast(T('Hoy ya has reforzado 3', 'You reinforced 3 today'), 2400); return; }
-      M.toast(T('Su robot defenderá más fuerte esta noche', 'Their robot defends harder tonight'), 2600);
+      if (r && r.ok === false) { M.toast(T('Hoy ya has ayudado a defender 3 manzanas', 'You already helped defend 3 blocks today', 'Hoje você já ajudou a defender 3 quarteirões'), 2400); return; }
+      M.toast(T('Su manzana estará mejor defendida esta noche', 'Their block is better defended tonight', 'O quarteirão dele estará mais bem defendido esta noite'), 2600);
       track('team_boost', { city: city() });
       sync(true);
-    }, () => M.toast(T('No se ha podido', 'Could not do it'), 2000));
+    }, (err) => M.toast(noAnswer(err) ? NO_NET() : T('No se ha podido ayudar', 'Could not help', 'Não foi possível ajudar'), 2000));
   }
 
   // ---------------- invite a friend to my city (S2's challenge link: a free block next to mine) ----------------
@@ -488,7 +506,7 @@
         T('la tiene ', 'held by ') + esc(r.by) + '</small> ' + says(r) + '</span><button type="button" class="tm-go" data-help="' + int(r.id) + '">' + T('Ayudar', 'Help') + '</button>' + chips(r.id, ['vamos', 'animo']) + '</li>');
     const sv2 = (view.saved || []).slice(0, 4).map((r) => '<li>' + dot(r.color) + '<span>' + T(esc(r.helper) + ' recuperó ' + esc(nameOf(r)) + ' para ' + esc(r.nick), esc(r.helper) + ' won back ' + esc(nameOf(r)) + ' for ' + esc(r.nick)) + ' ' + says(r) + '</span>' +
       (r.mine ? chips(r.id, ['gracias', 'genial']) : '') + '</li>');
-    const ls = (view.lost || []).map((x) => '<li>' + dot('#e0533d') + '<span>' + esc(nameOf(x)) + ' · ' + T('te la quitó ', 'taken by ') + esc(x.by) + '</span><button type="button" class="tm-go" data-ask="' + int(x.block) + '">' + T('Pedir ayuda', 'Ask for help') + '</button></li>');
+    const ls = (view.lost || []).map((x) => '<li>' + dot('#e0533d') + '<span>' + T(esc(x.by) + ' te quitó ' + esc(nameOf(x)), esc(x.by) + ' took ' + esc(nameOf(x)) + ' from you', esc(x.by) + ' tirou ' + esc(nameOf(x)) + ' de você') + '</span><button type="button" class="tm-go" data-ask="' + int(x.block) + '">' + T('Pedir ayuda', 'Ask for help') + '</button></li>');
     const all = [...rs, ...ls, ...sv2];
     return all.length ? '<ul class="tm-list">' + all.join('') + '</ul>' : '';
   }
@@ -496,29 +514,29 @@
     const t = view.team ? target() : null;
     if (!t) return '';
     const nm = t.d.name ? esc(t.d.name) : T('un barrio', 'a district');
-    return '<div class="tm-rep">' + dot(teamCol) + '<span>' + T('Objetivo del equipo: ' + nm + ' · falta' + (t.miss.length > 1 ? 'n ' : ' ') + t.miss.length,
-      'Team target: ' + nm + ' · ' + t.miss.length + ' to go') + '</span><button type="button" class="tm-go" data-goal="' + int(t.miss[0]) + '">' + T('Ir', 'Go') + '</button></div>';
+    return '<div class="tm-rep">' + dot(teamCol) + '<span>' + (t.miss.length > 1 ? T('A tu equipo le faltan ' + t.miss.length + ' manzanas en ' + nm, 'Your team needs ' + t.miss.length + ' more blocks in ' + nm, 'Faltam ' + t.miss.length + ' quarteirões para sua equipe em ' + nm)
+      : T('A tu equipo le falta 1 manzana en ' + nm, 'Your team needs 1 more block in ' + nm, 'Falta 1 quarteirão para sua equipe em ' + nm)) + '</span><button type="button" class="tm-go" data-goal="' + int(t.miss[0]) + '">' + T('Ir', 'Go') + '</button></div>';
   }
   function memberRows() {
     const t = view.team;
     if (!t) return '';
     const mem = (t.members || []).filter((m) => m.blocks || m.me).slice(0, 12);
-    return '<p class="tm-h3">' + T('En esta ciudad', 'In this city') + '</p><ul class="tm-list">' + mem.map((m) => '<li>' + dot(m.color) + '<span>' + esc(m.nick) + (m.me ? T(' (tú)', ' (you)') : '') + '</span><b>' + m.blocks + '</b></li>').join('') + '</ul>';
+    return '<p class="tm-h3">' + T('Manzanas de tu equipo en esta ciudad', 'Blocks of your team in this city', 'Quarteirões da sua equipe nesta cidade') + '</p><ul class="tm-list">' + mem.map((m) => '<li>' + dot(m.color) + '<span>' + esc(m.nick) + (m.me ? T(' (tú)', ' (you)', ' (você)') : '') + '</span><b>' + m.blocks + '</b></li>').join('') + '</ul>';
   }
   function friendRows() {
     const fs = view.friends || [];
     if (!fs.length) return '';
-    return '<p class="tm-h3">' + T('Tus amigos aquí', 'Your friends here') + '</p><ul class="tm-list">' + fs.slice(0, 8).map((f) => '<li>' + dot(f.color) + '<span>' + esc(f.nick) + '</span><b>' + f.blocks.length + '</b><button type="button" class="tm-go" data-fly="' + int(f.blocks[0]) + '">' + T('Ver', 'See') + '</button></li>').join('') + '</ul>';
+    return '<p class="tm-h3">' + T('Manzanas de tus amigos aquí', 'Blocks of your friends here', 'Quarteirões dos seus amigos aqui') + '</p><ul class="tm-list">' + fs.slice(0, 8).map((f) => '<li>' + dot(f.color) + '<span>' + esc(f.nick) + '</span><b>' + f.blocks.length + '</b><button type="button" class="tm-go" data-fly="' + int(f.blocks[0]) + '">' + T('Ver', 'See') + '</button></li>').join('') + '</ul>';
   }
   function chestLine(w, mine) {
     const sc = mine ? mine.score : 0, next = (w.chest || []).find((s) => sc < s[0]);
     if (!next) return '<p class="tm-sub">' + T('Cofre del equipo: completo', 'Team chest: full') + '</p>';
     const pc = Math.round(Math.min(1, sc / next[0]) * 100);
-    return '<div class="tm-bar"><i style="width:' + pc + '%"></i><span>' + T('Cofre del equipo ', 'Team chest ') + sc + '/' + next[0] + '</span><b>+' + next[1] + '</b></div>';
+    return '<div class="tm-bar"><i style="width:' + pc + '%"></i><span>' + T('Cofre del equipo: ' + sc + ' de ' + next[0] + ' puntos', 'Team chest: ' + sc + ' of ' + next[0] + ' points', 'Baú da equipe: ' + sc + ' de ' + next[0] + ' pontos') + '</span><b>+' + next[1] + '</b></div>';
   }
   function distWord(n) {
     if (!n) return '';
-    return ' · ' + n + (n > 1 ? T(' barrios', ' districts') : T(' barrio', ' district'));
+    return T(' y ', ' and ', ' e ') + n + (n > 1 ? T(' barrios', ' districts') : T(' barrio', ' district'));
   }
   // the teams holding most of all the cities together (the server's real members only)
   function worldRows(w) {
@@ -531,12 +549,12 @@
     const w = view.war;
     if (!w) return '';
     const mine = w.mine, me = view.team ? view.team.id : null;
-    const rows = (w.top || []).map((s) => '<li class="' + (s.id === me ? 'tm-me' : '') + '"><b>' + (s.rank || '·') + '</b>' + dot(colOf(s)) + '<span>' + esc(s.name) + ' <small>' + s.members + ' · ' + s.blocks + T(' manz.', ' blocks') + distWord(s.dists) + '</small></span><b>' + s.score + '</b></li>');
-    const need = mine && !mine.rank ? '<p class="tm-sub">' + T('Hace falta otro compañero con manzanas aquí para puntuar', 'One more teammate with blocks here to score') + '</p>' : '';
+    const rows = (w.top || []).map((s) => '<li class="' + (s.id === me ? 'tm-me' : '') + '"><b>' + (s.rank || '–') + '</b>' + dot(colOf(s)) + '<span>' + esc(s.name) + ' <small>' + s.blocks + T(' manzanas', ' blocks', ' quarteirões') + distWord(s.dists) + '</small></span><b>' + s.score + '</b></li>');
+    const need = mine && !mine.rank ? '<p class="tm-sub">' + T('Tu equipo necesita 2 jugadores con manzanas aquí para tener puntos.', 'Your team needs 2 players with blocks here to get points.', 'Sua equipe precisa de 2 jogadores com quarteirões aqui para ter pontos.') + '</p>' : '';
     const ends = new Date(w.ends).toLocaleDateString(M.lang, { weekday: 'long' });
     const pz = (w.prizes || []).map((n, i) => '<span class="wo-top' + (i + 1) + '"><i>' + (i + 1) + '</i>+' + n + '</span>').join('');
-    return '<p class="tm-h3">' + T('Guerra de equipos · acaba el ', 'Team war · ends ') + esc(ends) + '</p>' + (rows.length ? '<ul class="tm-list tm-rank">' + rows.join('') + '</ul>' : '<p class="tm-sub">' + T('Ningún equipo tiene manzanas aquí todavía.', 'No team holds blocks here yet.') + '</p>') +
-      need + (view.team ? chestLine(w, mine) : '') + '<div class="wo-prizes">' + pz + '</div>' + worldRows(w) + '<p class="tm-sub">' + T('Puntos: manzanas + plantas + ' + (w.dpts || 3) + ' por barrio entero. Premio para cada compañero con manzanas aquí.', 'Points: blocks + floors + ' + (w.dpts || 3) + ' a whole district. Every teammate with blocks here gets the prize.') + '</p>';
+    return '<p class="tm-h3">' + T('La guerra de equipos acaba el ', 'The team war ends on ', 'Guerra de equipes até ') + esc(ends) + '</p>' + (rows.length ? '<ul class="tm-list tm-rank">' + rows.join('') + '</ul>' : '<p class="tm-sub">' + T('Ningún equipo tiene manzanas aquí todavía.', 'No team holds blocks here yet.') + '</p>') +
+      need + (view.team ? chestLine(w, mine) : '') + '<div class="wo-prizes">' + pz + '</div>' + worldRows(w) + '<div class="v151-chips"><span class="v151-chip">' + T('Manzana', 'Block', 'Quarteirão') + ' <em>+1' + T(' punto', ' point', ' ponto') + '</em></span><span class="v151-chip">' + T('Planta', 'Floor', 'Andar') + ' <em>+1' + T(' punto', ' point', ' ponto') + '</em></span><span class="v151-chip">' + T('Barrio', 'District', 'Bairro') + ' <em>+' + int(w.dpts || 3) + T(' puntos', ' points', ' pontos') + '</em></span></div>';
   }
   function joinRows() {
     const js = view.join || [];
@@ -544,24 +562,37 @@
       return '<p class="tm-sub">' + T('Podrás unirte a un equipo más adelante, al pasar niveles en Aventura.', 'You can join a team later on, as you pass Adventure levels.', 'Você vai poder entrar numa equipe mais para a frente, passando níveis na Aventura.') + '</p>';
     }
     if (!js.length) return view.team ? '' : '<p class="tm-sub">' + T('Únete a un equipo desde Equipo, en Inicio: aquí jugaréis juntos.', 'Join a team from Team on the home screen: here you play together.') + '</p>';
-    return '<p class="tm-h3">' + T('Equipos que juegan aquí', 'Teams playing here') + '</p><ul class="tm-list">' + js.map((t) => '<li>' + dot(colOf(t)) + '<span>' + esc(t.name) + ' <small>' + t.here + T(' aquí', ' here') + '</small></span><button type="button" class="tm-go" data-join="' + int(t.id) + '">' + T('Unirme', 'Join') + '</button></li>').join('') + '</ul>';
+    return '<p class="tm-h3">' + T('Equipos que juegan aquí', 'Teams playing here') + '</p><ul class="tm-list">' + js.map((t) => '<li>' + dot(colOf(t)) + '<span>' + esc(t.name) + ' <small>' + t.here + T(' jugadores aquí', ' players here', ' jogadores aqui') + '</small></span><button type="button" class="tm-go" data-join="' + int(t.id) + '">' + T('Unirme', 'Join') + '</button></li>').join('') + '</ul>';
   }
   function head() {
     const t = view.team;
     if (!t) return '<h2>' + T('Equipo', 'Team') + '</h2>';
-    return '<div class="tm-head">' + dot(colOf(t)) + '<h2>' + esc(t.name) + '</h2></div><p class="tm-sub">' + t.here + T(' con manzanas en ', ' with blocks in ') + esc(cityName(city())) + nightLine() + '</p>';
+    return '<div class="tm-head">' + dot(colOf(t)) + '<h2>' + esc(t.name) + '</h2></div><p class="tm-sub">' + t.here + T(' jugadores con manzanas en ', ' players with blocks in ', ' jogadores com quarteirões em ') + esc(cityName(city())) + nightLine() + '</p>';
   }
+  const nightWords = (n) => T('Manzanas anoche: ' + n.won + ' ganadas, ' + n.held + ' defendidas y ' + n.lost + ' perdidas', 'Blocks last night: ' + n.won + ' won, ' + n.held + ' defended and ' + n.lost + ' lost',
+    'Quarteirões ontem à noite: ' + n.won + ' ganhos, ' + n.held + ' defendidos e ' + n.lost + ' perdidos');
   function nightLine() {
     const n = view.night;
     if (!n || !(n.won + n.held + n.lost)) return '';
-    return '<br>' + T('Anoche: ', 'Last night: ', 'Ontem à noite: ') + '+' + n.won + ' · ' + n.held + T(' defendidas', ' held') + ' ·\u00a0−' + n.lost;
+    return '<br>' + nightWords(n);
+  }
+  // opened before this city's team is here: it says it is loading, then becomes the team's sheet or says there is no connection
+  let waitP = null;
+  const OFF = () => T('Sin conexión: tu equipo aparecerá al volver la red.', 'Offline: your team shows up when you are back online.');
+  function openEmpty() {
+    sync(true);
+    const d = M.sheet('<h2>' + T('Equipo', 'Team') + '</h2><p class="tm-wait">' + (busy ? T('Cargando tu equipo…', 'Loading your team…', 'Carregando sua equipe…') : OFF()) + '</p>', [[T('Vale', 'OK'), 'w']]);
+    waitP = d && busy ? d.querySelector('.tm-wait') : null;
+  }
+  function loaded() {   // the answer came, or it never will
+    if (busy) return;   // that was the city before: this one's is on its way
+    const p = waitP;
+    waitP = null;
+    if (!p || !p.isConnected || !M.sheetOpen()) return;   // closed, or another sheet took its place
+    if (view) open(); else p.textContent = OFF();
   }
   function open() {
-    if (!view) {
-      M.sheet('<h2>' + T('Equipo', 'Team') + '</h2><p>' + T('Sin conexión: tu equipo aparecerá al volver la red.', 'Offline: your team shows up when you are back online.') + '</p>', [[T('Vale', 'OK'), 'w']]);
-      sync(true);
-      return;
-    }
+    if (!view) { openEmpty(); return; }
     const html = head() + targetRow() + rallyRows() + memberRows() + friendRows() + warRows() + joinRows();
     const d = M.sheet(html, [[T('Invitar a un amigo', 'Invite a friend', 'Convidar um amigo'), 'g', invite], [T('Vale', 'OK'), 'w']], { cls: 'tm-sheet' });
     if (d) wire(d);
@@ -580,7 +611,7 @@
     ev.stopPropagation();
     const b = ev.currentTarget, x = lostAt(int(b.dataset.ask));
     b.disabled = true;
-    if (x) ask(x);
+    if (x) ask(x, b);
   }
   function onGoal(ev) {
     ev.stopPropagation();
@@ -591,7 +622,7 @@
   function wire(d) {
     d.querySelectorAll('[data-help]').forEach((b) => b.addEventListener('click', onHelp));
     d.querySelectorAll('[data-ask]').forEach((b) => b.addEventListener('click', onAsk));
-    d.querySelectorAll('[data-say]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); b.disabled = true; say(int(b.dataset.r), b.dataset.say); }));
+    d.querySelectorAll('[data-say]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); b.disabled = true; say(int(b.dataset.r), b.dataset.say, b); }));
     d.querySelectorAll('[data-fly]').forEach((b) => b.addEventListener('click', (ev) => {
       ev.stopPropagation();
       const k = blockAt(int(b.dataset.fly));
@@ -613,16 +644,16 @@
       M.toast(T('Ya estás en el equipo', 'You are in the team'), 2400);
       track('team_join', { city: city() });
       sync(true);
-    }, () => M.toast(T('No se ha podido: el equipo puede estar lleno', 'Could not join: the team may be full'), 2600));
+    }, (err) => M.toast(noAnswer(err) ? NO_NET() : T('No se ha podido: el equipo puede estar lleno', 'Could not join: the team may be full'), 2600));
   }
 
   // ---------------- the morning report line (S2's report sheet) ----------------
   function reportLine() {
     if (!view || (!view.team && !(view.rallies || []).length)) return '';
     const n = view.night, r = (view.rallies || []).find((x) => !x.mine);
-    const night = view.team && n ? T('Tu equipo esta noche: ', 'Your team tonight: ') + '+' + n.won + ' · ' + n.held + T(' defendidas', ' held') + ' ·\u00a0−' + n.lost : '';
+    const night = view.team && n ? T('Tu equipo. ', 'Your team. ', 'Sua equipe. ') + nightWords(n) : '';
     const sosTxt = r ? T(esc(r.nick) + ' necesita ayuda en ' + esc(nameOf(r)), esc(r.nick) + ' needs help at ' + esc(nameOf(r))) : '';
-    const lost = (view.lost || []).length ? T('Tu equipo puede recuperar lo que perdiste', 'Your team can win back what you lost') : '';
+    const lost = (view.lost || []).length ? T('Tu equipo puede recuperar tus manzanas perdidas', 'Your team can win back the blocks you lost', 'Sua equipe pode recuperar os quarteirões que você perdeu') : '';
     const parts = [night, sosTxt, lost].filter(Boolean);
     if (!parts.length) return '';
     return '<div class="tm-rep">' + dot(teamCol || '#8d887a') + '<span>' + parts.join('<br>') + '</span><button type="button" class="tm-go" data-team="1">' + T('Equipo', 'Team') + '</button></div>';
@@ -684,8 +715,8 @@
     const t = e && e.on && view && view.team ? target() : null;
     if (!t) return;
     const nm = t.d.name || T('el barrio', 'the district');
-    M.toast(T('Hora de la guerra: a ' + view.team.name + ' le falta' + (t.miss.length > 1 ? 'n ' : ' ') + t.miss.length + ' en ' + nm,
-      'War hour: ' + view.team.name + ' needs ' + t.miss.length + ' more in ' + nm), 3600);
+    M.toast((t.miss.length > 1 ? T('A tu equipo le faltan ' + t.miss.length + ' manzanas en ' + nm, 'Your team needs ' + t.miss.length + ' more blocks in ' + nm, 'Faltam ' + t.miss.length + ' quarteirões para sua equipe em ' + nm)
+      : T('A tu equipo le falta 1 manzana en ' + nm, 'Your team needs 1 more block in ' + nm, 'Falta 1 quarteirão para sua equipe em ' + nm)), 3600);
   });
   M.on('meta:district', dirty);
   function openSoon() { sync(true); setTimeout(() => M.whenMap(open), 900); }

@@ -1,8 +1,8 @@
 // Teselo 1.5.0 «Ciudad» robot (S7): the policy that learns from the player's own placements, its level, its three traits,
 // its chips (perks bought with coins), its page, autoplay by default and the demonstration log kept on this phone.
-// API (coord/v140/API.md, M.robot): feat, learn, choose, me, tempo, ready, page/open, look, pace, traits, chips, buy.
-// The same features, weights, level -> moves weighed and chips run on the server in gamekit-api/app/city_sim.py
-// (the nightly robot war): change one, change the other.
+// API (coord/v140/API.md and coord/v180/TURNS.md, M.robot): feat, learn, choose, tact, me, tempo, ready, page/open, traits,
+// chips, buy. The same features, weights, level -> moves thought and chips run on the server in gamekit-api/app/city_sim.py
+// (the nightly robot war): change one, change the other. A duel goes by turns: no robot is quicker than another.
 (function () {
   'use strict';
   const M = window.M, T = M.T;
@@ -18,12 +18,12 @@
   const LV = [0, 30, 80, 150, 250, 400, 600, 900, 1300, 1800];
   // chips: bought once with coins, unlocked by level. The server's city_sim.py honours the same ids
   const CHIPS = [
-    { id: 'first', lvl: 2, cost: 300, n: ['Sale antes', 'Starts sooner'], d: ['Su primera pieza llega 1,5 s antes', 'Its first piece lands 1.5 s sooner'] },
+    { id: 'first', lvl: 2, cost: 300, n: ['Empieza con ventaja', 'Head start', 'Começa com vantagem'], d: ['Empieza cada duelo con 2 casillas puestas', 'Starts every duel with 2 squares already placed', 'Começa cada duelo com 2 casas já colocadas'] },
     { id: 'gold', lvl: 3, cost: 400, n: ['Ve el oro', 'Sees gold'], d: ['Va antes a las casillas de oro', 'Goes for gold squares first'] },
-    { id: 'guard', lvl: 4, cost: 500, n: ['Guardia', 'Guard'], d: ['+3 s cuando defiende tus manzanas', '+3 s when it defends your blocks'] },
-    { id: 'fast', lvl: 5, cost: 600, n: ['Más rápido', 'Faster'], d: ['Juega un 5 % más rápido', 'Plays 5 % faster'] },
-    { id: 'wide', lvl: 6, cost: 800, n: ['Mira más', 'Looks further'], d: ['Compara un 50 % más de jugadas', 'Weighs 50 % more moves'] },
-    { id: 'steal', lvl: 7, cost: 900, n: ['Un robo', 'One steal'], d: ['Tapa una casilla del rival una vez por duelo', 'Covers one rival square once a duel'] },
+    { id: 'guard', lvl: 4, cost: 500, n: ['Guardia', 'Guard'], d: ['Empieza con 2 casillas más cuando defiende', 'Starts with 2 more squares when it defends', 'Começa com 2 casas a mais quando defende'] },
+    { id: 'fast', lvl: 5, cost: 600, n: ['Una pieza más', 'One more piece', 'Uma peça a mais'], d: ['Tiene una pieza más para elegir', 'Has one more piece to choose from', 'Tem uma peça a mais para escolher'] },
+    { id: 'wide', lvl: 6, cost: 800, n: ['Piensa mejor', 'Thinks better', 'Pensa melhor'], d: ['Elige mejor dónde pone cada pieza', 'Picks a better place for each piece', 'Escolhe melhor onde colocar cada peça'] },
+    { id: 'steal', lvl: 7, cost: 900, n: ['Roba una casilla', 'Steals a square', 'Rouba uma casa'], d: ['Le quita una casilla al rival en cada duelo', 'Takes one square from the rival in every duel', 'Tira uma casa do rival em cada duelo'] },
   ];
   const CHIP = {};
   for (const c of CHIPS) CHIP[c.id] = c;
@@ -110,7 +110,7 @@
     }
   }
   // a line (row y when horiz, else column y) after the move: empty squares, the ones the piece fills (ice stays empty
-  // under a piece), the rival squares the lines rule would bank to who, and its length (short edge lines never count)
+  // under a piece), the rival squares the line would bank to who, and its length (short edge lines never count)
   function line(G, horiz, y, c, who) {
     const r = { free: 0, fill: 0, took: 0, len: 0 }, ice = G.ice, m = horiz ? G.nx : G.ny;
     for (let x = 0; x < m; x++) {
@@ -130,9 +130,8 @@
     if (ok) return !!ok[y];
     return len >= Math.max(3, Math.ceil((horiz ? G.nx : G.ny) / 2));
   }
-  // full lines (rows and columns) this move makes: they bank and clear; gene lines hands the closer the rival's squares too
+  // full lines (rows and columns) this move makes: they bank for who, the rival's squares too, and clear
   function lines(G, c, who, f) {
-    const all = has(G, 'lines');
     for (const horiz of [true, false]) {
       const seen = [];
       for (const z of c) {
@@ -142,7 +141,7 @@
         const r = line(G, horiz, y, c, who);
         if (r.free !== r.fill || !counts(G, horiz, y, r.len)) continue;
         f[6]++;
-        if (all) f[9] += r.took;
+        f[9] += r.took;
       }
     }
   }
@@ -187,37 +186,47 @@
     if ((r.chips || []).includes('gold')) w[3] += 1.5;
     return w;
   }
-  const look = (lvl, chips) => Math.floor((6 + 2 * Math.max(1, Math.min(10, Math.trunc(Number(lvl) || 1)))) * ((chips || []).includes('wide') ? 1.5 : 1));
-  // w: omitted = your robot; an array = plain weights; an object = another player's robot {w, wg, lvl, chips} (opp)
+  // 1.8.0: how good a robot is = in how many of its moves it thinks (city_sim.py has the same table by level): what the move
+  // wins, less what it leaves for the answer. In the others it picks by its own style among a few places at random
+  const TACT = [0.10, 0.18, 0.26, 0.34, 0.42, 0.50, 0.58, 0.66, 0.74, 0.82];
+  const CHIP_TACT = 0.02, WIDE_TACT = 0.1, FIRST_TACT = 0.08, EDGE_TACT = 1.5;   // more of it: each chip, two of them, the fixed defenders
+  // the defender's in the night war: its seat (the attacker has the last word), each point of its floors' def, the «guard»
+  // chip. The squares of a head start alone win nothing (whoever completes their line has them), so «first» thinks more too
+  const SEAT_TACT = 0.06, DEF_TACT = 0.05, GUARD_TACT = 0.06;
+  const GREY_EDGE = 0.65;   // the machine on a free block (city_world.py GREY; what b.edge means: simRun)
+  // r: omitted = my robot; an opp object or a snapshot {lvl, chips} otherwise. -> 0-1
+  function tact(r) {
+    r = r || { lvl: lvl(), chips: st.chips };
+    const l = Math.max(1, Math.min(10, Math.trunc(Number(r.lvl) || 1))), chips = r.chips || [], t = TACT[l - 1] + CHIP_TACT * chips.length;
+    return Math.min(1, t + (chips.includes('wide') ? WIDE_TACT : 0) + (chips.includes('first') ? FIRST_TACT : 0));
+  }
+  // w: omitted = your robot; an array = plain weights; an object = another player's robot {w, wg, chips} (opp)
   function policy(w) {
-    if (!w) return { w: st.w, wg: st.wg, chips: st.chips, lvl: lvl(), net: st.net };
+    if (!w) return { w: st.w, wg: st.wg, chips: st.chips, net: st.net };
     if (Array.isArray(w)) return { w };
     return w;
   }
-  function pick(G, options, w, k) {
+  function pick(G, options, w) {
     let b = null, v = -1e9;
-    for (let t = 0; t < options.length && t < k; t++) {
-      const q = options[t];
+    for (const q of options) {
       if (!q.f) q.f = feat(G, q.p, q.i, q.j, q.who || 1);
       const s = dot(q.f, w);
       if (s > v) { v = s; b = q; }
     }
     return b;
   }
-  // options come shuffled from the duel: the first look(lvl) of them are a fair sample of what the robot can see
+  // the style of a robot: the move it likes best of the ones the caller gives it (the duel: 3 at random)
   function choose(G, options, w) {
     if (!options || !options.length) return null;
-    const r = policy(w), k = r.lvl ? look(r.lvl, r.chips) : options.length, q = netQ(r.net);
-    if (q) return pickNet(G, options, q, k);
-    const ww = r.w && r.w.length < NF && !r.wg ? r.w : eff(r, genes(G));
-    return pick(G, options, ww, k);
+    const r = policy(w), q = netQ(r.net);
+    if (q) return pickNet(G, options, q);
+    return pick(G, options, r.w && r.w.length < NF && !r.wg ? r.w : eff(r, genes(G)));
   }
-  // the same with the network: the moment (time, lead, free board) is read once for all the moves
-  function pickNet(G, options, q, k) {
+  // the same with the network: the moment (rounds left, lead, free board) is read once for all the moves
+  function pickNet(G, options, q) {
     const ctx = ctxOf(G, options[0].who || 1);
     let b = null, v = -Infinity;
-    for (let t = 0; t < options.length && t < k; t++) {
-      const o = options[t];
+    for (const o of options) {
       if (!o.f) o.f = feat(G, o.p, o.i, o.j, o.who || 1);
       const s = netScore(q, xqOf(o.f, ctx));
       if (s > v) { v = s; b = o; }
@@ -305,6 +314,12 @@
     NS.fresh++;
     setsSave();
     if (NS.fresh >= 15) trainSoon();
+  }
+  // «Borrar jugadas guardadas»: these too, and a save still on its way. What it has learned from them stays in its numbers
+  function setsClear() {
+    clearTimeout(setsT);
+    NS.sets = []; NS.fresh = 0;
+    try { localStorage.removeItem(NET_KEY); } catch (e) { M.report('robot.sets', e); }
   }
   function setX(row, q) { return row.slice(4 + q * NI, 4 + (q + 1) * NI); }
   const setOn = (row) => GBIT.filter((id, k) => row[2] & (1 << k));
@@ -405,10 +420,8 @@
     for (const row of val) { hn += hitBy(row, (x) => netScore(q, x)); hl += hitBy(row, linScore); }
     const n = val.length, net = hn / n, lin = hl / n;
     st.nn = { net: Math.round(net * 1000) / 1000, lin: Math.round(lin * 1000) / 1000, n, sets: setsLoad().length, at: Math.round(Date.now() / 1000) };
-    const was = !!st.net;
     st.net = net >= lin + 0.03 ? P : null;
     st.nn.on = !!st.net;
-    if (st.net && !was) M.toast(T('Tu robot ahora piensa con una red neuronal', 'Your robot now thinks with a neural network'), 2600);
     M.emit('robot:net', st.nn);
     M.saveSoon();
   }
@@ -464,7 +477,7 @@
   function guessed(G, mine, alt, w, ctx) {
     const q = netQ(st.net);
     for (const o of alt) if (!o.f) o.f = feat(G, o.p, o.i, o.j, 1);
-    if (!q) return dot(mine, w) > dot(pick(G, alt, w, alt.length).f, w) ? 1 : 0;
+    if (!q) return dot(mine, w) > dot(pick(G, alt, w).f, w) ? 1 : 0;
     const s0 = netScore(q, xqOf(mine, ctx));
     return alt.every((o) => netScore(q, xqOf(o.f, ctx)) < s0) ? 1 : 0;
   }
@@ -494,7 +507,8 @@
     levelCheck();
     M.saveSoon();
   }
-  // the player's own pace, ms per square (the duel measures it between two of the player's pieces: G.gap or tempo())
+  // the player's own pace, ms per square (the duel measures it between two of the player's pieces: G.gap or tempo()). It only
+  // describes how he plays (two of the traits): no robot is quicker for it
   let gapAt = 0;
   function gap(ms) {
     gapAt = Date.now();
@@ -515,16 +529,6 @@
     st.hist.push([day, v, st.n]);
     if (st.hist.length > 30) st.hist.splice(0, st.hist.length - 30);
   }
-  function sparkHtml() {
-    const h = st.hist.filter((x) => Array.isArray(x) && x.length === 3);
-    if (h.length < 2) return '';
-    const lo = Math.max(0, Math.min(...h.map((x) => x[1])) - 5), hi = Math.min(100, Math.max(...h.map((x) => x[1])) + 5), span = Math.max(1, hi - lo);
-    const pts = h.map((x, k) => (k * 100 / (h.length - 1)).toFixed(1) + ',' + (28 - (x[1] - lo) * 26 / span).toFixed(1)).join(' ');
-    return '<div class="ro-spark"><svg viewBox="0 0 100 30" preserveAspectRatio="none" style="display:block;width:100%;height:36px;fill:none">' +
-      '<polyline fill="none" stroke="#ffd257" stroke-width="2" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg><small>' +
-      T('acierto, últimos ' + h.length + ' días: ' + h[0][1] + ' % → ' + h[h.length - 1][1] + ' %',
-        'accuracy, last ' + h.length + ' days: ' + h[0][1] + ' % → ' + h[h.length - 1][1] + ' %') + '</small></div>';
-  }
   function levelCheck() {
     const l = lvl();
     if (l > st.lvl) {
@@ -532,7 +536,7 @@
       M.emit('robot:level', { lvl: l });
       if (M.sfx) M.sfx('win');
       const c = CHIPS.find((x) => x.lvl === l);
-      if (c) setTimeout(() => M.toast(T('Nuevo chip para tu robot: ', 'New chip for your robot: ') + T(c.n[0], c.n[1]), 2600), 2700);
+      if (c) setTimeout(() => M.toast(T('Nueva mejora para tu robot: ', 'New upgrade for your robot: ', 'Nova melhoria para seu robô: ') + T(c.n[0], c.n[1], c.n[2]), 2600), 2700);
     }
     st.lvl = l;
   }
@@ -555,7 +559,7 @@
     { n: ['al centro', 'takes the middle'], face: 'calm', f: (w) => w[4] - DEF[4] },
     { n: ['por los bordes', 'hugs the edges'], face: 'sneaky', f: (w) => w[2] - DEF[2] },
     { n: ['piezas grandes', 'big pieces'], face: 'fierce', f: (w) => w[5] - DEF[5] },
-    { n: ['rápido', 'quick'], face: 'fast', f: (w, pace) => (620 - pace) / 300 },
+    { n: ['decidido', 'decisive'], face: 'fast', f: (w, pace) => (620 - pace) / 300 },
     { n: ['con calma', 'unhurried'], face: 'calm', f: (w, pace) => (pace - 620) / 300 },
   ];
   const FACES = ['calm', 'fierce', 'gold', 'shield', 'sneaky', 'fast', 'wise', 'boss'];
@@ -592,12 +596,6 @@
     return { w: st.w.map((v) => Math.round(v * 1000) / 1000), wg, pace: Math.round(st.pace), acc: Math.round(accNow() * 1000) / 1000,
       n: st.n, lvl: lvl(), chips: [...st.chips], net: st.net ? [...st.net] : null };
   }
-  // ms per square a robot really plays at (its pace, the «Más rápido» chip)
-  function pace(r) {
-    r = r || st;
-    return Math.max(250, Math.min(1100, num(r.pace, 620))) * ((r.chips || []).includes('fast') ? 0.95 : 1);
-  }
-
   // ---------------- chips ----------------
   const owns = (id) => st.chips.includes(id);
   // a chip as a prize (S3's pass, chests): free, once; -> true when it is new
@@ -606,7 +604,7 @@
     st.chips.push(id);
     M.saveSoon();
     M.emit('robot:chip', { id, free: true });
-    M.toast(T('Chip nuevo para tu robot: ', 'New chip for your robot: ') + T(CHIP[id].n[0], CHIP[id].n[1]), 2600);
+    M.toast(T('Nueva mejora para tu robot: ', 'New upgrade for your robot: ', 'Nova melhoria para seu robô: ') + T(CHIP[id].n[0], CHIP[id].n[1], CHIP[id].n[2]), 2600);
     return true;
   }
   function buy(id) {
@@ -616,168 +614,117 @@
     st.chips.push(id);
     M.saveSoon();
     M.emit('robot:chip', { id });
-    M.toast(T('Tu robot ya tiene «', 'Your robot now has «') + T(c.n[0], c.n[1]) + '»', 2400);
+    M.toast(T('Mejora comprada: ', 'Upgrade bought: ', 'Melhoria comprada: ') + T(c.n[0], c.n[1], c.n[2]), 2400);
     if (M.sfx) M.sfx('win');
     return true;
   }
 
   // ---------------- the robot page ----------------
-  const pct = (v) => Math.round(v * 100) + ' %';
   function chipHtml(c) {
     const own = owns(c.id), locked = lvl() < c.lvl;
     let tail = '<b class="ro-coin">' + c.cost + '</b>';
     if (own) tail = '<b class="ro-ok">✓</b>';
     else if (locked) tail = '<b class="ro-lock">' + T('Nivel ', 'Level ') + c.lvl + '</b>';
     return '<button type="button" class="ro-chip' + (own ? ' ro-own' : '') + (locked ? ' ro-locked' : '') + '" data-chip="' + c.id + '"' + (own || locked ? ' disabled' : '') +
-      '><span><b>' + T(c.n[0], c.n[1]) + '</b><small>' + T(c.d[0], c.d[1]) + '</small></span>' + tail + '</button>';
+      '><span><b>' + T(c.n[0], c.n[1], c.n[2]) + '</b><small>' + T(c.d[0], c.d[1], c.d[2]) + '</small></span>' + tail + '</button>';
   }
-  function weightsHtml() {
-    let h = '';
-    for (let k = 0; k < NF; k++) {
-      const v = Math.max(-1, Math.min(1, st.w[k] / CLIP)), wd = Math.round(Math.abs(v) * 50);
-      h += '<div class="ro-w"><span>' + T(FNAME[k][0], FNAME[k][1]) + '</span><i><u class="' + (v < 0 ? 'ro-neg' : 'ro-pos') + '" style="width:' + wd + '%"></u></i></div>';
-    }
-    return h;
-  }
+  const pieces = (n) => (n === 1 ? ['1 pieza', '1 more piece', '1 peça'] : [n + ' piezas', n + ' more pieces', n + ' peças']);
   function headHtml() {
     const l = lvl(), nx = nextLv();
     let need = T('Nivel máximo', 'Top level');
-    if (nx && nx.k === 'n') need = T('Nivel ' + (l + 1) + ': ' + nx.left + ' jugadas más', 'Level ' + (l + 1) + ': ' + nx.left + ' more moves');
-    else if (nx) need = T('Nivel ' + (l + 1) + ': acertar el ' + nx.left + ' %', 'Level ' + (l + 1) + ': guess ' + nx.left + ' %');
-    if (!ready()) need = T('Te está mirando: ' + (READY - st.n) + ' piezas más', 'Watching you: ' + (READY - st.n) + ' more pieces');
+    if (nx && nx.k === 'n') need = T('Pon ' + pieces(nx.left)[0] + ' más para que suba al nivel ' + (l + 1), 'Place ' + pieces(nx.left)[1] + ' to take it to level ' + (l + 1), 'Coloque mais ' + pieces(nx.left)[2] + ' para ele subir ao nível ' + (l + 1));
+    else if (nx) need = T('Juega más duelos para que suba al nivel ' + (l + 1), 'Play more duels to take it to level ' + (l + 1), 'Jogue mais duelos para ele subir ao nível ' + (l + 1));
+    if (!ready()) need = T('Pon ' + pieces(READY - st.n)[0] + ' más para que aprenda a jugar', 'Place ' + pieces(READY - st.n)[1] + ' so it learns to play', 'Coloque mais ' + pieces(READY - st.n)[2] + ' para ele aprender a jogar');
     let u = nx ? nx.u : 1;
     if (!ready()) u = st.n / READY;
     return '<div class="ro-head"><span class="ro-face"><img src="' + face() + '" alt=""><b class="ro-lv">' + l + '</b></span><div><h2>' + T('Tu robot', 'Your robot') + '</h2><small>' +
-      T('Nivel ', 'Level ') + l + ' · ' + st.n + T(' jugadas vistas', ' moves seen') + '</small></div></div>' +
-      '<div class="ro-meter"><u style="width:' + Math.round(Math.max(0, Math.min(1, u)) * 100) + '%"></u></div><small class="ro-need">' + need + '</small>' +
-      '<div class="ro-traits">' + traits().map((t) => '<i>' + M.esc(t) + '</i>').join('') + '</div>';
-  }
-  function statsHtml() {
-    if (!ready()) return '';
-    const chance = 1 / Math.max(2, st.set);
-    return '<p class="ro-acc"><b>' + pct(accNow()) + '</b>' + T('acierta dónde pondrías tu pieza', 'of your moves guessed right') +
-      '<small>' + T('al azar sería ' + pct(chance) + ' · últimas ' + st.hits.length + ' jugadas', 'a random pick gets ' + pct(chance) + ' · last ' + st.hits.length + ' moves') + '</small></p>' +
-      sparkHtml() + netHtml() + '<p class="ro-pace">' + T('Una casilla cada ', 'One square every ') + (pace() / 1000).toFixed(2).replace('.', M.EN ? '.' : ',') + ' s</p>' + guardHtml();
-  }
-  // the network's honest numbers: moves it never trained on, guessed by the network and by the plain weights
-  function netTexts() {
-    const r = st.nn, sets = setsLoad().length, nn = T('Red neuronal', 'Neural network');
-    if (!r) return [nn, T('empieza a entrenar con ' + Math.max(0, 50 - sets) + ' jugadas más', 'starts training after ' + Math.max(0, 50 - sets) + ' more moves')];
-    return [nn + ' · ' + (r.on ? T('activa', 'on') : T('aún no gana', 'not ahead yet')),
-      T('en ' + r.n + ' jugadas que no vio: red ' + pct(r.net) + ' · pesos ' + pct(r.lin), 'on ' + r.n + ' moves it never saw: network ' + pct(r.net) + ' · weights ' + pct(r.lin))];
-  }
-  function netHtml() {
-    const t = netTexts();
-    return '<p class="ro-net"><b>' + t[0] + '</b><small>' + t[1] + '</small></p>';
-  }
-  // a training that ends while the robot page or the «Enséñale» summary is open updates its line in place
-  M.on('robot:net', () => {
-    const el = typeof document === 'undefined' ? null : document.querySelector('.mu-sheet-in .ro-net');
-    if (!el) return;
-    const t = netTexts();
-    el.querySelector('b').textContent = t[0];
-    el.querySelector('small').textContent = t[1];
-  });
-  // how it holds my blocks: the night war's own fight, 12 nights on up to 4 of my blocks, against a robot of its level
-  // and pace; played two fights a tick after the sheet opens (a fight is ~1-5 ms on a phone)
-  const GUARD_N = 12;
-  const myBlocks = () => { const own = M.mine ? M.mine() : {}; return (M.play || []).filter((k) => own[k.i] && own[k.i].on).slice(0, 4); };
-  const guardHtml = () => (myBlocks().length ? '<p class="ro-guard"><b></b><span></span></p>' : '');
-  function guardFill(d) {
-    const el = d && d.querySelector('.ro-guard'), ks = myBlocks();
-    if (!el || !ks.length) return;
-    const tally = { held: 0, n: 0 };
-    const step = () => {
-      if (!el.isConnected || tally.n >= GUARD_N) return;
-      for (let t = 0; t < 2 && tally.n < GUARD_N; t++, tally.n++) {
-        const k = ks[tally.n % ks.length];
-        tally.held += forecast(k, { n: 1, seed: tally.n }).held;
-      }
-      el.firstChild.textContent = tally.held + ' / ' + tally.n;
-      el.lastChild.textContent = T('noches aguanta tus manzanas contra un robot de su nivel y su ritmo', 'nights it holds your blocks against a robot of its level and pace');
-      if (tally.n < GUARD_N) setTimeout(step, 0);
-    };
-    setTimeout(step, 260);
+      T('Nivel ', 'Level ') + l + '</small></div></div>' +
+      '<div class="ro-meter"><u style="width:' + Math.round(Math.max(0, Math.min(1, u)) * 100) + '%"></u></div><small class="ro-need">' + need + '</small>';
   }
   function pageHtml() {
-    return '<div class="ro">' + headHtml() + statsHtml() + ladderHtml() +
+    return '<div class="ro">' + headHtml() + ladderHtml() +
       '<label class="ro-sw"><input type="checkbox" id="ro-auto"' + (st.auto ? ' checked' : '') + (ready() ? '' : ' disabled') + '><span>' +
-      T('Juega por mí en los duelos', 'Plays for me in duels') + '</span></label>' +
+      T('Mi robot juega los duelos por mí', 'My robot plays my duels for me', 'Meu robô joga os duelos por mim') + '</span></label>' +
       '<div class="ro-chips">' + CHIPS.map(chipHtml).join('') + '</div>' +
-      '<details class="ro-more"><summary>' + T('Lo que valora', 'What it values') + '</summary>' + weightsHtml() +
-      '<p>' + T('Cada vez que pones una pieza, tu robot adivina antes dónde la pondrías y luego acerca lo que valora a tu jugada.',
-        'Each time you place a piece, your robot first guesses where you would put it, then moves what it values toward your move.') + '</p></details>' +
-      '<details class="ro-more"><summary>' + T('Tus jugadas guardadas', 'Your saved moves') + ' · ' + st.demos.length + ' / ' + DEMOS + '</summary>' +
-      '<p>' + T('Se quedan en este teléfono.', 'They stay on this phone.') + '</p>' +
-      '<label class="ro-sw"><input type="checkbox" id="ro-share"><span>' + T('Compartir para entrenar robots', 'Share to train robots') + '</span></label>' +
-      '<p><small>' + T('En esta versión no se envía nada.', 'Nothing is sent in this version.') + '</small></p>' +
+      '<p class="ro-foot">' + T('Con cada mejora tu robot también juega un poco mejor.', 'Every upgrade also makes your robot play a little better.', 'Com cada melhoria seu robô também joga um pouco melhor.') + '</p>' +
+      '<details class="ro-more"><summary>' + T('Tus jugadas guardadas', 'Your saved moves') + '</summary>' +
+      '<p>' + T('Tu robot aprende de tus jugadas, y se quedan en este teléfono.', 'Your robot learns from your moves, and they stay on this phone.', 'Seu robô aprende com suas jogadas, e elas ficam neste telefone.') + '</p>' +
       '<button type="button" class="ro-del" id="ro-del">' + T('Borrar jugadas guardadas', 'Delete saved moves') + '</button></details>' +
-      '<p class="ro-foot">' + T('Cuando no estás, defiende tus manzanas con todo esto.', 'While you are away it defends your blocks with all of this.') + '</p></div>';
+      '<p class="ro-foot">' + T('Tu robot defiende tus manzanas cuando no estás.', 'Your robot defends your blocks while you are away.', 'Seu robô defende seus quarteirões quando você não está.') + '</p></div>';
+  }
+  function delMoves(e) {
+    e.stopPropagation();
+    st.demos = [];
+    setsClear();
+    M.saveSoon();
+    page();
+    M.toast(T('Jugadas borradas. Tu robot conserva lo que ya ha aprendido.', 'Moves deleted. Your robot keeps what it has already learned.', 'Jogadas apagadas. Seu robô mantém o que já aprendeu.'), 3200);
   }
   function bind(d) {
     if (!d) return;
     for (const el of d.querySelectorAll('[data-chip]')) el.addEventListener('click', (e) => { e.stopPropagation(); if (buy(el.dataset.chip)) page(); });
     const au = d.querySelector('#ro-auto');
     if (au) au.addEventListener('change', () => { st.auto = au.checked && ready(); M.saveSoon(); });
-    const sh = d.querySelector('#ro-share');
-    if (sh) sh.addEventListener('change', () => { st.share = false; sh.checked = false; M.toast(T('Todavía no: en esta versión no se envía nada', 'Not yet: nothing is sent in this version'), 2600); });
     const del = d.querySelector('#ro-del');
-    if (del) del.addEventListener('click', (e) => { e.stopPropagation(); st.demos = []; M.saveSoon(); page(); });
+    if (del) del.addEventListener('click', delMoves);
   }
   function page() {
-    const watch = ready() && (M.play || []).length ? [T('Ver a tu robot jugar', 'Watch your robot play') + ' ▶', 'w', spar] : null;
-    const teach = (M.play || []).length ? [T('Enséñale', 'Teach it') + ' · 30 s', 'w', gym] : null;
+    const watch = ready() && (M.play || []).length ? [T('Ver a tu robot jugar', 'Watch your robot play'), 'w', spar] : null;
+    const teach = (M.play || []).length ? [T('Enseñar a tu robot', 'Teach your robot', 'Ensinar seu robô'), 'w', gym] : null;
     const train = M.duel && M.duel.practice && (M.play || []).length ? [T('Entrenar', 'Train'), 'g', () => M.duel.practice()] : null;   // S4: a duel against it
     const bo = M.money && M.money.boostButton ? M.money.boostButton(() => page()) : null;   // S8: tonight's extra attacks
     const d = M.sheet(pageHtml(), [bo, teach, train, watch, [T('Vale', 'OK'), '']], { cls: 'ro-sheet' });
     bind(d);
-    guardFill(d);
     ladderFill(d);
   }
 
   // ---------------- the ladder: my robot's place among all robots (city_elo.py) and its last 5 night fights ----------------
   const ladderHtml = () => '<div class="ro-ladder"><p class="ro-rank"><b></b><span></span></p><ol class="ro-fights"></ol>' +
     '<details class="ro-more ro-top"><summary>' + T('Los mejores robots', 'The best robots') + '</summary><ol></ol></details></div>';
-  const sign = (n) => (n > 0 ? '+' : '') + n;
   function ladderRank(box, e) {
     const b = box.querySelector('.ro-rank b'), s = box.querySelector('.ro-rank span'), me = e && e.me;
-    b.textContent = me ? '#' + me.rank : '';
-    if (me) {
-      const d = me.d ? T(' · ' + sign(me.d) + ' esta noche', ' · ' + sign(me.d) + ' last night') : '';
-      s.textContent = T(' de ' + me.of + ' robots · ' + me.elo + ' puntos', ' of ' + me.of + ' robots · ' + me.elo + ' points') + d;
-    } else s.textContent = T('Entra en la clasificación tras su primera noche', 'Joins the ladder after its first night');
+    box.querySelector('.ro-rank').hidden = !me;
+    b.textContent = me ? T('Puesto ', 'Place ', 'Posição ') + me.rank : '';
+    s.textContent = me ? T(' de ' + me.of + ' robots', ' of ' + me.of + ' robots', ' de ' + me.of + ' robôs') : '';
     const ol = box.querySelector('.ro-top ol');
     ol.textContent = '';
     for (const r of (e && e.top) || []) {
       const li = document.createElement('li');
-      li.textContent = r.rank + '. ' + (r.nick || T('Anónimo', 'Anonymous')) + ' · ' + r.elo;
+      li.textContent = r.rank + '. ' + (r.nick || T('Anónimo', 'Anonymous')) + ', ' + r.elo + T(' puntos', ' points', ' pontos');
       if (r.mine) li.className = 'ro-mine';
       ol.appendChild(li);
     }
     box.querySelector('.ro-top').hidden = !(e && e.top && e.top.length);
   }
   const FIGHT = { robot_won: ['ganó a ', 'beat ', 1], robot_lost: ['perdió contra ', 'lost to ', 0], defended: ['defendió de ', 'held off ', 1],
-    lost: ['cayó ante ', 'fell to ', 0] };
+    lost: ['perdió una manzana contra ', 'lost a block to ', 0, 'perdeu um quarteirão para '] };
   const nightFights = () => (((M.sv.world || {}).inbox) || []).filter((e) => e.robot === 1 && FIGHT[e.kind]).slice(0, 5);
+  // why a fight does not open: the server no longer has it (it answered so), or there was no answer
+  function noFight(err) {
+    M.toast(err && err.status >= 400 && err.status < 500 && err.status !== 429 ? T('Ya no se puede ver esta pelea', 'This fight can no longer be watched', 'Não dá mais para ver esta luta')
+      : T('No se ha podido abrir la pelea. Comprueba que tienes conexión a internet.', 'The fight could not be opened. Check your internet connection.', 'Não foi possível abrir a luta. Verifique sua conexão com a internet.'), 2800);
+  }
   function watchFight(e) {
     if (!M.call || !e.rp) return;
     M.call('GET', '/v1/city/replay', { id: e.rp }).then((r) => {
-      if (!r || !Array.isArray(r.log)) return;
+      if (!r || !Array.isArray(r.log)) { noFight({ status: 404 }); return; }
       const mine = { nick: T('Tu robot', 'Your robot'), color: M.world && M.world.color ? M.world.color() : RP_COL.a, face: face() };
-      const them = { nick: e.nick || T('Gris', 'Grey'), color: e.color }, att = e.kind === 'robot_won' || e.kind === 'robot_lost';
+      const them = { nick: e.nick || T('Robot gris', 'Grey robot', 'Robô cinza'), color: e.color }, att = e.kind === 'robot_won' || e.kind === 'robot_lost';
       replay({ cells: r.cells, log: r.log, gold: r.gold, title: e.name, a: att ? mine : them, b: att ? them : mine,
         score: att ? [e.me, e.rv] : [e.rv, e.me], back: page });
-    }, () => M.toast(T('Esta pelea ya no está', 'This fight is gone'), 2000));
+    }, noFight);
   }
   function fightRow(e) {
     const f = FIGHT[e.kind], li = document.createElement('li'), txt = document.createElement('span');
     li.className = f[2] ? 'ro-w' : 'ro-l';
-    txt.textContent = T('Tu robot ' + f[0], 'Your robot ' + f[1]) + (e.nick || T('Gris', 'Grey')) + ' · ' + e.me + '–' + e.rv;
+    txt.textContent = T('Tu robot ' + f[0], 'Your robot ' + f[1], f[3] && 'Seu robô ' + f[3]) + (e.nick || T('un robot gris', 'a grey robot', 'um robô cinza')) + ' (' + e.me + '–' + e.rv + ')';
     li.appendChild(txt);
     if (e.rp) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = '▶';
+      if (M.look && M.look.ICON) b.innerHTML = M.look.ICON.play;   // eslint-disable-line no-unsanitized/property -- our own icon markup
+      else b.textContent = '▶';
+      b.setAttribute('aria-label', T('Ver la pelea', 'Watch the fight', 'Ver a luta'));
       b.addEventListener('click', (ev) => { ev.stopPropagation(); watchFight(e); });
       li.appendChild(b);
     }
@@ -792,11 +739,6 @@
     if (!M.call) return;
     M.call('GET', '/v1/city/elo', {}).then((j) => {
       if (!j || typeof j !== 'object' || !('me' in j)) return;
-      const was = st.elo && st.elo.me ? st.elo.me.elo : null;
-      if (j.me && was !== null && j.me.elo !== was) {
-        const d = j.me.elo - was;
-        M.toast(d > 0 ? T('Tu robot sube ' + d + ' puntos', 'Your robot gained ' + d + ' points') : T('Tu robot baja ' + -d + ' puntos', 'Your robot lost ' + -d + ' points'), 2400);
-      }
       st.elo = { me: j.me, top: (j.top || []).slice(0, 10), at: Date.now() };
       M.saveSoon();
       if (box.isConnected) ladderRank(box, st.elo);
@@ -806,9 +748,10 @@
   // ---------------- the duel without a screen: a step-by-step twin of gamekit-api/app/city_sim.py ----------------
   // Same dice (mulberry32 seeded by FNV-1a of String(seed)), same steps in the same order, so sim(cells, rule, a, b, seed)
   // returns the server's very fight for the same inputs: the phone can replay a night fight or forecast a defence.
-  // Change one file, change the other (the journal has the parity check).
-  const SM = { DUEL: 60000, GROW: 7000, GUST: 8000, FOG: 1600, GOLDEN: 50000, PAD: 7, MIN: 650, NEVER: 1e18, TRIES: 4, WAIT: 900 };
-  const STRIDES = [7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53];
+  // Change one file, change the other (city-robot-151.test.js and test_city_sim_151.py hold them together). Rules: v180/TURNS.md.
+  // TRIES: deals until a piece fits; TOP: moves weighed against the answer; STYLE: moves a style pick sees; PLACE / CLEAR:
+  // the replay's own time, tenths of a second a piece and a cleared line take (a fight has no clock)
+  const SM = { ROUNDS: 10, GOLDEN: 2, SIZES: 40, TRIES: 12, TOP: 5, STYLE: 3, PLACE: 10, CLEAR: 5, PAD: 7, HEAD_DEF: 1.3, HEAD_CHIP: 2, HEAD_MAX: 8, EDGE_HOLDS: 2 };
   const BOMB = [[0, 0], [1, 0], [0, 1], [1, 1]];
   function dice(seed) {
     let h = 2166136261;
@@ -834,13 +777,26 @@
     return w.map((v) => Math.max(-6, Math.min(6, v)));
   }
   function smSide(r, on, nhand) {
-    const chips = r.chips || [], pace = Math.max(250, Math.min(1100, Number(r.pace) || 620));
-    return { w: smVec(r, on), pace: pace * (chips.includes('fast') ? 0.95 : 1), k: look(r.lvl, chips), hand: new Array(nhand).fill(null),
-      dealt: 0, combo: 0, gust: false, steal1: chips.includes('steal'), first: chips.includes('first'), next: 0, net: netQ(r.net) };
+    const chips = r.chips || [];
+    let hold = nhand + (r.edge ? SM.EDGE_HOLDS : 0);
+    if (chips.includes('fast')) hold = Math.max(nhand, Math.min(4, nhand + 1));   // 4 at most, as duel.js
+    return { who: 1, w: smVec(r, on), tact: tact(r), hand: new Array(hold).fill(null),
+      dealt: 0, combo: 0, steal1: chips.includes('steal'), net: netQ(r.net) };
   }
-  // the defender's head start in ms: the block's floors (def, 0-6 s) + 3 s with «guard»
-  function smLock(r) {
-    return 1000 * (((r.chips || []).includes('guard') ? 3 : 0) + Math.max(0, Math.min(6, Number(r.def) || 0)));
+  const smDef = (r) => Math.max(0, Math.min(6, Number(r.def) || 0));
+  // in how many of its moves the defender b thinks. b.edge: the machine on a free block, a guardian: more often than
+  // the attacker a (and it holds two pieces more)
+  function smDefTact(b, a) {
+    const t = b.edge ? tact(a) + EDGE_TACT * (1 - b.edge) : tact(b) + SEAT_TACT;
+    return Math.min(1, t + DEF_TACT * smDef(b) + ((b.chips || []).includes('guard') ? GUARD_TACT : 0));
+  }
+  // squares a robot has placed before the first round: the block's floors (def, 0-6) and the «guard» chip when it defends,
+  // the «first» chip in either seat
+  function smHeadStart(r, defends) {
+    const chips = r.chips || [];
+    let n = chips.includes('first') ? SM.HEAD_CHIP : 0;
+    if (defends) n += Math.ceil(SM.HEAD_DEF * smDef(r)) + (chips.includes('guard') ? SM.HEAD_CHIP : 0);
+    return Math.min(SM.HEAD_MAX, n);
   }
   function smGrid(b, cells) {
     let nx = 0, ny = 0;
@@ -848,7 +804,7 @@
     const st = nx + 2 * SM.PAD, grid = new Array(st * (ny + 2 * SM.PAD)).fill(-1);
     const cpos = cells.map((c) => (c[1] + SM.PAD) * st + c[0] + SM.PAD);
     cpos.forEach((p, z) => { grid[p] = z; });
-    Object.assign(b, { nx, ny, stride: st, grid, cpos, s: new Array(b.n).fill(0), free: b.n });
+    Object.assign(b, { nx, ny, stride: st, grid, cpos, s: new Array(b.n).fill(0), free: b.n, places: new Map() });
     b.nbin = cpos.map((p) => NB.map((d) => grid[p + d[1] * st + d[0]]).filter((q) => q >= 0));
     b.nedge = b.nbin.map((t) => 4 - t.length);
     b.mir = cells.map((c) => grid[(c[1] + SM.PAD) * st + nx - 1 - c[0] + SM.PAD]);
@@ -870,6 +826,7 @@
     b.rowok = b.rows.map((r) => r.length >= Math.max(3, Math.ceil(b.nx / 2)));
     b.colok = b.cols.map((c) => c.length >= Math.max(3, Math.ceil(b.ny / 2)));
     b.axes = [[b.ry, b.rfree, b.rowok, b.rows], [b.rx, b.cfree, b.colok, b.cols]];
+    b.lines = [...b.rows.filter((r, y) => b.rowok[y]), ...b.cols.filter((c, x) => b.colok[x])];
   }
   function smFog(b) {
     const rnd = b.rnd, w = Math.max(2, Math.floor(b.nx / 3 + 0.5));
@@ -897,12 +854,15 @@
   }
   function smBoard(cells, rule, rnd) {
     const on = (rule.on || []).filter((g) => typeof g === 'string'), pmin = Math.max(1, Math.min(6, int(rule.min, 2)));
-    const b = { rnd, on, cells, n: cells.length, now: 0, log: null, bank: [0, 0, 0], shown: [0, 0, 0], pmin,
-      pmax: Math.max(pmin, Math.min(6, int(rule.max, 4))), nhand: Math.max(1, Math.min(5, int(rule.hand, 3))) };
+    // at: the replay's time in tenths; late: the golden end; skip: turns side 2 loses; togo: pieces it still places in this turn
+    const b = { rnd, on, cells, n: cells.length, at: 0, late: false, log: null, bank: [0, 0, 0], shown: [0, 0, 0], pmin,
+      pmax: Math.max(pmin, Math.min(6, int(rule.max, 4))), nhand: Math.max(1, Math.min(5, int(rule.hand, 3))),
+      skip: 0, togo: 0, gust: false, left: SM.ROUNDS, sizes: [] };
     for (const g of ['steal', 'surround', 'bomb', 'grow', 'lines', 'golden', 'wind', 'mirror', 'double']) b['g_' + g] = on.includes(g);
     smGrid(b, cells);
     smLines(b, cells);
     smGenes(b);
+    for (let k = 0; k < SM.SIZES; k++) b.sizes.push(b.pmin + Math.floor(rnd() * (b.pmax - b.pmin + 1)));   // the same for both sides
     return b;
   }
   function smSet(b, z, v) {
@@ -910,8 +870,8 @@
     if (!o && v) { b.rfree[b.ry[z]]--; b.cfree[b.rx[z]]--; b.free--; }
     else if (o && !v) { b.rfree[b.ry[z]]++; b.cfree[b.rx[z]]++; b.free++; }
     b.s[z] = v;
-    if (b.log && o !== v) b.log.push(Math.floor(b.now / 100), z, v);
-    if (b.g_golden) b.x2[z] = v && b.now >= SM.GOLDEN ? 1 : 0;
+    if (b.log && o !== v) b.log.push(b.at, z, v);
+    if (b.g_golden) b.x2[z] = v && b.late ? 1 : 0;
   }
   // replay log: a side's banked points after every change, as [tenths, -1 (a) / -2 (b), total]
   function smBanked(b) {
@@ -919,29 +879,25 @@
     for (const who of [1, 2]) {
       if (b.bank[who] === b.shown[who]) continue;
       b.shown[who] = b.bank[who];
-      b.log.push(Math.floor(b.now / 100), -who, b.bank[who]);
+      b.log.push(b.at, -who, b.bank[who]);
     }
   }
   const smVal = (b, z) => (b.gold[z] ? 3 : 1) * (b.x2[z] ? 2 : 1);
+  const smFresh = (b, z) => (b.gold[z] ? 3 : 1) * (b.late ? 2 : 1);   // a square placed now
   function smCover(b) {
     const w = b.cloud[0], x = b.cloud[1], y = b.cloud[2];
     b.cells.forEach((c, z) => { b.fog[z] = x <= c[0] && c[0] < x + w && y <= c[1] && c[1] < y + 2 ? 1 : 0; });
   }
-  // one move of the cloud: sideways, and up or down every third move, bouncing at the edges
-  function smCloud(b, c) {
+  // the cloud moves at the end of a round: sideways, and up or down every third move, bouncing at the edges
+  function smDrift(b) {
+    const c = b.cloud;
     c[5]++;
     if (c[1] + c[3] < 0 || c[1] + c[3] + c[0] > b.nx) c[3] = -c[3];
     c[1] = Math.max(0, Math.min(b.nx - c[0], c[1] + c[3]));
-    if (c[5] % 3) return;
-    if (c[2] + c[4] < 0 || c[2] + c[4] + 2 > b.ny) c[4] = -c[4];
-    c[2] = Math.max(0, Math.min(b.ny - 2, c[2] + c[4]));
-  }
-  function smDrift(b) {
-    const c = b.cloud;
-    if (!c) return;
-    const moves = Math.floor(b.now / SM.FOG);
-    if (moves <= c[5]) return;
-    while (c[5] < moves) smCloud(b, c);
+    if (c[5] % 3 === 0) {
+      if (c[2] + c[4] < 0 || c[2] + c[4] + 2 > b.ny) c[4] = -c[4];
+      c[2] = Math.max(0, Math.min(b.ny - 2, c[2] + c[4]));
+    }
     smCover(b);
   }
   function smStart(b) {
@@ -961,11 +917,25 @@
     p.push(f[Math.floor(b.rnd() * f.length)]);
     return true;
   }
+  // the places of a shape on this block, in the order of its squares; a bomb may hang off, so it goes row by row
+  function smPlaces(b, offs, bomb) {
+    const key = bomb ? 'bomb' : offs.join(',');
+    let got = b.places.get(key);
+    if (got) return got;
+    if (bomb) {
+      got = [];
+      for (let j = -1; j < b.ny; j++) for (let i = -1; i < b.nx; i++) got.push(offs.map((u) => b.grid[(j + SM.PAD) * b.stride + i + SM.PAD + u]).filter((z) => z >= 0));
+      got = got.filter((c) => c.length);
+    } else got = b.cpos.map((p) => offs.map((u) => b.grid[p - offs[0] + u])).filter((c) => c.every((z) => z >= 0));
+    b.places.set(key, got);
+    return got;
+  }
+  // a piece = [offsets in the grid, bomb]; its size is the k-th of the fight's sizes
   function smDeal(b, sd) {
     sd.dealt++;
     if (b.g_bomb && sd.dealt % 5 === 0) return [BOMB.map((d) => d[1] * b.stride + d[0]), true];
     if (!b.free) return null;
-    const p = [smStart(b)], want = b.pmin + Math.floor(b.rnd() * (b.pmax - b.pmin + 1));
+    const p = [smStart(b)], want = b.sizes[(sd.dealt - 1) % SM.SIZES];
     while (p.length < want && smGrowPiece(b, p));
     let bx = 1e9, by = 1e9;
     for (const z of p) { bx = Math.min(bx, b.cells[z][0]); by = Math.min(by, b.cells[z][1]); }
@@ -986,51 +956,96 @@
     if (!c.length || c.some((t) => b.fog[t]) || !c.some((t) => b.s[t] === 3 - who)) return null;
     return c;
   }
-  function smBombs(b, offs, hi, who, o) {
-    const rv = 3 - who, seen = new Set();
-    for (let z = 0; z < b.n; z++) {
-      if (b.s[z] !== rv) continue;
-      for (const q of offs) {
-        const base = b.cpos[z] - q;
-        if (seen.has(base)) continue;
-        seen.add(base);
-        const c = smBombOn(b, offs.map((u) => b.grid[base + u]), who);
-        if (c) o.push([hi, c, true]);
-      }
-    }
-    return seen.size > 0;
-  }
-  function smStep(total, rnd) {
-    const at = Math.floor(rnd() * STRIDES.length);
-    for (const q of [...STRIDES.slice(at), ...STRIDES]) if (total % q) return q;
-    return 1;
-  }
-  function smWalk(b, sd, who, live, o) {
-    const n = b.n, steals = b.g_steal || sd.steal1 ? 1 : 0, total = live.length * n, step = smStep(total, b.rnd);
-    let at = Math.floor(b.rnd() * total);
-    const found = new Set();
-    for (let t = 0; t < total; t++) {
-      const hi = live[Math.floor(at / n)], z = at % n;
-      at = (at + step) % total;
-      const v = b.s[z];
-      if (v === who || (v && !steals)) continue;
-      const offs = sd.hand[hi][0], c = smFits(b, offs.map((u) => b.grid[b.cpos[z] - offs[0] + u]), who, steals);
-      if (!c) continue;
-      o.push([hi, c, false]);
-      found.add(hi);
-      if (o.length >= sd.k) return;
-    }
-    if (who === 1) for (const hi of live) if (!found.has(hi)) sd.hand[hi] = smDeal(b, sd);   // duel.js refill
-  }
-  function smOptions(b, sd, who) {
-    const o = [], live = [];
-    for (let hi = 0; hi < sd.hand.length; hi++) {
-      const p = sd.hand[hi];
-      if (p !== null && p[1] && !smBombs(b, p[0], hi, who, o) && who === 1) sd.hand[hi] = smDeal(b, sd);
-      else if (p !== null && !p[1]) live.push(hi);
-    }
-    if (live.length) smWalk(b, sd, who, live, o);
+  const smSteals = (b, sd) => (b.g_steal || sd.steal1 ? 1 : 0);
+  // every legal move of a hand, slot by slot: [slot, squares, bomb]
+  function smMoves(b, hand, who, steals) {
+    const o = [];
+    hand.forEach((p, hi) => {
+      if (!p) return;
+      for (const c of smPlaces(b, p[0], p[1])) if (p[1] ? smBombOn(b, c, who) : smFits(b, c, who, steals)) o.push([hi, c, p[1]]);
+    });
     return o;
+  }
+  // a piece that goes nowhere is dealt again, up to 12 times; then a single square, or nothing
+  function smRefill(b, sd) {
+    const steals = smSteals(b, sd), goes = (p) => !!p && smMoves(b, [p], sd.who, steals).length > 0;
+    for (let hi = 0; hi < sd.hand.length; hi++) {
+      let p = sd.hand[hi];
+      for (let t = 0; t < SM.TRIES && !goes(p); t++) p = smDeal(b, sd);
+      if (!goes(p)) p = goes([[0], false]) ? [[0], false] : null;
+      sd.hand[hi] = p;
+    }
+  }
+  // ---- a thought move: what it wins now, less what it leaves for the answer ----
+  // the lines a piece could complete now: [free squares, what completing it is worth, its squares]. 2 points and twice the
+  // rival's squares in it (won and taken away); gene lines, the whole line once more
+  function smLineGain(b, q, who) {
+    const all = b.g_lines ? 1 : 0;
+    let v = 2;
+    for (const z of q) {
+      const k = b.s[z] === 3 - who ? 2 + all : all;
+      v += k * (b.s[z] ? smVal(b, z) : smFresh(b, z));
+    }
+    return v;
+  }
+  function smNear(b, who) {
+    const o = [];
+    for (const q of b.lines) {
+      const f = q.filter((z) => !b.s[z]);
+      if (f.length && f.length <= 6 && !f.some((z) => b.ice[z])) o.push([f, smLineGain(b, q, who), q]);
+    }
+    return o;
+  }
+  const smFills2 = (f, c) => f.length <= c.length && f.every((z) => c.includes(z));
+  // how many points nearer (or further ahead) a move brings its side, at once
+  function smSwing(b, c, bomb, near, who) {
+    let v = 0;
+    const taken = c.filter((z) => b.s[z] === 3 - who);
+    for (const z of taken) v += smVal(b, z);
+    if (bomb) return v;
+    for (const z of c) if (b.s[z] || !b.ice[z]) v += smFresh(b, z);
+    for (const [, g, q] of near.filter((x) => smFills2(x[0], c))) {
+      v += g;
+      for (const z of taken) v -= q.includes(z) ? 2 * smVal(b, z) : 0;   // the line's worth counted it as the rival's
+    }
+    return v;
+  }
+  // the move goes into b.s and b.x2 (copies: smAnswer), its full lines gone
+  function smAfterMove(b, c, bomb, near, who) {
+    for (const z of c) {
+      if (bomb) { b.s[z] = b.s[z] === who ? who : 0; continue; }
+      if (!b.s[z] && b.ice[z]) continue;
+      b.s[z] = who;
+      b.x2[z] = b.late ? 1 : 0;
+    }
+    if (bomb) return;
+    for (const x of near.filter((l) => smFills2(l[0], c))) for (const z of x[2]) { b.s[z] = 0; b.x2[z] = 0; }
+  }
+  // the best swing the other side could make once this move is on the board, with the pieces it holds now
+  function smAnswer(b, c, bomb, near, who, other) {
+    const s = b.s, x2 = b.x2;
+    b.s = [...s];
+    b.x2 = [...x2];
+    smAfterMove(b, c, bomb, near, who);
+    const rv = 3 - who, back = smNear(b, rv);
+    let v = 0;
+    for (const q of smMoves(b, other.hand, rv, smSteals(b, other))) v = Math.max(v, smSwing(b, q[1], q[2], back, rv));
+    b.s = s;
+    b.x2 = x2;
+    return v;
+  }
+  // the 5 moves that win most now, weighed against the best answer they leave: 5 x swing - 4 x answer (whole numbers for
+  // swing - 0.8 x answer). Equal moves: the order from a random start
+  function smThink(b, sd, other, o) {
+    const who = sd.who, k = Math.floor(b.rnd() * o.length), near = smNear(b, who);
+    const v = [...o.slice(k), ...o.slice(0, k)].map((q) => [q, smSwing(b, q[1], q[2], near, who)]);
+    v.sort((x, y) => y[1] - x[1]);
+    let best = null, bv = -Infinity;
+    for (const [q, s] of v.slice(0, SM.TOP)) {
+      const x = 5 * s - 4 * smAnswer(b, q[1], q[2], near, who, other);
+      if (x > bv) { bv = x; best = q; }
+    }
+    return best;
   }
   function smRinged(b, q, c, who) {
     let m = 0;
@@ -1060,7 +1075,7 @@
     return f;
   }
   function smCloses(b, c, who) {
-    const k = c.length, r = [0, 0];   // lines, rival squares the lines rule would bank
+    const k = c.length, r = [0, 0];   // lines, rival squares they would bank for who
     for (const [idx, free, ok, lines] of b.axes) {
       const seen = [];
       for (const z of c) {
@@ -1069,29 +1084,10 @@
         seen.push(y);
         if (free[y] !== smFills(b, c, idx, y)) continue;
         r[0]++;
-        if (b.g_lines) r[1] += lines[y].filter((t) => b.s[t] === 3 - who && !c.includes(t)).length;
+        r[1] += lines[y].filter((t) => b.s[t] === 3 - who && !c.includes(t)).length;
       }
     }
     return r;
-  }
-  function smValue(b, c, bomb, who, w) {
-    if (bomb) {
-      let n = 0;
-      for (const z of c) if (b.s[z] === 3 - who) n++;
-      return n * (w[7] + w[1]);
-    }
-    const [own, en, take, hole] = smAround(b, c, who);
-    let st = 0, gl = 0, ed = 0, ic = 0, mid = 0;
-    for (const z of c) {
-      if (b.s[z]) st++;
-      gl += b.gold[z];
-      ic += b.ice[z];
-      mid += b.cx[z];
-      ed += b.nedge[z];
-    }
-    const [row, took] = smCloses(b, c, who), k = c.length;
-    return (w[0] * own / k + w[1] * en / k + w[2] * ed / k + w[3] * gl + w[4] * mid / k + w[5] * k / 5 +
-      w[6] * row + w[7] * st + w[8] * hole + w[9] * (take + took) + w[10] * ic);
   }
   const asc = (x, y) => x - y;
   function smSurround(b, who, placed) {
@@ -1114,12 +1110,12 @@
     for (const z of zs) n += smFullLine(b, b.ry[z], 0, seen, marked) + smFullLine(b, b.rx[z], 1, seen, marked);
     return [n, marked];
   }
-  // full lines bank their squares' points (gene lines: all for who) and empty; -> how many lines
+  // full lines bank all their squares' points for who (gene lines: twice) and empty; -> how many lines
   function smClear(b, zs, who) {
     const [n, marked] = smFull(b, zs);
+    if (n) b.at += SM.CLEAR;
     for (const z of [...marked].sort(asc)) {
-      const o = b.g_lines ? who : b.s[z];
-      if (o) b.bank[o] += smVal(b, z);
+      b.bank[who] += smVal(b, z) * (b.g_lines ? 2 : 1);
       smSet(b, z, 0);
     }
     return n;
@@ -1138,6 +1134,7 @@
     return smClear(b, placed, who);
   }
   function smGrow(b) {
+    b.at += SM.CLEAR;
     for (const who of [1, 2]) {
       const f = [];
       for (let z = 0; z < b.n; z++) if (!b.s[z] && !b.ice[z] && b.nbin[z].some((q) => b.s[q] === who)) f.push(z);
@@ -1153,7 +1150,7 @@
     for (let z = 0; z < b.n; z++) if (b.s[z] === who) s += smVal(b, z);
     return s;
   }
-  // the 11 features of a move for the network (city_sim feats)
+  // the 11 features of a move (city_sim feats)
   function smFeats(b, c, bomb, who) {
     if (bomb) {
       let n = 0;
@@ -1174,135 +1171,119 @@
   }
   function smCtx(b, who) {
     const lead = Math.max(-2, Math.min(2, (smScore(b, who) - smScore(b, 3 - who)) / 20));
-    return [(SM.DUEL - b.now) / SM.DUEL, lead, b.free / b.n, b.g_lines ? 1 : 0, b.g_steal ? 1 : 0];
+    return [b.left / SM.ROUNDS, lead, b.free / b.n, b.g_lines ? 1 : 0, b.g_steal ? 1 : 0];
   }
-  function smPickNet(b, sd, who, o) {
-    const ctx = smCtx(b, who);
+  // a style move: 3 legal moves at random, its own network or weights pick; the first of equal moves wins
+  function smStyle(b, sd, o) {
+    const n = o.length;
+    for (let t = 0; t < Math.min(SM.STYLE, n); t++) {
+      const j = t + Math.floor(b.rnd() * (n - t)), q = o[t];
+      o[t] = o[j];
+      o[j] = q;
+    }
+    const ctx = smCtx(b, sd.who);
     let best = o[0], bv = -Infinity;
-    for (const q of o) {
-      const v = netScore(sd.net, xqOf(smFeats(b, q[1], q[2], who), ctx));
+    for (const q of o.slice(0, SM.STYLE)) {
+      const f = smFeats(b, q[1], q[2], sd.who), v = sd.net ? netScore(sd.net, xqOf(f, ctx)) : dot(f, sd.w);
       if (v > bv) { best = q; bv = v; }
     }
     return best;
   }
-  function smPick(b, sd, who, o) {
-    if (sd.net) return smPickNet(b, sd, who, o);
-    let best = o[0], bv = -SM.NEVER;
-    for (const q of o) {
-      const v = smValue(b, q[1], q[2], who, sd.w);
-      if (v > bv) { best = q; bv = v; }
-    }
-    return best;
-  }
-  const smMs = (b, sd, n) => Math.max(SM.MIN, n * sd.pace * (0.85 + 0.35 * b.rnd()));
-  // gene wind: after a gust the defender's next piece lands one square downwind when it fits there
-  function smBlown(b, sd, move, steals) {
-    if (!sd.gust) return move;
-    sd.gust = false;
+  // gene wind: in a gust side 2's piece lands one square downwind when it fits there
+  function smBlown(b, move, steals) {
+    if (!b.gust) return move;
+    b.gust = false;
     const shift = b.wdir[1] * b.stride + b.wdir[0], zs = move[1].map((z) => b.grid[b.cpos[z] + shift]);
     const moved = move[2] ? smBombOn(b, zs, 2) : smFits(b, zs, 2, steals);
     return moved ? [move[0], moved, move[2]] : move;
   }
-  // the closer banks 2 a line x its combo; gene double: a combo of 2 or a double line stops the rival / a second turn
-  function smAfter(b, sd, sides, who, n) {
+  // the closer banks 2 a line x its combo; gene double: a combo of 2 or a double line = side 2 misses its next turn, or places
+  // one more piece now
+  function smAfter(b, sd, n) {
     sd.combo = n ? sd.combo + 1 : 0;
     if (!n) return;
-    const cb = sd.combo, rv = sides[1];
-    b.bank[who] += 2 * n * Math.max(1, cb);
+    const cb = sd.combo;
+    b.bank[sd.who] += 2 * n * cb;
     if (!b.g_double || (cb < 2 && n < 2)) return;
     sd.combo = 0;
-    if (who === 1) rv.next = Math.max(rv.next, b.now) + smMs(b, rv, 3);
-    else rv.next = b.now + 250;
+    if (sd.who === 1) b.skip++;
+    else b.togo++;
   }
-  function smLand(b, sides, who, move) {
-    const sd = sides[who - 1], c = move[1], bomb = move[2];
+  function smLand(b, sd, move) {
+    const who = sd.who, c = move[1], bomb = move[2];
+    b.at += SM.PLACE;
     if (!bomb && !b.g_steal && sd.steal1 && c.some((z) => b.s[z])) sd.steal1 = false;
     if (who === 1 && b.g_mirror && !bomb) {
       const m = c.map((z) => b.mir[z]);
       b.mirrorNext = Math.min(...m) >= 0 ? m : null;
     }
     const n = smPut(b, c, bomb, who);
-    if (!bomb) smAfter(b, sd, sides, who, n);
+    if (!bomb) smAfter(b, sd, n);
     smBanked(b);
   }
-  function smTurnA(b, sides) {
-    const sd = sides[0], o = smOptions(b, sd, 1);
-    if (!o.length) { sd.next += SM.MIN; return; }
-    const q = smPick(b, sd, 1, o);
-    sd.hand[q[0]] = null;
-    sd.next = b.now + smMs(b, sd, q[1].length);
-    smLand(b, sides, 1, q);
+  // one piece from the hand of a side; -> false when its turn passes (nothing goes anywhere)
+  function smPlay(b, sd, other) {
+    smRefill(b, sd);
+    const o = smMoves(b, sd.hand, sd.who, smSteals(b, sd));
+    if (!o.length) return false;
+    const q = b.rnd() < sd.tact ? smThink(b, sd, other, o) : smStyle(b, sd, o);
+    smLand(b, sd, sd.who === 2 ? smBlown(b, q, smSteals(b, sd)) : q);
     sd.hand[q[0]] = smDeal(b, sd);
-  }
-  // the rival's seat holds one piece: up to 4 deals until one fits (duel.js ownOptions)
-  function smRivalOptions(b, sd) {
-    let o = [];
-    for (let t = 0; t < SM.TRIES; t++) {
-      if (sd.hand[0] === null || t) sd.hand[0] = smDeal(b, sd);
-      if (sd.hand[0] === null) return o;
-      o = smOptions(b, sd, 2);
-      if (o.length) return o;
-    }
-    return o;
-  }
-  function smMirror(b, steals) {
-    const c = smFits(b, b.mirrorNext, 2, steals);
-    b.mirrorNext = null;
-    return c ? [0, c, false] : null;
-  }
-  function smTurnB(b, sides) {
-    const sd = sides[1], steals = b.g_steal || sd.steal1 ? 1 : 0;
-    let move = b.mirrorNext ? smMirror(b, steals) : null;
-    if (!move) {
-      const o = smRivalOptions(b, sd);
-      if (!o.length) { sd.next = b.now + SM.WAIT; return; }
-      move = smPick(b, sd, 2, o);
-      sd.hand[0] = smDeal(b, sd);
-    }
-    sd.next = b.now + smMs(b, sd, move[1].length);
-    smLand(b, sides, 2, smBlown(b, sd, move, steals));
-  }
-  function smTick(b, sides, ticks, t) {
-    const tick = ticks.grow <= ticks.gust ? 'grow' : 'gust';
-    if (!(ticks[tick] <= t && ticks[tick] < SM.DUEL)) return false;
-    b.now = ticks[tick];
-    ticks[tick] += tick === 'grow' ? SM.GROW : SM.GUST;
-    if (tick === 'grow') smGrow(b);
-    else sides[1].gust = true;
     return true;
   }
-  function smRun(b, sides) {
-    const ticks = { grow: b.g_grow ? SM.GROW : SM.NEVER, gust: b.g_wind ? SM.GUST : SM.NEVER };
-    for (;;) {
-      const ta = sides[0].next < SM.DUEL ? sides[0].next : SM.NEVER, tb = sides[1].next < SM.DUEL ? sides[1].next : SM.NEVER;
-      const t = Math.min(ta, tb);
-      if (smTick(b, sides, ticks, t)) continue;
-      if (t >= SM.NEVER || t > b.stop) break;
-      b.now = t;
-      smDrift(b);
-      if (ta <= tb) smTurnA(b, sides);
-      else smTurnB(b, sides);
+  // gene mirror: in every second round side 2 copies side 1's last piece on the other side when it fits
+  function smMirror(b, sd, r) {
+    const m = r % 2 ? b.mirrorNext : null, steals = smSteals(b, sd);
+    b.mirrorNext = null;
+    if (!m || !smFits(b, m, 2, steals)) return false;
+    smLand(b, sd, smBlown(b, [0, m, false], steals));
+    return true;
+  }
+  function smTurnB(b, sides, r) {
+    if (b.skip) { b.skip--; return; }
+    b.gust = b.g_wind && (r + 1) % 3 === 0;
+    for (b.togo = 1; b.togo && b.free; b.togo--) if (!smMirror(b, sides[1], r) && !smPlay(b, sides[1], sides[0])) return;
+  }
+  // round r (from 0): side 2 places, then side 1; -> false when no square is left: the fight is over
+  function smRound(b, sides, r) {
+    if (r === SM.ROUNDS - SM.GOLDEN && b.g_golden) b.late = true;
+    smTurnB(b, sides, r);
+    if (b.free) smPlay(b, sides[0], sides[1]);
+    if (!b.free) return false;
+    b.left--;
+    if (b.cloud) smDrift(b);
+    if (b.g_grow && r % 2) smGrow(b);
+    return b.free > 0;
+  }
+  // n squares for a side before the first round: together, from the middle out, never on ice, never a full line
+  function smHead(b, who, n) {
+    const mine = [], far = b.cells.map((c) => (2 * c[0] + 1 - b.nx) ** 2 + (2 * c[1] + 1 - b.ny) ** 2);
+    const last = (z) => b.axes.some(([idx, free, ok]) => ok[idx[z]] && free[idx[z]] === 1);
+    while (mine.length < n) {
+      let best = -1;
+      for (let z = 0; z < b.n; z++) {
+        if (b.s[z] || b.ice[z] || (mine.length && !b.nbin[z].some((q) => mine.includes(q))) || last(z)) continue;
+        if (best < 0 || far[z] < far[best]) best = z;
+      }
+      if (best < 0) return;
+      smSet(b, best, who);
+      mine.push(best);
     }
   }
-  // first moves (duel.js arrive): the defender at 2.2 s (0.7 s with «first», 0.6 s with a head start), the attacker
-  // after the head start and one thinking time (1.5 s less with «first»)
-  function smOpen(bd, sides, lock) {
-    const sa = sides[0], sb = sides[1];
-    for (let h = 0; h < sa.hand.length; h++) sa.hand[h] = smDeal(bd, sa);
-    sb.hand[0] = smDeal(bd, sb);
-    sa.next = Math.max(lock, 2.5 * sa.pace * (0.85 + 0.35 * bd.rnd()) - (sa.first ? 1500 : 0));
-    if (lock) sb.next = 600;
-    else sb.next = sb.first ? 700 : 2200;
-  }
-  // a = the attacker, b = the defender (the block's owner); robots as M.robot.me() (+ def: floors' seconds for b)
-  // the fight up to stop ms (the whole minute without it) -> the board as it is then
+  // a = the attacker, b = the defender (the block's owner); robots as M.robot.me() (+ def: the block's floors for b, M.meta.defence)
+  // the fight up to the end of round `stop` (all of them without it) -> the board as it is then
   function simRun(cells, rule, a, b, seed, log, stop) {
     const bd = smBoard(cells, rule || {}, dice(seed));
     if (log) bd.log = [];
-    bd.stop = stop || SM.NEVER;
-    const sides = [smSide(a || {}, bd.on, bd.nhand), smSide(b || {}, bd.on, 1)];
-    smOpen(bd, sides, smLock(b || {}));
-    smRun(bd, sides);
+    a = a || {};
+    b = b || {};
+    const sides = [smSide(a, bd.on, bd.nhand), smSide(b, bd.on, bd.nhand)];
+    sides[1].who = 2;
+    sides[1].tact = smDefTact(b, a);
+    smHead(bd, 2, smHeadStart(b, true));
+    smHead(bd, 1, smHeadStart(a, false));
+    for (const sd of sides) for (let h = 0; h < sd.hand.length; h++) sd.hand[h] = smDeal(bd, sd);
+    for (let r = 0; r < (stop || SM.ROUNDS) && smRound(bd, sides, r); r++);
     return bd;
   }
   function sim(cells, rule, a, b, seed, log) {
@@ -1316,21 +1297,22 @@
     return out;
   }
 
-  // ---------------- «Enséñale»: 30 seconds of «¿aquí?» that teach the robot ----------------
-  // A real moment of a fight on one of today's blocks (the sim, stopped at a random second), one piece, and the move
-  // your robot would make, glowing. «Sí» = it guessed right; «No» = tap the one you would play among its next four.
+  // ---------------- «Enséñale»: eight questions of «¿aquí?» that teach the robot ----------------
+  // A real moment of a fight on one of today's blocks (the sim, stopped after round 2 to 8), one piece, and the move
+  // your robot would make, glowing. «Sí» = it guessed right; «No» = choose among three other places, by number or on the block.
   // Every answer is a labelled set: the weights learn at once, the network at its next training.
-  const GYM_MS = 30000, GYM_ALT = 4, GYM_COL = ['#e0679a', '#4cc38a', '#b48cf0', '#f0a24c'];
-  const GY = { end: 0, asked: 0, right: 0, acc0: 0, q: null, cv: null, d: null, no: false, sec: -1 };
+  // The paper never changes its height: the block is drawn inside a frame of a fixed size, the answers stand under it in one row
+  const GYM_N = 8, GYM_ALT = 3;
+  const GY = { asked: 0, right: 0, q: null, cv: null, d: null, no: false };
   function gymBoard() {
     const ks = (M.play || []).filter((k) => k.cells && k.cells.length >= 12);
     if (!ks.length) return null;
-    const k = ks[Math.floor(Math.random() * ks.length)], stop = 6000 + Math.floor(Math.random() * 44000);
+    const k = ks[Math.floor(Math.random() * ks.length)], stop = 2 + Math.floor(Math.random() * 7);
     const bd = simRun(k.cells, today(), me(), { lvl: 3 }, 'gym' + Date.now() + GY.asked, false, stop);
     const id = new Array(bd.nx * bd.ny).fill(-1);
     bd.cells.forEach((c, z) => { id[c[1] * bd.nx + c[0]] = z; });
     return { nx: bd.nx, ny: bd.ny, n: bd.n, cells: bd.cells, s: bd.s, gold: bd.gold, ice: bd.ice, on: bd.on,
-      rowOK: bd.rowok.map(Number), colOK: bd.colok.map(Number), time: (SM.DUEL - stop) / 1000, a: smScore(bd, 1), b: smScore(bd, 2),
+      rowOK: bd.rowok.map(Number), colOK: bd.colok.map(Number), time: 60 * bd.left / SM.ROUNDS, a: smScore(bd, 1), b: smScore(bd, 2),
       e: bd.free, bd, at: (i, j) => (i < 0 || j < 0 || i >= bd.nx || j >= bd.ny ? -1 : id[j * bd.nx + i]) };
   }
   function gymFits(G, p, i, j, steal) {
@@ -1359,38 +1341,39 @@
     }
     return null;
   }
-  // why the robot likes its move: the feature that lifts it most above the other moves, by its own weights
-  const WHY = [['junto a lo tuyo', 'next to yours'], ['pegada al rival', 'against the rival'], ['en el borde', 'on the edge'],
-    ['por el oro', 'for the gold'], ['al centro', 'in the middle'], ['pieza grande', 'big piece'], ['hace línea', 'makes a line'],
-    ['roba casillas', 'steals squares'], null, ['captura', 'captures'], ['rompe hielo', 'breaks ice']];
-  function why(G, top, alts) {
-    if (!top || !top.f || !alts.length) return '';
-    const w = eff({ w: st.w, wg: st.wg }, genes(G));
-    let best = -1, bv = 0.05;
-    for (let k = 0; k < NF; k++) {
-      if (!WHY[k]) continue;
-      let m = 0;
-      for (const o of alts) m += o.f[k];
-      const v = w[k] * (top.f[k] - m / alts.length);
-      if (v > bv) { bv = v; best = k; }
-    }
-    return best < 0 ? '' : T('piensa: ' + WHY[best][0], 'it thinks: ' + WHY[best][1]);
-  }
   function gymScore(G, pol, o, ctx) {
     const q = netQ(pol.net);
     return q ? netScore(q, xqOf(o.f, ctx)) : dot(o.f, eff(pol, genes(G)));
   }
+  // up to three other places that touch neither the robot's own nor each other: each number stands on its own piece
+  function gymApart(G, top, alts) {
+    const taken = new Set(cellsOf(G, top.p, top.i, top.j) || []), out = [];
+    for (const o of alts) {
+      const c = cellsOf(G, o.p, o.i, o.j) || [];
+      if (out.length >= GYM_ALT || c.some((z) => taken.has(z))) continue;
+      c.forEach((z) => taken.add(z));
+      out.push(o);
+    }
+    return out;
+  }
   function gymAsk() {
+    if (GY.asked >= GYM_N) return false;
     const sp = gymSpot();
     if (!sp) return false;
     const o = sp.o.sort(() => Math.random() - 0.5).slice(0, SET_OPT), pol = { w: st.w, wg: st.wg, net: st.net };
     const top = choose(sp.G, o, pol), ctx = ctxOf(sp.G, 1);
     const alts = o.filter((x) => x !== top).map((x) => [x, gymScore(sp.G, pol, x, ctx)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
-    GY.q = { G: sp.G, top, alts, shown: alts.slice(0, GYM_ALT), why: why(sp.G, top, alts) };
+    GY.q = { G: sp.G, top, alts, shown: gymApart(sp.G, top, alts) };
     GY.no = false;
-    gymSize();
     gymText();
+    gymDraw();
     return true;
+  }
+  // one answer more in its rate of right guesses
+  function gymHit(hit) {
+    st.hits.push(hit);
+    if (st.hits.length > HITS) st.hits.splice(0, st.hits.length - HITS);
+    st.acc = accNow();
   }
   // one labelled set: the weights learn now (as in a duel), the set waits for the network's next training
   function gymLearn(set, chosen, hit) {
@@ -1402,9 +1385,7 @@
     }
     const ctx = ctxOf(G, 1);
     setAdd(fs.map((f) => xqOf(f, ctx)), chosen, on);
-    st.hits.push(hit);
-    if (st.hits.length > HITS) st.hits.splice(0, st.hits.length - HITS);
-    st.acc = accNow();
+    gymHit(hit);
     st.n++;
     GY.asked++;
     GY.right += hit;
@@ -1416,113 +1397,124 @@
   function gymYes() { if (GY.q && !GY.no) gymLearn([GY.q.top, ...GY.q.alts], 0, 1); }
   function gymNo() {
     if (!GY.q) return;
-    if (!GY.no) { GY.no = true; gymText(); return; }
-    GY.asked++;   // «Ninguna»: none of the four; no label, a miss
-    st.hits.push(0);
+    if (!GY.no) { GY.no = true; gymText(); gymDraw(); return; }
+    GY.asked++;   // «Ninguno»: none of the three; no label, a miss
+    gymHit(0);
+    M.saveSoon();
     if (!gymAsk()) gymEnd();
   }
+  function gymPick(k) { if (GY.q && GY.no && GY.q.shown[k]) gymLearn([GY.q.top, ...GY.q.shown], k + 1, 0); }
   function gymTap(e) {
     if (!GY.no || !GY.q) return;
-    const r = GY.cv.getBoundingClientRect(), G = GY.q.G, s = r.width / G.nx;
-    const z = G.at(Math.floor((e.clientX - r.left) / s), Math.floor((e.clientY - r.top) / s));
-    if (z < 0) return;
-    const k = GY.q.shown.findIndex((o) => (cellsOf(G, o.p, o.i, o.j) || []).includes(z));
-    if (k >= 0) gymLearn([GY.q.top, ...GY.q.shown], k + 1, 0);
+    const G = GY.q.G, b = gymBox(G), r = GY.cv.getBoundingClientRect();
+    const z = G.at(Math.floor((e.clientX - r.left - b.x) / b.s), Math.floor((e.clientY - r.top - b.y) / b.s));
+    if (z >= 0) gymPick(GY.q.shown.findIndex((o) => (cellsOf(G, o.p, o.i, o.j) || []).includes(z)));
   }
   function gymText() {
     const d = GY.d;
     if (!d) return;
-    d.querySelector('.ro-gym-sc').textContent = GY.asked ? T('acierta ', 'right ') + GY.right + ' / ' + GY.asked : '';
-    const ask = T('¿La pondrías aquí?', 'Would you play it here?') + (GY.q.why ? ' · ' + GY.q.why : '');
-    d.querySelector('.ro-gym-msg').textContent = GY.no ? T('Toca la que pondrías tú', 'Tap the one you would play') : ask;
-    d.querySelector('.ro-yes').hidden = GY.no;
-    d.querySelector('.ro-no').textContent = GY.no ? T('Ninguna', 'None') : T('No', 'No');
+    d.querySelector('.ro-gym-msg').textContent = GY.no ? T('¿Dónde la pondrías tú?', 'Where would you put it?', 'Onde você a colocaria?')
+      : T('Tu robot pondría aquí la pieza amarilla. ¿Tú también?', 'Your robot would put the yellow piece here. Would you?', 'Seu robô colocaria a peça amarela aqui. Você também?');
+    d.querySelector('.ro-gym-ask').hidden = GY.no;
+    d.querySelector('.ro-gym-pick').hidden = !GY.no;
+    d.querySelectorAll('.ro-gym-pick [data-k]').forEach((b) => { b.disabled = !GY.q || !GY.q.shown[Number(b.dataset.k)]; });
+    d.querySelectorAll('.ro-gym-dots i').forEach((x, k) => { x.className = k < GY.asked ? 'ro-on' : ''; });
   }
-  function gymCell(g, G, z, s) {
-    const c = G.cells[z], v = G.s[z];
-    g.fillStyle = [RP_EMPTY, '#3f8fc9', '#8d887a'][v] || RP_EMPTY;
-    if (!v && G.ice[z]) g.fillStyle = '#9fd3e6';
-    g.fillRect(c[0] * s + 1, c[1] * s + 1, s - 2, s - 2);
-    if (G.gold[z]) { g.fillStyle = '#ffd257'; g.beginPath(); g.arc(c[0] * s + s / 2, c[1] * s + s / 2, s * 0.16, 0, 7); g.fill(); }
+  // the block, as large as its frame lets it, in the middle: {x, y, s: a square's side}
+  function gymBox(G) {
+    const w = GY.cv.clientWidth, h = GY.cv.clientHeight, s = Math.min((w - 20) / G.nx, (h - 20) / G.ny, 52);
+    return { x: (w - s * G.nx) / 2, y: (h - s * G.ny) / 2, s };
   }
-  function gymPiece(g, G, o, s, col, fill) {
-    g.strokeStyle = col;
-    g.fillStyle = col;
-    g.lineWidth = Math.max(2, s * 0.09);
-    for (const z of cellsOf(G, o.p, o.i, o.j) || []) {
-      const c = G.cells[z];
-      g.globalAlpha = fill;
-      g.fillRect(c[0] * s + 2, c[1] * s + 2, s - 4, s - 4);
-      g.globalAlpha = 1;
-      g.strokeRect(c[0] * s + 3, c[1] * s + 3, s - 6, s - 6);
-    }
+  // a tile as the duel draws it: a darker lip and a gloss
+  function gymTile(g, x, y, s, c, lip) {
+    const p = Math.max(1, s * 0.035), box = (a, b, w, h, r, col) => {
+      g.fillStyle = col;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(a, b, w, h, r);
+      else g.rect(a, b, w, h);
+      g.fill();
+    };
+    box(x + p, y + p, s - 2 * p, s - 2 * p, s * 0.14, lip);
+    box(x + p, y + p, s - 2 * p, s - 2 * p - s * 0.1, s * 0.14, c);
+    if (c !== '#e8dcc4') box(x + s * 0.16, y + s * 0.12, s * 0.68, s * 0.16, s * 0.08, 'rgba(255,255,255,.34)');
   }
-  function gymFrame(now) {
-    const cv = GY.cv;
-    if (!cv || !cv.isConnected || !GY.q) { GY.cv = null; return; }
-    const left = Math.max(0, Math.ceil((GY.end - now) / 1000));
-    if (left !== GY.sec) { GY.sec = left; GY.d.querySelector('.ro-gym-t').textContent = String(left); }
-    if (!left) { gymEnd(); return; }
-    const G = GY.q.G, g = cv.getContext('2d'), s = cv.clientWidth / G.nx, dpr = cv.width / cv.clientWidth || 1;
+  const GYM_TILE = [['#e8dcc4', '#d8c9ab'], ['#5fd0b3', '#2b8a72'], ['#a39e90', '#6c685e']];   // empty, mine, the rival's
+  function gymCell(g, G, z, b) {
+    const x = b.x + G.cells[z][0] * b.s, y = b.y + G.cells[z][1] * b.s, t = GYM_TILE[G.s[z]] || GYM_TILE[0], ice = !G.s[z] && G.ice[z];
+    gymTile(g, x, y, b.s, ice ? '#bfe3f2' : t[0], ice ? '#7fb3c8' : t[1]);
+    if (G.gold[z]) { g.fillStyle = '#ffd257'; g.beginPath(); g.arc(x + b.s / 2, y + b.s / 2, b.s * 0.2, 0, 7); g.fill(); g.fillStyle = '#b8862a'; g.beginPath(); g.arc(x + b.s / 2, y + b.s / 2, b.s * 0.09, 0, 7); g.fill(); }
+  }
+  function gymPiece(g, G, o, b, n) {
+    const cs = cellsOf(G, o.p, o.i, o.j) || [];
+    for (const z of cs) gymTile(g, b.x + G.cells[z][0] * b.s, b.y + G.cells[z][1] * b.s, b.s, '#ffd257', '#b8862a');
+    if (!n || !cs.length) return;
+    const c = G.cells[cs[0]], x = b.x + (c[0] + 0.5) * b.s, y = b.y + (c[1] + 0.5) * b.s;
+    g.fillStyle = '#24211d';
+    g.beginPath(); g.arc(x, y, b.s * 0.32, 0, 7); g.fill();
+    g.fillStyle = '#fffaf0';
+    g.font = '600 ' + Math.round(b.s * 0.42) + 'px "GK Fredoka",sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(String(n), x, y + b.s * 0.02);
+  }
+  // drawn once a question or an answer: nothing moves on this paper
+  function gymDraw() {
+    const cv = GY.cv, G = GY.q && GY.q.G;
+    if (!cv || !cv.isConnected || !G) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) { requestAnimationFrame(gymDraw); return; }   // the paper is not laid out yet
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    const g = cv.getContext('2d'), b = gymBox(G);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, cv.clientWidth, cv.clientHeight);
-    for (let z = 0; z < G.n; z++) gymCell(g, G, z, s);
-    if (GY.no) {
-      gymPiece(g, G, GY.q.top, s, '#ffffff', 0.12);
-      GY.q.shown.forEach((o, k) => gymPiece(g, G, o, s, GYM_COL[k], 0.35));
-    } else gymPiece(g, G, GY.q.top, s, '#ffd257', 0.35 + 0.25 * Math.sin(now / 150));
-    requestAnimationFrame(gymFrame);
+    g.clearRect(0, 0, w, h);
+    for (let z = 0; z < G.n; z++) gymCell(g, G, z, b);
+    if (GY.no) GY.q.shown.forEach((o, k) => gymPiece(g, G, o, b, k + 1));
+    else gymPiece(g, G, GY.q.top, b, 0);
   }
   function gymEnd() {
-    if (!GY.q) return;
+    if (!GY.d) return;
+    const n = GY.asked, ok = GY.right;
     GY.q = null;
     GY.cv = null;
+    GY.d = null;
     trainSoon();
-    const a1 = accNow(), up = a1 - GY.acc0;
-    const msg = '<div class="ro ro-gym"><h2>' + T('Tu robot acertó ', 'Your robot got ') + GY.right + T(' de ', ' of ') + GY.asked + '</h2>' +
-      '<p class="ro-acc"><b>' + pct(a1) + '</b>' + T('acierta ahora dónde pondrías tu pieza', 'of your moves it now guesses right') +
-      (Math.abs(up) >= 0.005 ? '<small>' + T('antes ', 'before ') + pct(GY.acc0) + '</small>' : '') + '</p>' + netHtml() + '</div>';
-    M.sheet(msg, [[T('Otra vez', 'Again'), 'w', gym], [T('Vale', 'OK'), '', page]], { cls: 'ro-sheet' });
+    const msg = '<div class="ro ro-gym-end"><img src="' + face() + '" alt=""><h2>' + T('Tu robot ha aprendido de ti', 'Your robot has learned from you', 'Seu robô aprendeu com você') + '</h2><p>' +
+      T('Ha acertado ' + ok + ' de ' + n + ' jugadas.', 'It guessed ' + ok + ' of ' + n + ' moves right.', 'Ele acertou ' + ok + ' de ' + n + ' jogadas.') + '</p></div>';
+    M.sheet(msg, [[T('Otra vez', 'Again'), 'g', gym], [T('Volver', 'Back', 'Voltar'), 'w', page]], { cls: 'ro-sheet' });
   }
-  // the canvas takes the shape of the question's block (each one is another block)
-  function gymSize() {
-    const cv = GY.cv, G = GY.q && GY.q.G;
-    if (!cv || !G) return;
-    const wpx = Math.max(160, Math.min(360, (GY.d.clientWidth || 320) - 36)), dpr = Math.min(2, window.devicePixelRatio || 1);
-    const hpx = Math.round(wpx * G.ny / G.nx), w = Math.round(wpx * dpr), h = Math.round(hpx * dpr);
-    if (cv.width === w && cv.height === h) return;
-    cv.style.width = wpx + 'px';
-    cv.style.height = hpx + 'px';
-    cv.width = w;
-    cv.height = h;
-  }
-  M.on('sheet:close', () => { GY.q = null; GY.cv = null; });   // the X, back or a tap outside end the lesson too: no result sheet over a duel
+  M.on('sheet:close', () => { GY.q = null; GY.cv = null; GY.d = null; });   // the X, back or a tap outside end the lesson too: no result sheet over a duel
   function gym() {
     GY.asked = 0;
     GY.right = 0;
-    GY.acc0 = accNow();
-    GY.sec = -1;
-    if (!gymAsk()) { M.toast(T('Hoy no hay manzanas para enseñarle', 'No blocks to teach it on today'), 2200); return; }
-    const html = '<div class="ro ro-gym"><div class="ro-gym-top"><b class="ro-gym-t">30</b><img class="ro-gym-face" src="' + face() + '" alt="">' +
-      '<span class="ro-gym-sc"></span></div><canvas class="ro-gym-cv"></canvas><p class="ro-gym-msg"></p><div class="ro-gym-btns">' +
-      '<button type="button" class="ro-yes">' + T('Sí', 'Yes') + '</button><button type="button" class="ro-no">No</button></div></div>';
-    const d = M.sheet(html, [[T('Salir', 'Leave'), '', () => { GY.q = null; page(); }]], { cls: 'ro-sheet' });
+    GY.d = null;
+    GY.cv = null;
+    if (!gymAsk()) { M.toast(T('Ahora no puedes enseñar a tu robot', 'You cannot teach your robot right now', 'Agora não dá para ensinar seu robô'), 2200); return; }
+    const q = GY.q, pick = [0, 1, 2].map((k) => '<button type="button" data-k="' + k + '">' + (k + 1) + '</button>').join('');
+    const html = '<div class="ro ro-gym"><div class="ro-gym-top"><img src="' + face() + '" alt=""><div><h2>' + T('Enseña a tu robot', 'Teach your robot', 'Ensine seu robô') + '</h2><p class="ro-gym-dots">' +
+      '<i></i>'.repeat(GYM_N) + '</p></div></div><p class="ro-gym-msg"></p><canvas class="ro-gym-cv"></canvas>' +
+      '<p class="ro-gym-key"><i class="ro-k1"></i>' + T('tuyas', 'yours', 'suas') + '<i class="ro-k2"></i>' + T('del rival', "the rival's", 'do rival') + '</p>' +
+      '<div class="ro-gym-ans"><div class="ro-gym-ask"><button type="button" class="ro-no">No</button><button type="button" class="ro-yes">' + T('Sí', 'Yes', 'Sim') + '</button></div>' +
+      '<div class="ro-gym-pick" hidden>' + pick + '<button type="button" class="ro-none">' + T('Ninguno', 'None', 'Nenhum') + '</button></div></div></div>';
+    const d = M.sheet(html, [[T('Volver', 'Back', 'Voltar'), 'w', page]], { cls: 'ro-sheet ro-lesson' });
     if (!d) return;
+    GY.q = q;   // opening the paper closes the one before it, and that empties the question
     GY.d = d;
-    const cv = d.querySelector('.ro-gym-cv');
-    cv.addEventListener('pointerdown', gymTap);
-    d.querySelector('.ro-yes').addEventListener('click', (e) => { e.stopPropagation(); gymYes(); });
-    d.querySelector('.ro-no').addEventListener('click', (e) => { e.stopPropagation(); gymNo(); });
-    GY.cv = cv;
-    gymSize();
-    GY.end = performance.now() + GYM_MS;
+    GY.cv = d.querySelector('.ro-gym-cv');
+    GY.cv.addEventListener('click', gymTap);
+    const on = (sel, fn) => d.querySelector(sel).addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+    on('.ro-yes', gymYes);
+    on('.ro-no', gymNo);
+    on('.ro-none', gymNo);
+    d.querySelectorAll('.ro-gym-pick [data-k]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); gymPick(Number(b.dataset.k)); }));
     gymText();
-    requestAnimationFrame(gymFrame);
+    gymDraw();
   }
 
   // ---------------- replay of a night fight (city_sim.py fight(..., log=True)) on a small board in a sheet ----------------
   // o = {cells: [[i, j]], log: [tenths, square, side, ...], gold: [squares], title, a: {nick, color}, b: {nick, color},
-  //      score: [a, b] (the server's final points)}. Plays a 60 s fight in about 8 s; «Otra vez» starts it again.
+  //      score: [a, b] (the server's final points)}. The log gives every piece a second of its own, a cleared line half more, so
+  // the turns are seen one by one; the whole fight plays in about 8 s. «Otra vez» starts it again.
   const RP_EMPTY = '#121a1b';
   const RP = { cv: null, box: null, o: null, t0: 0, sides: null, pop: null, gold: null, bank: [0, 0, 0], n: 0, nx: 1, ny: 1, k: 0, run: false };
   function rpReset(now) {
@@ -1564,12 +1556,13 @@
   function rpFrame(now) {
     const cv = RP.cv;
     if (!cv || !cv.isConnected) { RP.cv = null; RP.run = false; return; }
-    const t = rpAdvance(now), g = cv.getContext('2d'), dpr = cv.width / cv.clientWidth || 1, s = cv.clientWidth / RP.nx;
+    rpAdvance(now);
+    const g = cv.getContext('2d'), dpr = cv.width / cv.clientWidth || 1, s = cv.clientWidth / RP.nx;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, cv.clientWidth, cv.clientHeight);
     RP.o.cells.forEach((c, z) => rpCell(g, z, c[0] * s, c[1] * s, s, now));
     const done = RP.k + 2 >= RP.o.log.length, sc = done && RP.o.score ? RP.o.score : rpScore();
-    if (RP.box) RP.box.textContent = sc[0] + ' – ' + sc[1] + ' · ' + Math.min(60, Math.ceil(t / 10)) + ' s';
+    if (RP.box) RP.box.textContent = sc[0] + ' – ' + sc[1];
     // keep drawing while squares change and 300 ms after the last one (its pop eases out), then stop
     const lastPop = done ? Math.max(...RP.pop) : now;
     RP.run = now - lastPop < 300;
@@ -1610,19 +1603,18 @@
   }
 
   const today = () => (M.rules && M.rules.R) || { on: [], min: 2, max: 4, hand: 3 };
-  // the chance my robot keeps block k one night: n fights of the night war against a robot of its own level and pace
-  // (default weights, the server's ±5 % pace spread), with the block's floors (M.meta.defence) and its chips.
-  // o = {n: 20, def: seconds (default: the block's floors), vs: attacker robot, rule, seed: first fight}. -> {held, n}
+  // the chance my robot keeps block k one night: n fights of the night war against a robot of its own level (default
+  // weights, no chips), with the block's floors (M.meta.defence) and its chips.
+  // o = {n: 20, def: 0-6 (default: the block's floors), vs: attacker robot, rule, seed: first fight}. -> {held, n}
   // A tie keeps the block (the server only moves it on an attacker's win).
   function forecast(k, o) {
     o = o || {};
     const n = Math.max(1, Math.min(60, o.n || 20)), mine = me(), rule = o.rule || today(), s0 = o.seed || 0;
     let def = o.def;
     if (def === undefined) def = M.meta && M.meta.defence ? Number(M.meta.defence(k)) || 0 : 0;
-    const b = { ...mine, def }, base = o.vs || { lvl: mine.lvl, pace: mine.pace };
+    const b = { ...mine, def }, a = o.vs || { lvl: mine.lvl };
     let held = 0;
     for (let t = s0; t < s0 + n; t++) {
-      const a = { ...base, pace: Math.round((base.pace || 620) * (0.95 + 0.1 * ((t * 7) % 11) / 10)) };
       if (sim(k.cells, rule, a, b, 'f' + k.i + ':' + t).winner !== 'a') held++;
     }
     return { held, n };
@@ -1641,8 +1633,8 @@
     const ks = M.play || [];
     if (!ks.length) return;
     const k = ks[Math.floor(Math.random() * ks.length)], seed = 'spar' + Date.now(), rv = rival();
-    const r = sim(k.cells, today(), me(), rv ? rv.robot : { lvl: 3 }, seed, true);
-    const b = rv ? { nick: T('El robot de ', "Robot of ") + rv.nick, color: rv.color, face: face(rv.robot) } : { nick: T('El gris', 'Grey'), color: '#8d887a' };
+    const r = sim(k.cells, today(), me(), rv ? rv.robot : { lvl: 3, edge: GREY_EDGE }, seed, true);
+    const b = rv ? { nick: T('El robot de ', "Robot of ") + rv.nick, color: rv.color, face: face(rv.robot) } : { nick: T('Robot gris', 'Grey robot', 'Robô cinza'), color: '#8d887a' };
     replay({ cells: k.cells, log: r.log, gold: r.gold, score: [r.a, r.b], title: (k.names && k.names[0]) || T('Manzana ', 'Block ') + (k.i + 1),
       a: { nick: T('Tu robot', 'Your robot'), color: '#3f8fc9', face: face() }, b, back: page });
   }
@@ -1662,10 +1654,10 @@
     sets.splice(0, sets.length >> 1);
     setsSave();
   });
-  M.on('hud', () => { const b = M.$('rob'); if (b) b.textContent = T('Tu robot', 'Your robot') + (ready() ? ' · ' + lvl() : ''); });
+  M.on('hud', () => { const b = M.$('rob'); if (b) b.textContent = T('Tu robot', 'Your robot'); });
   M.on('boot', () => { const b = M.$('rob'); if (b) b.addEventListener('click', page); });
   M.on('city:loaded', preloadFaces);
 
-  M.robot = { feat, learn, choose, me, tempo, ready, page, open: page, look, pace, traits, lvl, buy, owns, duelStats, replay, sim, dice, forecast, spar, face, faceImg, gym, give,
+  M.robot = { feat, learn, choose, tact, me, tempo, ready, page, open: page, traits, lvl, buy, owns, duelStats, replay, sim, dice, forecast, spar, noFight, face, faceImg, gym, give,
     chips: CHIPS, FEATS: FNAME.map((x) => x[1]), DEF };
 })();

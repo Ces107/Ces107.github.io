@@ -33,7 +33,7 @@
   const toured = () => !M.ftue || M.ftue.step === 'done';
 
   // ---------- what is on the map: won duels needed (each more day played counts as 1). Once shown, a part stays ----------
-  const AT = { album: 2, rules: 2, event: 2, missions: 3, hot: 3, gl: 3, robot: 4, feed: 4, pass: 5, districts: 5, shop: 6, season: 7, bell: 7, team: 8 };
+  const AT = { album: 2, rules: 2, event: 2, missions: 3, hot: 3, robot: 4, feed: 4, pass: 5, districts: 5, shop: 6, season: 7, bell: 7, team: 8 };
   const SAY = {
     album: ['Álbum: una carta por cada edificio', 'Album: one card per building', 'Álbum: uma carta por prédio'],
     missions: ['Misiones: tres nuevas cada día', 'Missions: three new ones every day', 'Missões: três novas por dia'],
@@ -118,25 +118,11 @@
     return k;
   }
   const play = () => { const k = pick(); if (k) M.duelAt(k); else M.cities.picker(); };
-  // a player's robot answers a square every 600-700 ms, twice as fast as grey's start: somebody with one win behind him took 8
-  // of 100 (the robot's sim, 1100 ms a square). The robot he meets starts as slow as grey does (f.ms, ms a square) and comes up
-  // to its real pace with his wins, down with his losses, as duel.js does with grey. In the sim from the 11th duel on: 55-66 of
-  // 100 won for players of 900-1800 ms a square; the first ten: 87 (900 ms), 74 (1100), 59 (1400), 39 (1800)
-  const START_MS = 1300, OLD_MS = 700;
-  function director(won, again) {
-    const f = st(), was = (f.ms || (f.old ? OLD_MS : START_MS)) / (again ? 1.08 : 1);   // «15 s más»: the loss it goes on from no longer counts
-    f.ms = Math.max(400, Math.min(2400, was * (won ? 0.95 : 1.08)));
-  }
-  function easier(o) {
-    if (o.kind !== 'robot') return o;
-    const f = st(), slow = (f.ms || (f.old ? OLD_MS : START_MS)) / Math.max(250, Math.min(1100, Number(o.pace) || 620));
-    return slow > 1 ? { ...o, slow } : o;
-  }
-  // the tour's duel on a block somebody holds: their name and colour, but the slow machine of every first duel
+  // the tour's duel on a block somebody holds: their name and colour, but the easy machine of every first duel
   const opp0 = M.opp;
   M.opp = (k) => {
     const o = opp0(k);
-    if (!o.o || !M.ftue || M.ftue.step !== 'duel') return easier(o);
+    if (!o.o || !M.ftue || M.ftue.step !== 'duel') return o;
     return { ...o, ftue: true, boss: false, floors: 0, def: 0, pace: 1100, lvl: 1, wg: {}, chips: [], revenge: false };
   };
 
@@ -208,10 +194,10 @@
   const STEPS = [
     ['two', 'city/flag', () => T('Gana la manzana de al lado', 'Win the block next door', 'Ganhe o quarteirão ao lado'), wins, 2, 20, play],
     ['up', 'city/crane', () => T('Sube otra planta', 'Build one more floor', 'Construa mais um andar'), () => Math.max(floorsN(), life('floor')), 2, 20, buildNow],
-    ['net', 'city/rent', () => T('Une 3 manzanas: pagan más', 'Join 3 blocks: they pay more', 'Una 3 quarteirões: rendem mais'), () => meta().network().size, 3, 40, play],
+    ['net', 'city/rent', () => T('Gana 3 manzanas que se toquen', 'Win 3 blocks that touch each other', 'Ganhe 3 quarteirões que se toquem'), () => meta().network().size, 3, 40, play],
     ['five', 'city/flag', () => T('Gana 5 duelos', 'Win 5 duels', 'Ganhe 5 duelos'), wins, 5, 50, play],
-    ['fl5', 'city/crane', () => T('Llega a 5 plantas en total', 'Reach 5 floors in total', 'Chegue a 5 andares no total'), () => Math.max(floorsN(), life('floor')), 5, 50, buildNow],
-    ['ten', 'city/flag', () => T('Ten 8 manzanas', 'Hold 8 blocks', 'Tenha 8 quarteirões'), mineN, 8, 80, play],
+    ['fl5', 'city/crane', () => T('Construye 5 plantas', 'Build 5 floors', 'Construa 5 andares'), () => Math.max(floorsN(), life('floor')), 5, 50, buildNow],
+    ['ten', 'city/flag', () => T('Consigue 8 manzanas', 'Get 8 blocks', 'Consiga 8 quarteirões'), mineN, 8, 80, play],
   ];
   function stepNow() {
     const f = st();
@@ -256,8 +242,8 @@
     () => {
       const x = nearDistrict();
       if (!x) return null;
-      const more = x.left === 1 ? T('Te falta 1 manzana para el barrio', '1 block left for the district', 'Falta 1 quarteirão para o bairro')
-        : T('Te faltan 2 manzanas para el barrio', '2 blocks left for the district', 'Faltam 2 quarteirões para o bairro');
+      const more = x.left === 1 ? T('Te falta 1 manzana para tener todo el barrio', '1 more block and the whole district is yours', 'Falta 1 quarteirão para ter o bairro todo')
+        : T('Te faltan 2 manzanas para tener todo el barrio', '2 more blocks and the whole district is yours', 'Faltam 2 quarteirões para ter o bairro todo');
       return { art: 'city/flag', text: more, n: x.d.have, of: x.d.ks.length, go: () => playIn(x.d.ks) };
     },
     () => {
@@ -265,7 +251,7 @@
       return m ? { art: 'city/missions', text: m.text, n: m.n > 1 ? m.p : undefined, of: m.n, pay: m.pay, go: () => meta().openMissions() } : null;
     },
     // most of the city held, nothing free: the next one before the dear floors
-    () => (!M.freeBlocks().length && mineN() >= M.play.length * 0.9 ? { art: 'city/flag', text: T('Esta ciudad es tuya. A por otra', 'This city is yours. Pick another', 'Esta cidade é sua. Escolha outra'), go: () => M.cities.picker() } : null),
+    () => (!M.freeBlocks().length && mineN() >= M.play.length * 0.9 ? { art: 'city/flag', text: T('Elige otra ciudad para jugar', 'Pick another city to play', 'Escolha outra cidade para jogar'), go: () => M.cities.picker() } : null),
     () => {
       const c = cheapest();
       return c ? { art: 'city/crane', text: T('Próxima planta', 'Next floor', 'Próximo andar'), n: Math.min(M.coins(), c.cost), of: c.cost, go: M.coins() >= c.cost ? buildNow : play } : null;
@@ -339,8 +325,8 @@
     const t = m.tomorrow(), n = mineN(), B = M.B;
     const rows = row('city/chest', T('Mañana: +', 'Tomorrow: +', 'Amanhã: +') + t.pay + ' ' + T('monedas', 'coins', 'moedas') + (t.gift ? T(' y ', ' and ', ' e ') + M.esc(t.gift) : ''),
       T('El cofre del día ', 'The chest of day ', 'O baú do dia ') + t.n) +
-      row('city/rent', T('+' + t.rent + ' de alquiler', '+' + t.rent + ' in rent', '+' + t.rent + ' de aluguel'), T('En ' + t.hours + ' horas', 'In ' + t.hours + ' hours', 'Em ' + t.hours + ' horas')) +
-      row('city/shield', T('Tu robot se queda de guardia', 'Your robot stays on guard', 'Seu robô fica de guarda'),
+      row('city/rent', T('+' + t.rent + ' monedas de alquiler', '+' + t.rent + ' coins of rent', '+' + t.rent + ' moedas de aluguel'), T('En ' + t.hours + ' horas', 'In ' + t.hours + ' hours', 'Em ' + t.hours + ' horas')) +
+      row('city/shield', T('Tu robot juega por ti', 'Your robot plays for you', 'Seu robô joga por você'),
         n === 1 ? T('Defiende tu manzana', 'It defends your block', 'Defende o seu quarteirão') : T('Defiende tus ' + n + ' manzanas', 'It defends your ' + n + ' blocks', 'Defende os seus ' + n + ' quarteirões'));
     // 'yes' = reminders are on already (one line says it), 'ask' = the green button asks, 'none' = nothing about them
     let push = 'none';
@@ -379,7 +365,6 @@
     reveal(true);
     paint();
   });
-  M.on('duel:end', (e) => { if (e && e.opp && !e.opp.ftue && !e.opp.practice) director(e.won, e.cont); });   // each block of a street run too
   M.on('hud', () => { fold(); paint(); });
   M.on('scene', (e) => { if (e && e.from === 'map' && open) { open = false; fold(); } });
   for (const ev of ['meta:floor', 'meta:collect', 'meta:chest', 'coins', 'world:sync']) M.on(ev, paint);

@@ -397,7 +397,7 @@
 
   /* ---------------------------------------------------------------- the frame ---------------------------------------- */
   const q = [0, 0], q2 = [0, 0];
-  const F = { on: false, c: 1, s: 0, ct: 1, st: 0, z: 1, dpr: 1, al: 1, night: 0, d: 1, si: 0, ci: 0, sh: '', W: 0, H: 0 };
+  const F = { on: false, c: 1, s: 0, ct: 1, st: 0, z: 1, dpr: 1, al: 1, night: 0, d: 1, si: 0, ci: 0, sh: '', W: 0, H: 0, ox: 0, oy: 0, still: false };
   let lastMove = 0, rOrd = Number.NaN, lastT = 0, liveUntil = 0, timer = 0;
   const CO = new Uint8Array(256), CD = new Float32Array(256);
   const bySD = (a, b) => SD[a] - SD[b];
@@ -408,6 +408,17 @@
     F.d = th && typeof th.d === 'number' ? th.d : 1;
     F.night = th && typeof th.winA === 'number' ? th.winA : 0;
     F.sh = (th && th.shCol) || 'rgba(6,18,28,0.2)';
+  }
+  // the cars from far to near
+  function sortCars() {
+    const nC = Math.min(cars.length, 256);
+    for (let i = 0; i < nC; i++) {
+      const c = cars[i];
+      CD[i] = depth(c.x, c.y);
+      let j = i;
+      while (j > 0 && CD[CO[j - 1]] > CD[i]) { CO[j] = CO[j - 1]; j--; }
+      CO[j] = i;
+    }
   }
   // frame setup (the under layer runs first, before the buildings): the camera's numbers, the cars' step, the order
   function begin(now) {
@@ -420,22 +431,18 @@
     F.W = M.W; F.H = M.H;
     F.dpr = M.cv && M.W ? M.cv.width / M.W : 1;
     theme();
-    const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000));
-    lastT = now;
-    if (!reduce && now < liveUntil && onMap()) { stepCars(dt); lastMove = now; }
+    F.still = !!M.still;   // core paints its ready picture of the map: no cars in it, they are drawn over it (live)
+    if (!F.still) {
+      const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000));
+      lastT = now;
+      if (!reduce && now < liveUntil && onMap()) { stepCars(dt); lastMove = now; }
+    }
     if (rOrd !== cam.r) {
       for (let i = 0; i < nS; i++) SD[i] = depth(SX[i], SY[i]);
       SO.sort(bySD);
       rOrd = cam.r;
     }
-    const nC = Math.min(cars.length, 256);
-    for (let i = 0; i < nC; i++) {
-      const c = cars[i];
-      CD[i] = depth(c.x, c.y);
-      let j = i;
-      while (j > 0 && CD[CO[j - 1]] > CD[i]) { CO[j] = CO[j - 1]; j--; }
-      CO[j] = i;
-    }
+    sortCars();
     F.si = 0; F.ci = 0;
     F.on = true;
   }
@@ -586,7 +593,7 @@
     const gl = glow();
     if (!gl) return;
     const op = g.globalCompositeOperation, r = POOL_R * F.z;
-    g.globalCompositeOperation = 'lighter';
+    g.globalCompositeOperation = 'source-over';   // the same light on the screen and on core's ready picture
     g.globalAlpha = F.al * F.night * 0.5;
     for (let i = 0; i < nS; i++) {
       if (SKD[i] !== 1) continue;
@@ -610,11 +617,11 @@
   }
   function flush(g, limit) {
     if (!F.on) return;
-    const ga = g.globalAlpha, nC = Math.min(cars.length, 256);
+    const ga = g.globalAlpha, nC = F.still ? 0 : Math.min(cars.length, 256);
     let drew = false, car = false;
     for (;;) {
       const sd = F.si < nS ? SD[SO[F.si]] : Infinity, cd = F.ci < nC ? CD[CO[F.ci]] : Infinity;
-      const m = sd <= cd ? sd : cd;
+      const m = Math.min(sd, cd);
       if (m === Infinity || m >= limit) break;
       if (sd <= cd) drawStatic(g, SO[F.si++]);
       else { drawCar(g, cars[CO[F.ci++]]); car = true; }
@@ -666,7 +673,7 @@
     const A = k * (cz * nx - sz * ny), B = k * (sz2 * nx + cz2 * ny);
     const Cc = -k * (cz * c.ux - sz * c.uy), D = -k * (sz2 * c.ux + cz2 * c.uy);
     const p = F.dpr;
-    g.setTransform(p * A, p * B, p * Cc, p * D, p * q[0], p * q[1]);
+    g.setTransform(p * A, p * B, p * Cc, p * D, p * (q[0] - F.ox), p * (q[1] - F.oy));
     g.globalAlpha = a;
     g.drawImage(im, c.col * CW, c.m * CH, CW, CH, -CW / 2, -CH / 2, CW, CH);
     if (F.night > 0.05) {
@@ -709,7 +716,7 @@
     const gl = F.night > 0.05 ? glow() : null;
     if (gl) {
       const ga = g.globalAlpha, op = g.globalCompositeOperation, z = F.z;
-      g.globalCompositeOperation = 'lighter';
+      g.globalCompositeOperation = 'source-over';   // the same light on the screen and on core's ready picture
       g.globalAlpha = F.al * F.night * 0.7;
       const r = Math.max(5, Math.min(26, 2.4 * z)), h = LAMP_H * F.st * z;
       for (let i = 0; i < nS; i++) {
@@ -725,12 +732,98 @@
     F.on = false;
   }
 
+  /* ---------------------------------------------------------------- the cars over the map's ready picture (core.js) ---
+     The picture has the city without its cars. Each car is drawn on a small sheet of its own, what stands in front of it
+     (buildings, tree crowns) is cut out of it, and the rest goes on the screen */
+  const SH = { cv: null, g: null }, SHR = 52, p0 = [0, 0], p1 = [0, 0], p2 = [0, 0];
+  function hides(g, b, f) {   // building b as a solid shape: its roof and the walls that face the camera
+    const h = b.h * f, n = b.p.length, sg = b.sg || 1;
+    g.beginPath();
+    for (let i = 0; i < n; i++) { M.Pin(b.p[i][0], b.p[i][1], h, p0); if (i) g.lineTo(p0[0], p0[1]); else g.moveTo(p0[0], p0[1]); }
+    g.fill();
+    for (let i = 1; i < n; i++) {
+      const a = b.p[i - 1], c = b.p[i];
+      M.Pin(a[0], a[1], 0, p0); M.Pin(c[0], c[1], 0, p1);
+      if ((p0[0] - p1[0]) * sg <= 0) continue;
+      g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]);
+      M.Pin(c[0], c[1], h, p2); g.lineTo(p2[0], p2[1]);
+      M.Pin(a[0], a[1], h, p2); g.lineTo(p2[0], p2[1]);
+      g.fill();
+    }
+  }
+  function radOf(b) {
+    if (!b.rd) b.rd = Math.max(...b.p.map((p) => Math.hypot(p[0] - b.m[0], p[1] - b.m[1])));
+    return b.rd;
+  }
+  // what is painted after the car and may lie over it
+  const inFront = [];
+  function frontOf(c, len) {
+    const v = depth(c.x, c.y), u = c.x * F.c - c.y * F.s, slope = F.st / Math.max(0.2, F.ct);
+    inFront.length = 0;
+    for (const b of M.order) {
+      const dv = b.m[0] * F.s + b.m[1] * F.c - v;
+      if (dv <= 0 || dv > 260) continue;
+      const r = radOf(b) + len, st = M.styleOf(b.k), f = st ? st.h : 0.22;
+      if (Math.abs(b.m[0] * F.c - b.m[1] * F.s - u) < r && dv < r + b.h * f * slope) inFront.push(b, f);
+    }
+    return v;
+  }
+  function crowns(g, c, v) {
+    let any = false;
+    g.beginPath();
+    for (let i = 0; i < nS; i++) {
+      if (SKD[i] !== 0 || SD[i] <= v || Math.abs(SX[i] - c.x) > 16 || Math.abs(SY[i] - c.y) > 16) continue;
+      const r = Math.min(70, Math.max(3, TREE_D * 0.5 * SZ[i] * F.z)) * 0.86;
+      M.Pin(SX[i], SY[i], 0, p0);
+      const y = p0[1] - TREE_H * F.st * F.z;
+      g.moveTo(p0[0] + r, y); g.ellipse(p0[0], y, r, r * (0.55 + 0.45 * F.ct), 0, 0, 6.2832);
+      any = true;
+    }
+    if (any) g.fill();
+  }
+  function liveCar(g, c, dpr) {
+    M.Pin(c.x, c.y, 0, q);
+    if (off(30) || c.a < 0.03) return;
+    const len = Math.min(CAR_L * 1.7, Math.max(CAR_L, 7 / F.z)), v = frontOf(c, len * 1.5), x = Math.round(q[0]) - SHR, y = Math.round(q[1]) - SHR, s = SH.g;
+    s.setTransform(1, 0, 0, 1, 0, 0);
+    s.globalAlpha = 1; s.globalCompositeOperation = 'source-over';
+    s.clearRect(0, 0, SH.cv.width, SH.cv.height);
+    F.ox = x; F.oy = y;
+    drawCar(s, c);
+    F.ox = 0; F.oy = 0;
+    s.setTransform(dpr, 0, 0, dpr, -x * dpr, -y * dpr);
+    s.globalAlpha = 1; s.globalCompositeOperation = 'destination-out'; s.fillStyle = '#000';
+    for (let i = 0; i < inFront.length; i += 2) hides(s, inFront[i], inFront[i + 1]);
+    crowns(s, c, v);
+    g.drawImage(SH.cv, x, y, SHR * 2, SHR * 2);
+  }
+  function live(g, now, dpr) {
+    if (!CFG.on || !S || !SKD || !cars.length) return;
+    const was = { ...F }, cam = M.cam;
+    F.al = 1; F.c = Math.cos(cam.r); F.s = Math.sin(cam.r); F.ct = Math.cos(cam.t); F.st = Math.sin(cam.t); F.z = cam.z; F.W = M.W; F.H = M.H; F.dpr = dpr;
+    theme();
+    const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000));
+    lastT = now;
+    if (!reduce && now < liveUntil) { stepCars(dt); lastMove = now; }
+    if (!SH.cv) { SH.cv = document.createElement('canvas'); SH.g = SH.cv.getContext('2d'); }
+    const side = Math.ceil(SHR * 2 * dpr);
+    if (SH.cv.width !== side) { SH.cv.width = side; SH.cv.height = side; }
+    const ga = g.globalAlpha;
+    g.globalAlpha = 1;
+    try { for (const c of cars) liveCar(g, c, dpr); } finally { g.globalAlpha = ga; Object.assign(F, was); }
+  }
+  PR.live = live;
+  PR.F = F;
+
   /* ---------------------------------------------------------------- motion on demand ---------------------------------- */
   function pump() {
     if (timer) return;
     timer = setTimeout(() => {
       timer = 0;
-      if (performance.now() < liveUntil && onMap() && !document.hidden) { kick(); pump(); }
+      if (performance.now() < liveUntil && M.scene === 'map' && !document.hidden) {   // a sheet up: the map behind is a still picture
+        if (M.kickLive) { M.kickLive(); } else { kick(); }
+        pump();
+      }
     }, Math.round(1000 / Math.max(5, CFG.fps)));
   }
   function wake(ms) {
@@ -746,6 +839,7 @@
     } catch (e) { /* the shipped numbers stay */ }
   }
   under.own3d = true;   // gl.js: not a ground mark
+  mapLayer.still = true;   // trees and lamps stand still: they are part of core's ready picture
   if (M.layers) {
     if (Array.isArray(M.layers.under)) M.layers.under.push(under);
     if (Array.isArray(M.layers.map)) M.layers.map.push(mapLayer);

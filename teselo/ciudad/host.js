@@ -137,17 +137,17 @@
     const html = emblem(S.city) + '<h1>' + T('Te han retado a Teselo', 'You have been challenged at Teselo', 'Você foi desafiado no Teselo') + '</h1>' +
       '<p class="h-big">' + esc(blockName(S.k)) + ' · ' + esc(cityName()) + '</p>' +
       '<p>' + ownerLine() + '</p>' +
-      '<p class="h-mini">' + T('Partida de 60 segundos: coloca piezas y cubre más casillas que tu rival.',
-        'A 60-second match: place pieces and cover more squares than your rival.',
-        'Partida de 60 segundos: coloque peças e cubra mais casas que o rival.') + '</p>';
+      '<p class="h-mini">' + T('Partida por turnos: coloca piezas y completa filas para ganar las casillas de tu rival.',
+        'A turn-by-turn match: place pieces and complete rows to win your rival\'s squares.',
+        'Partida por turnos: coloque peças e complete filas para ganhar as casas do rival.') + '</p>';
     show('intro', html, [btn(S.ready ? T('Jugar', 'Play', 'Jogar') : T('Cargando el mapa…', 'Loading the map…', 'Carregando o mapa…'), 'h-go' + (S.ready ? '' : ' h-wait'), () => go())]);
   }
   function introSample() {
     const html = emblem(S.city) + '<h1>' + T('Puzle de bloques en el mapa de tu ciudad', 'Block puzzle on the map of your city', 'Quebra-cabeça de blocos no mapa da sua cidade') + '</h1>' +
       '<p class="h-big">' + esc(cityName()) + '</p>' +
-      '<p>' + T('Partida de 60 segundos: coloca piezas y cubre más casillas que tu rival.',
-        'A 60-second match: place pieces and cover more squares than your rival.',
-        'Partida de 60 segundos: coloque peças e cubra mais casas que o rival.') + '</p>';
+      '<p>' + T('Partida por turnos: coloca piezas y completa filas para ganar las casillas de tu rival.',
+        'A turn-by-turn match: place pieces and complete rows to win your rival\'s squares.',
+        'Partida por turnos: coloque peças e complete filas para ganhar as casas do rival.') + '</p>';
     show('intro', html, [btn(S.ready ? T('Jugar', 'Play', 'Jogar') : T('Cargando el mapa…', 'Loading the map…', 'Carregando o mapa…'), 'h-go' + (S.ready ? '' : ' h-wait'), () => go()), playBadge()]);
   }
   function intro() { if (link && (S.k || !S.ready)) introLink(); else introSample(); }

@@ -13,18 +13,18 @@
   if (!sv.rules) sv.rules = {};
   const IDS = ['steal', 'surround', 'gold', 'bomb', 'grow', 'lines', 'ice', 'wind', 'mirror', 'golden', 'fog', 'double'];
   const GENES = {
-    steal: [T('Robar', 'Steal'), T('Tu pieza puede tapar una casilla del rival', 'Your piece may cover one rival square')],
-    surround: [T('Rodear', 'Surround'), T('Una casilla rodeada cambia de dueño', 'A surrounded square changes sides')],
-    gold: [T('Oro ×3', 'Gold ×3'), T('Las casillas doradas valen 3', 'Gold squares are worth 3')],
-    bomb: [T('Bombas', 'Bombs'), T('Cada quinta pieza es una bomba que borra al rival', 'Every fifth piece is a bomb that clears the rival')],
-    grow: [T('Crece solo', 'It grows'), T('Cada 7 segundos cada zona crece una casilla', 'Every 7 seconds each side grows one square')],
-    lines: [T('Filas', 'Rows'), T('Quien cierra una fila se la queda entera', 'Whoever closes a row keeps all of it')],
-    ice: [T('Hielo', 'Ice'), T('Las casillas heladas piden dos piezas', 'Frozen squares need two pieces')],
-    wind: [T('Viento', 'Wind'), T('Cada 8 s el viento mueve la pieza rival', 'Every 8 s a gust moves the rival\'s piece', 'A cada 8 s o vento move a peça do rival')],
-    mirror: [T('Espejo', 'Mirror'), T('El rival copia tu última pieza al otro lado', 'The rival copies your last piece on the other side')],
-    golden: [T('Final de oro', 'Golden end'), T('En los últimos 10 segundos todo vale doble', 'In the last 10 seconds every square counts double')],
-    fog: [T('Nube', 'Cloud'), T('Nadie puede poner bajo la nube', 'Nobody can place under the cloud')],
-    double: [T('Doble turno', 'Double turn'), T('Dos líneas seguidas paran al rival un turno', 'Two lines in a row stop the rival for a turn')],
+    steal: [T('Robar', 'Steal'), T('Puedes poner tu pieza encima de una casilla del rival', 'You can put your piece on top of one rival square', 'Você pode colocar sua peça em cima de uma casa do rival')],
+    surround: [T('Rodear', 'Surround'), T('Si rodeas una casilla del rival, es tuya', 'Surround a rival square and it is yours', 'Se você cercar uma casa do rival, ela é sua')],
+    gold: [T('Oro ×3', 'Gold ×3'), T('Las casillas doradas valen 3 puntos', 'Gold squares are worth 3 points', 'As casas douradas valem 3 pontos')],
+    bomb: [T('Bombas', 'Bombs'), T('Cada quinta pieza es una bomba que quita casillas al rival', 'Every fifth piece is a bomb that removes rival squares', 'Cada quinta peça é uma bomba que tira casas do rival')],
+    grow: [T('Crece solo', 'It grows'), T('Cada dos turnos tú y el rival ganáis una casilla', 'Every two turns you and the rival gain one square', 'A cada dois turnos você e o rival ganham uma casa')],
+    lines: [T('Filas dobles', 'Double rows', 'Filas em dobro'), T('Las casillas de una fila completa valen doble', 'The squares of a completed row count double', 'As casas de uma fila completa valem o dobro')],
+    ice: [T('Hielo', 'Ice'), T('Las casillas heladas necesitan dos piezas', 'Frozen squares need two pieces', 'As casas geladas precisam de duas peças')],
+    wind: [T('Viento', 'Wind'), T('Cada tres turnos el viento mueve la pieza del rival', 'Every three turns the wind moves the rival\'s piece', 'A cada três turnos o vento move a peça do rival')],
+    mirror: [T('Espejo', 'Mirror'), T('Cada dos turnos el rival copia tu pieza al otro lado', 'Every two turns the rival copies your piece on the other side', 'A cada dois turnos o rival copia sua peça do outro lado')],
+    golden: [T('Final de oro', 'Golden end'), T('Las 2 últimas piezas valen doble', 'The last 2 pieces count double', 'As 2 últimas peças valem o dobro')],
+    fog: [T('Nube', 'Cloud'), T('No se puede poner bajo la nube, que se mueve cada turno', 'No pieces under the cloud, which moves every turn', 'Não dá para colocar sob a nuvem, que se move a cada turno')],
+    double: [T('Doble turno', 'Double turn'), T('Con dos líneas seguidas el rival pierde un turno', 'Two lines in a row and the rival misses a turn', 'Com duas linhas seguidas o rival perde um turno')],
   };
   function hash(s) {
     let h = 2166136261;
@@ -94,8 +94,8 @@
   function wxWord(g) {
     const w = R.rule && R.rule.wx;
     if (!w || !w.gene || w.gene !== g) return '';
-    if (g === 'wind') return T('Viento real: ' + Math.round(w.wind) + ' m/s', 'Real wind: ' + Math.round(w.wind) + ' m/s');
-    if (g === 'golden') return T('Calor real: ' + Math.round(w.temp) + ' °C', 'Real heat: ' + Math.round(w.temp) + ' °C');
+    if (g === 'wind') return T('Hoy hace viento de verdad', 'It is really windy today', 'Hoje está ventando de verdade');
+    if (g === 'golden') return T('Hoy hace calor de verdad', 'It is really hot today', 'Hoje está quente de verdade');
     const t = WXT[w.kind];
     return t ? T(t[0], t[1]) : '';
   }
@@ -130,7 +130,7 @@
   }
   function explain() {
     M.sheet('<h2>' + T('Hoy en', THE.has(M.cc) ? 'Today in the' : 'Today in') + ' ' + M.esc(cname()) + '</h2>' + shown().map((x) => '<p class="du-rule">' + imgTag(x, 'du-gb') + '<b>' + GENES[x][0] + '</b>' + (wxWord(x) ? ' <small>' + M.esc(wxWord(x)) + '</small>' : '') + '<br>' + GENES[x][1] + '</p>').join('') +
-      '<p>' + T('Mañana cambian. Cada país se queda con las reglas a las que más se juega.', 'They change tomorrow. Each country keeps the rules people play most.') + '</p>', [[T('Vale', 'OK'), '']]);
+      '<p>' + T('Mañana habrá otras reglas.', 'Tomorrow there are other rules.', 'Amanhã haverá outras regras.') + '</p>', [[T('Vale', 'OK'), '']]);
   }
   // a landmark block plays with one rule more: the first of this list (from a seed) that is not on already
   const EXTRA = ['ice', 'fog', 'wind', 'golden', 'gold', 'surround', 'mirror', 'double', 'lines', 'steal'];

@@ -333,7 +333,7 @@
   if (!M || !root.document) return;
 
   // ---------------- the player ----------------
-  const T = (es, en) => (M.T ? M.T(es, en) : es);
+  const T = (es, en, pt) => (M.T ? M.T(es, en, pt) : es);
   const MU = Object.assign(M.music || {}, API);
   M.music = MU;
   if (M.loaded) M.loaded.push('music');
@@ -677,7 +677,7 @@
     svm().heard[theme.id] = 1;
     M.saveSoon();
     const name = M.cities && M.cities.name ? M.cities.name(theme.id) : theme.id;
-    const show = () => { if (M.toast && M.scene !== 'duel') M.toast('♪ ' + name, 2200); };
+    const show = () => { if (M.toast && M.scene !== 'duel') M.toast(T('Música de ' + name, name + ' music', 'Música de ' + name), 2200); };
     const el = M.$ && M.$('toast');
     setTimeout(show, el && el.classList.contains('mu-open') ? 2600 : 0);
     if (M.B && M.B.track) M.B.track('music', { city: theme.id, mode: theme.mode, bpm: theme.bpm });
