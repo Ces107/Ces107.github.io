@@ -187,7 +187,7 @@
     const N = up('TzNeighbours');
     if (!N) return;
     const a = N.now(), L = M.lang || 'es', name = N.rules.nameOf(id, M.cc || 'ES', L);
-    if (a && a.who === id && a.say) { M.toast(a.name + ' ' + a.say.join(''), 5200); return; }
+    if (a && a.who === id && a.say) { if (!N.open || !N.open()) M.toast(a.name + ': ' + a.say.join(''), 5200); return; }
     M.toast(id === 'twins' ? T('¡Hola! Somos ' + name + '.', 'Hi! We are ' + name + '.', 'Oi! Somos ' + name + '.') : T('¡Hola! Soy ' + name + '.', 'Hi! I am ' + name + '.', 'Oi! Eu sou ' + name + '.'), 3000);
   }
   // the game's street page over the city; when it closes, what was chosen there is on the houses

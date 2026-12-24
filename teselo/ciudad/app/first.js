@@ -54,6 +54,7 @@
     return !!b && !!st().on[name] && (b.classList.contains('mu-has') || b.classList.contains('wo-has'));
   }
   function fold() {
+    if (calm()) { document.body.classList.remove('fi-fold', 'fi-more'); return; }   // all in one sheet: look.js moreSheet
     const n = FOLD.filter((x) => st().on[x]).length;
     if (n > 1 && !more && M.look && M.look.btn) {
       if (M.look.ICON) M.look.ICON.more = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.6"/><circle cx="12" cy="12" r="2.6"/><circle cx="19" cy="12" r="2.6"/></svg>';
@@ -64,23 +65,25 @@
     if (more) M.look.badge('more', !open && FOLD.some(waiting) ? 'dot' : 0);
   }
   const due = (name) => toured() && (wins() + more1() >= AT[name] || (name === 'bell' && reportWaits()));
-  const shows = (name) => !AT[name] || !!st().on[name];
+  // closed by HQ live.retired.city: their discs, the steps that speak of them and what tells they came
+  const LEFT = new Set(['album', 'missions', 'pass', 'team', 'season']), left = (name) => LEFT.has(name) && !!(window.TzRetired && window.TzRetired.has('city'));
+  const shows = (name) => !left(name) && (!AT[name] || !!st().on[name]);
   // tell = false on opening the city; true after a duel: said, with a small jump. Two discs at most come at once (the
   // rest with the next duel), except for a player from before 1.5.0, who had the whole map
   function reveal(tell) {
     const f = st();
     let fresh = '', n = 0;
     for (const name of Object.keys(AT)) {
-      if (!f.on[name] && due(name) && (f.old || !SAY[name] || n < 2)) {
+      if (!f.on[name] && !left(name) && due(name) && (f.old || !SAY[name] || n < 2)) {
         f.on[name] = 1;
-        if (SAY[name]) { n++; fresh = fresh || name; }
+        if (SAY[name] && !(name === 'shop' && left('pass'))) { n++; fresh = fresh || name; }   // closed: with «shop» come the coin packs on the coins, no disc
       }
-      document.body.classList.toggle('fi-no-' + name, !f.on[name]);
+      document.body.classList.toggle('fi-no-' + name, !shows(name));
     }
     fold();
     if (!fresh || !tell) return;
     M.saveSoon();
-    const s = SAY[fresh], b = document.querySelector('.mu-rb-' + fresh);
+    const s = SAY[fresh], b = document.querySelector('.mu-rb-' + (calm() ? 'more' : fresh));
     M.toast(T(s[0], s[1], s[2]), 2600);
     if (b && b.animate) b.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.2)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' });
   }
@@ -170,8 +173,17 @@
     else M.cities.load(id, () => answered('tile'));
   }
   const cityTile = (c) => '<button type="button" class="fi-ct" data-city="' + c.id + '"><img src="' + (M.cities.emblem(c.id) || 'art/city/flag.webp') + '" alt=""><span>' + M.esc(M.cities.name(c.id)) + '</span></button>';
+  // whoever has a block, won or built by levels, has a city already: it is not asked (1.8.C). A street in another of the game's cities: that one opens
+  function lives() {
+    if ((M.entry && M.entry.block()) || Object.values(M.sv.own || {}).some((c) => c && Object.values(c).some((o) => o && o.on))) return true;
+    return false;
+  }
   function where(go) {
     const C = M.cities;
+    // 1.9.0 L7 I5: whoever has a street is not asked: its city is the answer, and for a street at home the nearest one of the game
+    const h = (M.B && M.B.streetCity && M.B.streetCity()) || '';
+    if (!st().city && (lives() || h === M.sv.city)) st().city = 1;
+    if (!st().city && h && C && C.has && C.has(h)) { st().city = 1; C.load(h, go); return true; }
     if (st().city || !C || !C.list || (M.sv.world && M.sv.world.dare)) return false;   // a challenge link: the tour runs where it is
     if (M.B && M.B.cfg && M.B.cfg('city.first.ask', true) === false) return false;
     // from a country without cities here: the biggest city of six countries, and another question
@@ -318,6 +330,7 @@
     if (now === sig) return;
     const was = sig;
     sig = now;
+    wake();
     const src = 'art/' + cur.art + '.webp';
     if (parts.im.getAttribute('src') !== src) parts.im.setAttribute('src', src);
     parts.t.textContent = cur.text;
@@ -334,8 +347,8 @@
     f.bye = today;
     m.chestNow();                     // today's chest never opened: it is paid before tomorrow's is promised
     const t = m.tomorrow(), n = mineN(), B = M.B;
-    const rows = row('city/chest', T('Mañana: +', 'Tomorrow: +', 'Amanhã: +') + t.pay + ' ' + T('monedas', 'coins', 'moedas') + (t.gift ? T(' y ', ' and ', ' e ') + M.esc(t.gift) : ''),
-      T('El cofre del día ', 'The chest of day ', 'O baú do dia ') + t.n) +
+    const rows = (left('missions') ? '' : row('city/chest', T('Mañana: +', 'Tomorrow: +', 'Amanhã: +') + t.pay + ' ' + T('monedas', 'coins', 'moedas') + (t.gift ? T(' y ', ' and ', ' e ') + M.esc(t.gift) : ''),
+      T('El cofre del día ', 'The chest of day ', 'O baú do dia ') + t.n)) +
       row('city/rent', T('+' + t.rent + ' monedas de alquiler', '+' + t.rent + ' coins of rent', '+' + t.rent + ' moedas de aluguel'), T('En ' + t.hours + ' horas', 'In ' + t.hours + ' hours', 'Em ' + t.hours + ' horas')) +
       row('city/shield', T('Tu robot juega por ti', 'Your robot plays for you', 'Seu robô joga por você'),
         n === 1 ? T('Defiende tu manzana', 'It defends your block', 'Defende o seu quarteirão') : T('Defiende tus ' + n + ' manzanas', 'It defends your ' + n + ' blocks', 'Defende os seus ' + n + ' quarteirões'));
@@ -359,10 +372,71 @@
     return true;
   }
 
-  M.first = { shows, pick, first, where, wins, days, next: () => next(), bye, paint, reveal: () => reveal(false) };
+  // ---------- 1.8.C (CITY-HOME.md): the foot. The large green button is the one of Inicio, «Nivel 24»: the city closes and the level starts. Beside
+  // it, smaller and cream, «Batalla» with what it pays; the block it goes to has a ring on the map. HQ city.foot.level, false = «Jugar» as before.
+  // Counted: city_foot { k: level | battle | block | more | home } ----------
+  const calm = () => !!(M.B && M.B.level && M.B.playLevel && M.B.cfg && M.B.cfg('city.foot.level', true) !== false);
+  const count = (k) => { if (M.B && M.B.track) M.B.track('foot', { k }); };
+  const SWORDS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l10.5 11.5M20 3L9.5 14.5" stroke="#7d8b96" stroke-width="3.6" stroke-linecap="round"/><path d="M4 3l9 10M20 3l-9 10" stroke="#eef3f6" stroke-width="1.6" stroke-linecap="round"/><path d="M12.8 17.200l4.4-4.400M11.2 17.200l-4.4-4.400M16 16l3.6 4M8 16l-3.6 4" stroke="#c97f1e" stroke-width="2.8" stroke-linecap="round"/></svg>';
+  let bt = null, btK = null, footKey = '', quietT = 0;
+  function level() {
+    if (M.scene !== 'map') return;
+    count('level');
+    M.sfx('tap');
+    M.B.playLevel();
+    M.leave();
+  }
+  function battle(ev) {
+    ev.stopPropagation();
+    if (M.scene !== 'map') return;
+    count('battle');
+    if (btK) M.duelAt(btK); else { M.sfx('tap'); M.cities.picker(); }
+  }
+  function foot() {
+    const on = calm(), go = M.$('go');
+    document.body.classList.toggle('ft-lv', on);
+    if (!on || !go) return false;
+    if (!bt) {
+      bt = el('button', 'mu-btn ft-bt');
+      bt.type = 'button';
+      bt.addEventListener('click', battle);
+      go.parentNode.insertBefore(bt, go);
+    }
+    btK = M.C && M.play.length ? pick() : null;
+    const l = M.B.level() || {}, pay = btK && M.meta && M.meta.winPay ? M.meta.winPay(btK) : 0, key = [l.n, l.text, btK ? 1 : 0, pay].join('|');
+    if (key === footKey && go.querySelector('.ft-n')) return true;
+    footKey = key;
+    const n = el('b', 'ft-n'), s = el('small', 'ft-s'), w = el('b', 'ft-w'), c = el('small', 'ft-c');
+    n.textContent = T('Nivel ', 'Level ', 'Nível ') + (Math.trunc(Number(l.n)) || 1);
+    s.textContent = l.text || '';
+    go.replaceChildren(n, s);
+    w.textContent = btK ? T('Batalla', 'Battle', 'Batalha') : T('Otra ciudad', 'Another city', 'Outra cidade');
+    c.textContent = pay > 0 ? '+' + pay : '';
+    bt.innerHTML = SWORDS;   // eslint-disable-line no-unsanitized/property -- a constant drawing
+    bt.append(w, c);
+    return true;
+  }
+  // the line over the foot and the ring say it for 6 s, and again when the map comes back or the words are others
+  function wake() {
+    clearTimeout(quietT);
+    document.body.classList.remove('ft-quiet');
+    if (calm()) quietT = setTimeout(() => { document.body.classList.add('ft-quiet'); M.kick(); }, 6000);
+    M.kick();
+  }
+  let tagged = false;
+  function ringNow() {
+    const tag = !!(M.entry && M.entry.points && M.entry.points());   // its bubble on the map says the same as the line over the foot: one of the two
+    if (tag !== tagged) { tagged = tag; document.body.classList.toggle('ft-tag', tag); }
+    if (btK && M.scene === 'map' && M.entry && M.entry.ring && !M.entry.points() && !M.own(btK) && !document.body.classList.contains('ft-quiet') && document.body.classList.contains('ft-lv')) M.entry.ring(M.g, btK);
+    return false;
+  }
+
+  M.first = { calm, foot, level, count, shows, pick, first, where, wins, days, next: () => next(), bye, paint, reveal: () => reveal(false) };
 
   // ---------- wiring ----------
   M.on('boot', () => {
+    M.layers.over.unshift(ringNow);   // before the flags: the names stay on top of the ring
+    M.$('x').addEventListener('click', () => { if (M.scene === 'map') count('home'); }, true);
     const f = st();
     if (f.seen) return;
     f.seen = 1;
@@ -377,7 +451,8 @@
     paint();
   });
   M.on('hud', () => { fold(); paint(); });
-  M.on('scene', (e) => { if (e && e.from === 'map' && open) { open = false; fold(); } });
+  M.on('scene', (e) => { if (e && e.from === 'map' && open) { open = false; fold(); } if (e && e.to === 'map') wake(); });
+  M.on('block:tap', () => count('block'));
   for (const ev of ['meta:floor', 'meta:collect', 'meta:chest', 'coins', 'world:sync']) M.on(ev, paint);
   reveal(false);
 })();

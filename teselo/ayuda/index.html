@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#58b0ea">
+<title>¿Lo ganas tú? · Can you win it?</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cesio.es/teselo/ayuda/">
+<meta property="og:site_name" content="Teselo">
+<meta property="og:title" content="¿Lo ganas tú? · Can you win it?">
+<meta property="og:image" content="https://cesio.es/teselo/ayuda/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<base href="../ciudad/">
+<link rel="icon" href="../icon-192.png">
+<link rel="stylesheet" href="font.css?v=0a6edb29a">
+<link rel="stylesheet" href="ayuda.css?v=0a6edb29a">
+<script>
+(function (d) {
+  var n = (navigator.language || 'es').toLowerCase().slice(0, 2);
+  window.ASK_LANG = n === 'es' || n === 'pt' ? n : 'en';
+  window.TZ_MUNDO = 'app/';
+  d.documentElement.lang = window.ASK_LANG;
+})(document);
+</script>
+<script defer src="game/fingers.js?v=0a6edb29a"></script>
+<script defer src="game/ends.js?v=0a6edb29a"></script>
+<script defer src="game/link.js?v=0a6edb29a"></script>
+<script defer src="game/ask-text.js?v=0a6edb29a"></script>
+<script defer src="game/ask-board.js?v=0a6edb29a"></script>
+<script defer src="game/ask-art.js?v=0a6edb29a"></script>
+<script defer src="rules/190.js?v=0a6edb29a"></script>
+<script defer src="ayuda.js?v=0a6edb29a"></script>
+</head>
+<body>
+<main id="ask">
+  <h1 id="say"></h1>
+  <div id="goal" hidden><b id="todo"></b></div>
+  <div id="board"></div>
+  <p id="how" hidden></p>
+  <div id="foot"></div>
+</main>
+<div id="end" role="dialog" aria-labelledby="endsay" hidden></div>
+<noscript><p><a href="../">Teselo</a></p></noscript>
+</body>
+</html>

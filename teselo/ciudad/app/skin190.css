@@ -5,7 +5,7 @@
   --sk-r3: 3px; --sk-r7: 7px; --sk-r8: 8px; --sk-r9: 9px; --sk-r10: 10px; --sk-r12: 12px; --sk-r14: 14px; --sk-r16: 16px; --sk-r18: 18px; --sk-r20: 20px; --sk-r22: 22px; --sk-r24: 24px; }
 
 /* ---------------- the head: a ribbon with folded ends, its sticker at the left; it stays while the panel scrolls ---------------- */
-.sk-h { position: sticky; top: 0; z-index: calc(var(--mu-z-map) + 2); isolation: isolate; display: flex; align-items: center; justify-content: center; min-height: 72px; margin: 0 -14px 6px; padding: 12px 68px 10px; border-radius: var(--sk-r24) var(--sk-r24) 0 0; background: linear-gradient(var(--mu-panel1) 84%, rgba(255, 249, 234, 0)); }
+.sk-h { position: sticky; top: 0; z-index: calc(var(--mu-z-map) + 2); isolation: isolate; display: flex; align-items: center; justify-content: center; min-height: 72px; margin: 0 calc(0px - var(--safe-r)) 6px calc(0px - var(--safe-l)); padding: 12px 68px 10px; border-radius: var(--sk-r24) var(--sk-r24) 0 0; background: linear-gradient(var(--mu-panel1) 84%, rgba(255, 249, 234, 0)); }
 .mu-ui .mu-sheet-in h2.sk-rb { --r1: #2a8f74; --r2: #1f7a63; --r3: #0f4338; position: relative; isolation: isolate; display: block; min-width: 150px; max-width: 100%; margin: 0; padding: 8px 18px 10px; border-radius: var(--sk-r8);
   background: linear-gradient(rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 45%), linear-gradient(var(--r1), var(--r2)); box-shadow: 0 4px 0 var(--r3); color: var(--sk-white); font-size: 1.5rem; font-weight: 600; line-height: 1.05; text-align: center; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 2px 0 var(--r3); }
 .sk-rb::before, .sk-rb::after { content: ""; position: absolute; z-index: var(--mu-z-under); top: 8px; width: 22px; height: 100%; background: var(--r3); }
@@ -150,7 +150,7 @@
 .sk-hit { animation: sk-hit 0.24s 0.36s ease-out; }
 
 /* ---------------- one tab strip ---------------- */
-.v151-tabs, .tm-tabs { display: flex; gap: 4px; margin: 14px 0 10px; padding: 4px; border-radius: var(--sk-r18); background: #e6d2a4; box-shadow: inset 0 2px 0 rgba(74, 44, 23, 0.14); }
+.v151-tabs, .tm-tabs { display: flex; gap: 8px; margin: 14px 0 10px; padding: 4px; border-radius: var(--sk-r18); background: #e6d2a4; box-shadow: inset 0 2px 0 rgba(74, 44, 23, 0.14); }
 .mu-ui .mu-sheet-in :is(.v151-tabs, .tm-tabs) button { position: relative; flex: 1; justify-content: center; min-height: 44px; margin: 0; padding: 2px 4px 4px; border-radius: var(--sk-r14); background: none; box-shadow: none; color: var(--sk-wood-ink); font-size: var(--mu-f-s); font-weight: 600; text-align: center; }
 .mu-ui .mu-sheet-in :is(.v151-tabs, .tm-tabs) button.me-on { background: linear-gradient(#238069, var(--sk-teal)); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 3px 0 var(--sk-teal-d); color: var(--sk-white); }
 .v151-cut { position: absolute; z-index: var(--mu-z-map); right: -2px; top: -9px; padding: 2px 6px 3px; border-radius: var(--sk-r9); background: linear-gradient(#cf3f27, #b32c17); box-shadow: 0 0 0 2px #fff; color: var(--sk-white); font-style: normal; font-size: 0.75rem; font-weight: 600; line-height: 1.1; }
@@ -320,7 +320,7 @@
 .tm-list li > span { flex: 1 1 50%; }
 .tm-list li.tm-sos { background: linear-gradient(#fff1ea, #fbd9d0); box-shadow: inset 0 0 0 2px #e79a86, 0 2px 0 #e79a86; }
 .tm-list li.tm-sos > span > b { color: var(--wo-bad); }
-.tm-chips { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.tm-chips { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
 .mu-sheet-in button.tm-chip { flex: 1 1 auto; justify-content: center; width: auto; min-height: 44px; margin: 0; padding: 2px 12px 6px; border-radius: var(--sk-r14); background: linear-gradient(#fffdf6, #f8ecd0); box-shadow: inset 0 0 0 2px #e2c78d, inset 0 -4px 0 #dcbf82; color: var(--mu-brown); font-size: 0.875rem; text-align: center; }
 .tm-bar { display: flex; justify-content: space-between; align-items: center; height: 34px; margin: 8px 0; padding: 0 14px; color: var(--sk-white); font-size: var(--mu-f-s); font-weight: 600; text-shadow: var(--mu-ol-brown); }
 .tm-bar i { position: absolute; left: 3px; top: 3px; bottom: 3px; height: auto; max-width: calc(100% - 6px); }
@@ -349,3 +349,52 @@
   .sk-in > .sk-h > *, .sk-in > :is(.me, .mo, .sh, .gi) > *, .sk-hit { animation: none; }
   .sk-purse { transition: none; }
 }
+
+/* 1.8.C (CITY-HOME.md): the map's bar: «Inicio» at the left, the city and how much of it is mine in the middle, the coins at the right */
+.mu-s-map .mu-x { left: var(--safe-l); right: auto; top: calc(var(--mu-t) - 3px); width: 58px; height: 50px; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 7px; border-radius: 16px; font-family: var(--mu-fd); font-size: 0.875rem; font-weight: 600; line-height: 1; color: var(--mu-brown); }
+.mu-s-map .mu-x::before { inset: 5px 0 auto; margin: 0 auto; width: 24px; height: 22px; background: var(--mu-red);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 .8L.8 10.600a1.300 1.300 0 0 0 .9 2.300H4V20c0 .8.600 1.400 1.400 1.400h4.200v-6.200h4.800v6.200h4.200c.8 0 1.400-.6 1.400-1.400v-7.100h2.300a1.300 1.300 0 0 0 .9-2.300z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 .8L.8 10.600a1.300 1.300 0 0 0 .9 2.300H4V20c0 .8.600 1.400 1.400 1.400h4.200v-6.200h4.800v6.200h4.200c.8 0 1.400-.6 1.400-1.400v-7.100h2.300a1.300 1.300 0 0 0 .9-2.300z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.mu-ui .mu-coins { right: var(--safe-r); }
+.me-shut .mu-ui .mu-rb-shop { display: none; }   /* 1.9.0 L7 I2: the city's shop is reached from the street */
+.mu-top, .mu-top.mu-emb { left: calc(var(--safe-l) + 66px); right: calc(var(--safe-r) + 122px); top: calc(var(--mu-t) - 3px); max-width: none; min-height: 50px; padding: 0 0 4px; align-items: center; justify-content: center; gap: 2px; }
+.mu-top.mu-emb::before { left: 0; top: 50%; width: 40px; height: 44px; margin-top: -24px; }
+.mu-top.mu-emb { padding-left: 42px; }
+.mu-top span, .mu-top.mu-emb span { display: flex; align-items: center; gap: 5px; max-width: 100%; white-space: nowrap; font-size: calc(var(--mu-f-m) * var(--mu-top-k, 1)); line-height: 1.1; }
+.mu-top span::before { content: none; }
+.mu-top span::after { content: ""; flex: none; width: 12px; height: 8px; background: var(--mu-white); clip-path: polygon(0 0, 100% 0, 50% 100%); }   /* a touch changes the city */
+.mu-top b { padding: 0; background: none; box-shadow: none; font-size: 0.875rem; line-height: 1.1; white-space: nowrap; text-shadow: var(--mu-ol-brown); }
+.mu-top b:empty { display: none; }
+@media (min-width: 441px) { .mu-top, .mu-top.mu-emb { right: calc(var(--safe-r) + 162px); } }   /* the coins are larger there and carry a + */
+@media (max-width: 389px) { .mu-top.mu-emb { padding-left: 0; } .mu-top.mu-emb::before { content: none; } }
+
+/* the foot: «Nivel 24» large and green, as on Inicio; «Batalla» smaller and cream at its left */
+.ft-lv .mu-go { flex: 1; min-width: 0; flex-direction: column; gap: 1px; padding: 0 12px 8px; }
+.ft-n { font-size: 1.875rem; font-weight: 400; line-height: 1; white-space: nowrap; }
+.ft-s { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; line-height: 1.15; text-shadow: 0 1.5px 0 var(--mu-cta-d); }
+.ft-s:empty, .ft-c:empty { display: none; }
+.ft-bt { display: none; }
+.ft-lv .ft-bt { flex: 0 0 34%; max-width: 132px; height: 72px; display: grid; grid-template-columns: auto auto; align-content: center; align-items: center; justify-content: center; gap: 1px 5px; padding: 0 6px 7px; border-radius: var(--mu-r-xl); color: var(--mu-brown); text-shadow: none; line-height: 1.05;
+  background: linear-gradient(#fffdf6, #f8ecd0); box-shadow: inset 0 0 0 2px #e2c78d, inset 0 -7px 0 #dcbf82, var(--mu-drop); transition: transform 0.08s ease-out; }
+.ft-bt:active { transform: translateY(3px); }
+.ft-bt svg { width: 24px; height: 24px; fill: none; }
+.ft-w { grid-column: 1 / -1; grid-row: 1; font-weight: 600; font-size: 1.0625rem; }
+.ft-c { display: flex; align-items: center; gap: 3px; font-size: 1.0625rem; font-weight: 600; color: var(--sk-gold-ink); }
+.ft-c::after { content: ""; width: 18px; height: 18px; background: url("art/city/coin.webp") center / contain no-repeat; }
+/* one line over it, a card of its own; it leaves after 6 s (first.js wake) */
+.ft-lv.fi-on .mu-bot::before { top: -11px; }
+.ft-lv .fi-nx { left: var(--safe-l); right: var(--safe-r); bottom: calc(var(--mu-b) + 102px); height: 48px; max-width: 460px; box-shadow: inset 0 0 0 2px var(--mu-edge), inset 0 -4px 0 var(--mu-edge-d), 0 6px 12px -6px rgba(60, 30, 10, 0.55); transition: opacity 0.24s ease-out, transform 0.24s ease-out, visibility 0s; }
+:is(.ft-quiet, .ft-tag) .fi-nx { opacity: 0; visibility: hidden; transform: translateY(10px); transition: opacity 0.24s ease-in, transform 0.24s ease-in, visibility 0s 0.24s; }
+.ft-lv .mu-rules, .ft-lv .mo-ev { visibility: hidden; pointer-events: none; }   /* in «Más»; there still, so that a touch on their row opens them */
+.ft-lv .wo-feed { transition: opacity 0.24s ease-in; }
+.ft-quiet .mu-ui .wo-feed { opacity: 0; pointer-events: none; }
+
+/* «Más»: each thing with its picture, its name and what it is for */
+.ft-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 8px; }
+.mu-ui .mu-sheet-in button.ft-tile { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; min-height: 72px; padding: 6px 8px 10px 6px; text-align: left; }
+.ft-tile img { flex: none; width: 46px; height: 46px; object-fit: contain; }
+.ft-tile span { min-width: 0; font-size: var(--mu-f); line-height: 1.1; }
+.ft-tile em { margin-left: 5px; font-style: normal; font-size: 0.75rem; font-weight: 600; color: var(--sk-ok); white-space: nowrap; }
+.ft-tile small { display: block; margin-top: 2px; font-size: 0.75rem; font-weight: 400; line-height: 1.15; color: var(--mu-mute); }
+.ft-dot { position: absolute; right: 8px; top: 8px; width: 13px; height: 13px; border-radius: var(--sk-round); background: var(--mu-red-n); box-shadow: 0 0 0 2px #fff; }
+@media (prefers-reduced-motion: reduce) { .ft-lv .fi-nx, .ft-quiet .fi-nx, .ft-lv .wo-feed { transition: none; } }

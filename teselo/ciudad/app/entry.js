@@ -55,7 +55,7 @@
   const tall = (k) => Math.max(0, ...(k.b || []).map((i) => (M.C.B[i] ? M.C.B[i].h : 0)));
   function follow() {
     if (!tag || !at) return false;
-    const next = tag.classList.contains('en-next'), m = M.mid(at), s = M.styleOf(at), up = tall(at) * (s && typeof s.h === 'number' ? s.h : 0.22), half = tag.firstChild.offsetWidth / 2 + 10;
+    const next = tag.classList.contains('en-next'), m = M.mid(at), s = M.styleOf(at), up = tall(at) * (s && typeof s.h === 'number' ? s.h : 0.22), half = tag.firstChild.offsetWidth / 2 + 19;
     if (next) ring(M.g, at);
     // over its block; under it when mine, with its name over it, stands behind
     const own = next ? block() : null, o = own ? M.mid(own) : m, foot = M.P(m[0], m[1], 0), low = !!own && M.P(o[0], o[1], 0)[1] < foot[1] + 12;
@@ -103,10 +103,10 @@
     const x0 = Math.min(k.x0, n.x0), x1 = Math.max(k.x1, n.x1), y0 = Math.min(k.y0, n.y0), y1 = Math.max(k.y1, n.y1);
     return { ...h, x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.max(h.z, Math.min(h.z * 1.8, M.W * 0.8 / Math.hypot(x1 - x0, y1 - y0))) };
   }
-  // -> false: no block of my own here, the entrance of always
-  function start() {
+  // -> false: no block of my own here, the entrance of always. stay: the whole city is on the screen already (core.js ftueStart)
+  function start(stay) {
     const k = block();
-    if (!k || !near()) return false;
+    if (!k || (!stay && !near())) return false;
     M.whenSeen(() => {
       plate('en-mine', k, T('La has levantado tú', 'You built this', 'Você construiu'));
       setTimeout(() => M.fly(both(k), () => {
@@ -127,8 +127,8 @@
     });
   }
 
-  M.entry = { block, near, start, again, next, drop };
-  M.on('boot', () => { M.layers.ui.push(follow); });
+  M.entry = { block, near, start, again, next, drop, ring, points: () => !!tag && tag.classList.contains('en-next') };
+  M.on('boot', () => { M.layers.over.unshift(follow); });
   M.on('scene', () => { if (M.scene === 'duel') drop(); });
   M.on('city:leave', drop);
   M.on('duel:done', (e) => { if (!(e && e.won)) point(); });   // lost or left: the same block again

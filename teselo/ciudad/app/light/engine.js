@@ -331,14 +331,14 @@
     for (const q of ['wallC', 'wallM', 'baseC']) if (T[q]) gl.deleteTexture(T[q]);
     T.wallC = stack(S, S, n + room, gl.RGBA8); T.wallM = stack(H, H, n + room, gl.RG8); T.baseC = stack(S, S / 4, room, gl.RGBA8);
     E.slots = new Map(); E.room = room;
-    for (let i = 0; i < n; i++) { const [c, m] = i < F.WALLS ? F.wall(i) : F.ground(0); put(T.wallC, i, S, S, c); put(T.wallM, i, H, H, small(m), gl.RG); yield; }
-    for (const id of ids) { slot(id); yield; }
+    for (let i = 0; i < n; i++) { const [c, m] = i < F.WALLS ? F.wall(i) : F.ground(0); yield; put(T.wallC, i, S, S, c); yield; put(T.wallM, i, H, H, small(m), gl.RG); yield; }
+    for (const id of ids) yield* slot(id);
     mips(T.wallC); yield; mips(T.wallM); mips(T.baseC);
   }
-  function slot(id) {
+  function* slot(id) {
     const i = E.slots.has(id) ? E.slots.get(id) : E.slots.size, S = LT.face.S, T = E.T;
     E.slots.set(id, i);
-    put(T.wallC, OURS() + i, S, S, FA.tile(id, 0, undefined, { px: S, lit: 'none' })); put(T.wallM, OURS() + i, S / 2, S / 2, greened(FA.mask(id)), E.gl.RG); put(T.baseC, i, S, S / 4, FA.strip(id, 0, { px: S }));
+    put(T.wallC, OURS() + i, S, S, FA.tile(id, 0, undefined, { px: S, lit: 'none' })); yield; put(T.wallM, OURS() + i, S / 2, S / 2, greened(FA.mask(id)), E.gl.RG); yield; put(T.baseC, i, S, S / 4, FA.strip(id, 0, { px: S })); yield;
   }
   const idsNow = (own) => [...new Set([...E.houses.map((o) => faceOf(o, own)).filter(Boolean), ...(LT.tower ? LT.tower.faces() : [])])];
   // a façade chosen since, or a painted picture that has come: on the wall now
@@ -347,7 +347,7 @@
     E.facesOld = false;
     if (!fresh.length) return;
     if (E.slots.size + ids.filter((id) => !E.slots.has(id)).length > E.room) { for (const x of walls(ids)) noop(x); return; }
-    for (const id of fresh) slot(id);
+    for (const id of fresh) for (const x of slot(id)) noop(x);
     mips(E.T.wallC); mips(E.T.wallM); mips(E.T.baseC);
   }
 
@@ -492,10 +492,10 @@
     E.carsVer++;
   }
   function own2(name, rows) { if (E[name]) E.gl.deleteBuffer(E[name].ib); E[name] = rows.length ? batch(name === 'wires' ? 'wire' : 'bulb', rows) : null; }
-  // the coloured bulbs of the holidays along my roofs: only my houses, so they are made again when a block changes hands
+  // the coloured bulbs of the season (look.js M.season) along my roofs: only my houses, so they are made again when a block changes hands
   function bulbs(own) {
-    const d = new Date(), m = d.getMonth(), day = d.getDate(), rows = [], wires = [];
-    if ((m === 11 && day >= 12) || (m === 0 && day <= 6)) for (const o of E.houses) {
+    const rows = [], wires = [];
+    if (M.season && M.season()) for (const o of E.houses) {
       if (own.kind[o.b.k.i] !== 3) continue;
       const p = C2.move(o.p, o.p.map(() => -0.74), C2.area(o.p) > 0 ? 1 : -1) || o.p;
       for (let i = 0; i < p.length; i++) {
@@ -866,7 +866,7 @@
     if (u.uBox) gl.uniform4f(u.uBox, ...E.box);
   }
   function sized() {
-    const q = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(PX * (mem().px || 1) / (M.W * M.H))), W = Math.round(M.W * q), H = Math.round(M.H * q);
+    const q = Math.min(2, window.devicePixelRatio || 1, Math.sqrt((E.px || PX * (mem().px || 1)) / (M.W * M.H))), W = Math.round(M.W * q), H = Math.round(M.H * q);
     if (E.cv.width !== W || E.cv.height !== H) { E.cv.width = W; E.cv.height = H; }
   }
   function paint(view, h, fine) {
@@ -951,6 +951,20 @@
     paint(v, LT.sky.hour(), true);
     return E.cv;
   };
+  // the whole city on a canvas of its own (core.js keepPic): p = core's wholeCity(), px = its points at most. What is on the screen is drawn again in the same turn
+  LT.whole = (p, px) => {
+    if (!LT.on || !E.gl || E.gl.isContextLost() || E.C !== M.C || (LT.walk && LT.walk.on)) return null;
+    const W = M.W, H = M.H, c = { ...M.cam }, out = document.createElement('canvas');
+    try {
+      M.W = p.w; M.H = p.h; Object.assign(M.cam, p.cam); M.cam.cy = (p.H * p.cam.cy + p.my) / p.h; E.px = px;
+      const v = mapFrame();
+      v.reach = p.H / p.cam.z / Math.max(0.35, Math.cos(p.cam.t)) * 0.9; E.back = rgbOf(M.bg);
+      paint(v, LT.sky.hour(), true);
+      out.width = E.cv.width; out.height = E.cv.height; out.getContext('2d').drawImage(E.cv, 0, 0);
+    } finally { M.W = W; M.H = H; Object.assign(M.cam, c); E.px = 0; E.last = null; E.sh = null; E.key = ''; }
+    LT.draw(performance.now());
+    return out;
+  };
   LT.redress = () => { E.dirty = true; };   // shops.js: a façade, a colour or a shop is another one
   if (FA && FA.ready) FA.ready(() => { E.facesOld = true; if (LT.on) M.kick(); });
 
@@ -1019,17 +1033,17 @@
   function pump() {
     pumpT = 0;
     if (!job) return;
-    let wait = 16;
-    if (document.hidden || !M.calm()) wait = 150;   // only while the map lies still: never against a finger, a duel or a flight
+    let wait = 8;
+    if (document.hidden || !M.calm() || (M.painting && M.painting())) wait = 60;   // only while the map lies still: never against a finger, a duel or a flight
     else {
       const t0 = performance.now();
       try {
-        while (performance.now() - t0 < 5) {
+        while (performance.now() - t0 < 8) {
           const r = job.next();
           if (r.done) { job = null; if (E.gl && E.C === M.C) show(); return; }
           if (r.value) { wait = r.value; break; }
         }
-      } catch (e) { job = null; M.report('light make', e); E.lostHere = true; free(); return; }
+      } catch (e) { job = null; M.report('light make', e); E.lostHere = true; free(); M.kick(); return; }
     }
     pumpT = setTimeout(pump, wait);
   }
@@ -1043,7 +1057,7 @@
     M.kick();
   }
   LT.start = () => {
-    clearTimeout(startT); clearTimeout(E.freeT);
+    clearTimeout(startT); clearTimeout(E.freeT); startT = 0;
     if (LT.on || job || !M.C || why()) return;
     job = make();
     pumpT = setTimeout(pump, 30);
@@ -1060,7 +1074,8 @@
     if (now) free(); else E.freeT = setTimeout(free, 1700);
   }
   LT.stop = stop;
-  const soon = (ms) => { clearTimeout(startT); startT = setTimeout(() => M.whenSeen(LT.start), ms); };
+  const soon = (ms) => { clearTimeout(startT); startT = setTimeout(() => { startT = 0; M.whenSeen(LT.start); }, ms); };
+  LT.coming = () => (!!job || !!startT) && !why();
   M.on('city:leave', () => { if (LT.on || job) stop('city'); });
   M.on('city:loaded', () => { E.lostHere = false; soon(1200); });
   M.on('rest', () => { if (E.gl) stop('rest'); });

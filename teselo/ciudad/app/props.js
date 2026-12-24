@@ -24,6 +24,7 @@
   /* HQ may tune it: live config 'city.props' (M.B.cfg) */
   const CFG = { on: true, cars: 18, people: 14, trees: 240, parks: 620, yards: 200, lamps: 90, lamps3d: 420, liveMs: 15000, fps: 30, carNight: 0.45 };
   PR.cfg = CFG;
+  PR.making = () => !!job;   // the trees and people of this city are not all in place yet (core.js jobNext)
   const kick = () => { if (M.kick) M.kick(); };
   const reduce = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 
@@ -78,6 +79,9 @@
   function finish(S) {
     ridges(S, 0);
     ridges(S, 1);
+    return sorted(S);
+  }
+  function sorted(S) {
     S.lanes.sort((p, q2) => q2.len - p.len);
     return S;
   }
@@ -213,7 +217,7 @@
     reset();
     job = null;
     const S0 = M.C && M.C.K ? streets(M.C) : null;
-    if (S0) populate(S0, id, t0);
+    if (S0) for (const x of populate(S0, id, t0)) void x;   // all its turns at once
   }
   /* the same in slices of ~8 ms between frames: a phone's cold JIT takes a few hundred ms over the distance field, never
      in one long frame. A city loaded meanwhile drops the job (its own starts) */
@@ -238,10 +242,14 @@
     sliceRows(j, S0, end);
     if (j.y >= end && j.fwd) { j.fwd = false; j.y = 1; }
     if (j.y < end) { setTimeout(slice, 0); return; }
-    job = null;
+    if (M.scape && M.scape.groundSoon && !M.scape.groundSoon(8)) { setTimeout(slice, 0); return; }
     try {
-      populate(finish(S0), j.id, j.t0);
+      if (!j.turn) j.turn = (function* () { ridges(S0, 0); yield; ridges(S0, 1); yield; yield* populate(sorted(S0), j.id, j.t0); })();
+      const t0 = performance.now();
+      while (performance.now() - t0 < 8) if (j.turn.next().done) { job = null; break; }
+      if (job) { setTimeout(slice, 0); return; }
     } catch (e) {
+      job = null;
       if (M.report) M.report('props', e);
       reset();
     }
@@ -378,9 +386,10 @@
   }
   const PLACE = ['fountain', 'kiosk'];
   // trees, lamps, cars and people on a city's lanes (deterministic per city id)
-  function populate(S0, id, t0) {
+  function* populate(S0, id, t0) {   // in turns: slice()
     S = S0;
     const R = rng(seedOf(id)), real = !M.old && M.scape && M.scape.real ? M.scape.real() : null, G = real ? realGround(real) : null;
+    yield;
     lanes = G ? G.lanes : S.lanes;
     const grid = new Map(), tr = [], lp = [], sq = [], tree = treePick();
     // the squares, then the lamps (sparse, on most streets), then the trees: the wide streets (the avenues first: lanes are
@@ -390,10 +399,15 @@
     const bare = M.old ? [] : null, open = bare || (G ? G.open : openGround(S));
     if (G) realSquares(M.C.G, grid, sq); else squares(open, grid, sq);
     for (const L of lanes.filter((l) => l.hw >= 4)) { lampO.off = L.hw - 1.1; along(S, L, lampO, R, grid, lp, () => 0); }
+    yield;
     for (const L of lanes.filter((l) => (G ? l.w >= 12 : l.hw >= 6.5))) { treeO.off = L.hw - 2.1; along(S, L, treeO, R, grid, tr, tree); }
+    yield;
     groves(open, R, grid, tr, tree);
+    yield;
     gardens(R, grid, tr, tree);
+    yield;
     blockLamps(grid, lp);
+    yield;
     if (M.scape) M.scape.streets(lanes, G ? G.lawn : thin(open.filter((o) => o[2] > 24), 260).map((o) => [o[0], o[1], Math.min(24, o[2] - 12)]));
     const all = [...tr, ...sq, ...lp], first = (tr.length + sq.length) / REC;
     nS = all.length / REC;
@@ -489,7 +503,7 @@
   // frame setup (the under layer runs first, before the buildings): the camera's numbers, the cars' step, the order
   function begin(now) {
     F.on = false;
-    if (!CFG.on || !M.C || !S || !M.cam || !M.Pin) return;
+    if (!CFG.on || !M.C || !S || job || !M.cam || !M.Pin) return;
     const cam = M.cam, fl = Math.sin(cam.t) / Math.sin(0.92), hide = !!M.cur;
     if (hide && fl < 0.05) return;
     F.al = hide ? Math.min(1, fl * 1.2) : 1;

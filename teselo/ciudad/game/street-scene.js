@@ -23,7 +23,7 @@
   };
   const MINE = [['#4c8fe6', '#83b2ee'], ['#ffb938', '#ffce74'], ['#f26d57', '#f69989'], ['#2cb597', '#6bcbb6'], ['#86c63f', '#aad779']];   // b.mine: the player's other blocks (street-shops.js)
   const flat = (x, y) => [x * RC - y * RS, (x * RS + y * RC) * TC];
-  const depth = (p) => p[0] * RS + p[1] * RC;
+  const depth = (p) => p[0] * RS + p[1] * RC, across = (p) => p[0] * RC - p[1] * RS;   // down the screen, and along it
 
   // the picture of a block: view = street.js view() of its shapes g on the card's 150 px, k times larger, in a page of w x h px where it
   // may use from `top` to `foot`. x, y = the metres at the middle (mx, my) of its place, z = px a metre
@@ -49,7 +49,7 @@
 
   // the houses within r metres of the block b, without its own -> [{ p, h, n }], back to front
   function around(C, b, r, G) {
-    const K = C.K[b], own = new Set(K.b), x = (K.x0 + K.x1) / 2, y = (K.y0 + K.y1) / 2, out = [];
+    const K = C.K[b], own = new Set(root.TzBlockArt ? K.b.concat(root.TzBlockArt.inner(C, b)) : K.b), x = (K.x0 + K.x1) / 2, y = (K.y0 + K.y1) / 2, out = [];
     C.B.forEach((q, i) => {
       if (!q || !q.p || q.p.length < 4 || own.has(i)) return;
       const p = q.p, m = [p.reduce((a, c) => a + c[0], 0) / p.length, p.reduce((a, c) => a + c[1], 0) / p.length];
@@ -263,9 +263,9 @@
     const line = depth(f.mid);
     for (const b of near) if ((depth(b.m) > line) === front) { if (b.gift && root.TzGift) root.TzGift.stand(g, f, b); else house(g, f, b); }   // gift: a house somebody sent (gift-house.js)
   }
-  // low walls, a low roof with its edge, and the shadow they throw: quiet, but houses
+  // low walls, a low roof with its edge, and the shadow they throw: quiet, but houses. b.flat: only its plot (gift-scene.js: it would hide the house)
   function house(g, f, b) {
-    const up = Math.max(2.4, b.h * (b.mine ? 0.8 : LOW)), low = b.p.map((q) => f.P(q[0], q[1])), top = b.p.map((q) => f.P(q[0], q[1], up)), L = f.light, z = f.z;
+    const up = b.flat ? 0.45 : Math.max(2.4, b.h * (b.mine ? 0.8 : LOW)), low = b.p.map((q) => f.P(q[0], q[1])), top = b.p.map((q) => f.P(q[0], q[1], up)), L = f.light, z = f.z;
     if (!low.some((q) => q[0] > -30 && q[0] < f.w + 30 && q[1] > -30 && q[1] < f.h + 60)) return;
     const [wall, roof] = (b.mine ? MINE[b.n % MINE.length] : IDLE[b.n % IDLE.length]).map((c) => at(c, L)), n = low.length;
     let a = 0;
@@ -336,22 +336,24 @@
     return { top: c('#58b0ea', '#7f8fd0', '#111a40', '#8a9aa8'), low: c('#dff3fb', '#ffcf9a', '#45569a', '#c6d0d6'), far: c('#b4d8ea', '#d9a08f', '#36457f', '#a9b6bf'), far2: c('#97c6dd', '#b97f8a', '#29366a', '#93a2ad') };
   }
   const rnd = (i, n) => ((Math.imul(i + 11, 2654435761) >>> 9) % 1000) / 1000 * n;
-  // the sky down to the horizon, the sun or the moon, the roofs of the rest of the city
+  // the sky down to the horizon, the sun or the moon, the roofs of the rest of the city. G.bare: those roofs alone, over nothing
   function sky(g, G, L, hour, mon) {
     const c = skyOf(L), hz = G.hz, W = G.W, k = Math.max(0.6, hz / 130), s = g.createLinearGradient(0, 0, 0, hz);
     s.addColorStop(0, c.top); s.addColorStop(1, c.low);
     g.save(); g.beginPath(); g.rect(0, 0, W, hz); g.clip();
-    g.fillStyle = s; g.fillRect(0, 0, W, hz);
-    if (L.k > 0.5 && L.grey < 0.4) { g.fillStyle = '#fff'; for (let i = 0; i < 46; i++) { g.globalAlpha = (0.3 + (i % 5) * 0.13) * L.k; const z = i % 6 ? 1.2 : 2; g.fillRect(rnd(i, W), rnd(i * 7 + 3, hz * 0.8), z, z); } g.globalAlpha = 1; }
+    if (G.bare) g.clearRect(0, 0, W, hz); else { g.fillStyle = s; g.fillRect(0, 0, W, hz); }
+    if (!G.bare && L.k > 0.5 && L.grey < 0.4) { g.fillStyle = '#fff'; for (let i = 0; i < 46; i++) { g.globalAlpha = (0.3 + (i % 5) * 0.13) * L.k; const z = i % 6 ? 1.2 : 2; g.fillRect(rnd(i, W), rnd(i * 7 + 3, hz * 0.8), z, z); } g.globalAlpha = 1; }
     const day = L.k < 0.55, t = Math.max(0, Math.min(1, (hour - 6.5) / 14)), x = day ? W * (0.1 + 0.8 * t) : W * 0.83, y = day ? hz * (0.86 - Math.sin(t * Math.PI) * 0.62) : hz * 0.3, r = (day ? 15 : 12) * k;
-    if (L.grey < 0.8) {
+    if (!G.bare && L.grey < 0.8) {
       const h = g.createRadialGradient(x, y, r * 0.4, x, y, r * 4.4), a = 0.75 * (1 - L.grey * 0.8);
       h.addColorStop(0, (day ? 'rgba(255,240,190,' : 'rgba(214,224,255,') + a.toFixed(2) + ')'); h.addColorStop(1, day ? 'rgba(255,240,190,0)' : 'rgba(214,224,255,0)');
       g.fillStyle = h; g.fillRect(x - r * 4.4, y - r * 4.4, r * 8.8, r * 8.8);
+      g.save();
+      if (!day) { const q = new root.Path2D(); q.rect(x - r * 2, y - r * 2, r * 4, r * 4); q.arc(x + r * 0.45, y - r * 0.3, r * 0.86, 0, 7); g.clip(q, 'evenodd'); }   // a crescent: what it lacks is the sky, not a dark disc on it
       g.fillStyle = day ? mix('#fff3b8', '#ffd08a', L.gold) : '#fdf5d8'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-      if (!day) { g.fillStyle = mix(c.top, c.low, 0.3); g.beginPath(); g.arc(x + r * 0.45, y - r * 0.3, r * 0.86, 0, 7); g.fill(); }
+      g.restore();
     }
-    const cl = mix(mix('#ffffff', '#ffd9c2', L.gold), '#46558f', L.k), n = L.grey ? 7 : 3;
+    const cl = mix(mix('#ffffff', '#ffd9c2', L.gold), '#46558f', L.k), n = G.bare ? 0 : L.grey ? 7 : 3;
     for (let i = 0; i < n; i++) {
       const cx = L.grey ? W * (i + 0.3) / n : [0.2, 0.6, 0.93][i] * W, cy = hz * (L.grey ? 0.16 + (i % 3) * 0.14 : [0.44, 0.2, 0.58][i]), w = (20 + (i * 13) % 12) * k * (L.grey ? 1.7 : 1);
       g.globalAlpha = (L.grey ? 0.55 : 0.82) * (1 - L.k * 0.45); g.fillStyle = L.grey ? mix(cl, L.k > 0.5 ? '#2a3556' : '#7d8b98', 0.45) : cl;
@@ -376,9 +378,9 @@
   }
   // the ground goes into the air of the horizon
   function haze(g, G, L) {
-    const c = rgb(skyOf(L).low).join(','), d = Math.max(34, (G.foot - G.top) * 0.42), h = g.createLinearGradient(0, G.hz, 0, G.hz + d);
+    const c = rgb(skyOf(L).low).join(','), d = Math.max(34, (G.foot - G.top) * (G.deep || 0.42)), h = g.createLinearGradient(0, G.hz, 0, G.hz + d);
     h.addColorStop(0, 'rgba(' + c + ',.96)'); h.addColorStop(0.35, 'rgba(' + c + ',.5)'); h.addColorStop(1, 'rgba(' + c + ',0)');
     g.fillStyle = h; g.fillRect(0, 0, G.W, G.hz + d);
   }
-  root.TzScene = { sky, skyOf, haze, warm, frame, place, around, ground, houses, light, over, rest, depth, hue };
+  root.TzScene = { sky, skyOf, haze, warm, frame, place, around, ground, houses, light, over, rest, depth, across, hue };
 })(window);

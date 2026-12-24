@@ -95,6 +95,7 @@
   M.bldAfter = (g, b, s, t) => { if (base) base(g, b, s, t); front(g, b, s, t); };
   // a painted façade has come: the houses are painted again with it
   if (window.TzFacades && window.TzFacades.ready) window.TzFacades.ready(() => { if (M.look && M.look.retheme) M.look.retheme(); M.kick(); });
+  if (Z.waiting) Z.waiting(() => { if (M.light && M.light.redress) M.light.redress(); M.kick(); });   // the letters of the signs have come
   M.on('city:loaded', read);
   M.shops = { read: () => { if (M.sv.city) read({ id: M.sv.city }); } };   // back from the street page: what was chosen there
 })();

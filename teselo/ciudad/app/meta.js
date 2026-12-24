@@ -107,6 +107,9 @@
     return m;
   }
   const saveSoon = () => { if (M.saveSoon) M.saveSoon(); else M.save(); };
+  // 1.9.0 L7 I2 (HQ live.retired.city, game/retired.js): the second game inside the city is closed. Missions, chest, album, pass and achievements are not
+  // counted nor painted; what is saved stays as it was, so opening it again goes on from there. false = everything as before
+  const shut = () => !!(window.TzRetired && window.TzRetired.has('city'));
   let city = null, cards = [], cardsOf = {}, toasts = [], hudEl = null;
   const cityId = () => city || M.sv.city || '';
   const ki = (k) => {
@@ -309,7 +312,7 @@
     const now = new Date(), midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
     const half = fullAt(0.5), at = half ? Math.min(half, midnight) : midnight;   // tomorrow's chest lights it too
     // what waits right now, for the pill on Inicio's button: coins at t, coins an hour, the most they reach, the chest
-    const more = others(), wait = { ...rentNow(now.getTime()), day: S().st.last, chest: chestPay(chestDue() ? streakNext() : streakNow() + 1), first: chestPay(1) };
+    const more = others(), wait = { ...rentNow(now.getTime()), day: S().st.last, chest: shut() ? 0 : chestPay(chestDue() ? streakNext() : streakNow() + 1), first: shut() ? 0 : chestPay(1) };
     if (more.length) wait.more = more.map((x) => x.w);
     M.badge({ wait, rent: worthVisit(now.getTime()) || (!!city && chestDue()), rentAt: at, note: rentNote(now.getTime()) });
   }
@@ -390,7 +393,7 @@
     if (d.getTime() < ready) d.setDate(d.getDate() + 1);
     const at = d.getTime(), n = Math.floor(pendAll(at)), name = cityName(city);
     // tomorrow's visit: the chest and its gift say more than the rent
-    if (dayKey(d) !== today() && !chestDue()) {
+    if (dayKey(d) !== today() && !chestDue() && !shut()) {
       const w = tomorrow();
       const g = (x) => (x ? T(' y ', ' and ', ' e ') + x : '');
       return { at, n, ask, city, es: 'Cofre del día ' + w.n + ': +' + w.pay + g(w.gift) + '. Y ' + fmt(n) + ' monedas de alquiler en ' + name,
@@ -548,6 +551,7 @@
   const cardIds = (i) => cardsOf[i] || [];
   const haveOf = (id) => { const st = S(); if (!st.cards[id]) { st.cards[id] = {}; } return st.cards[id]; };
   function giveCards(i, quiet) {
+    if (shut()) return;
     const have = haveOf(cityId());
     let fresh = 0, first = null;
     for (const c of cardIds(i)) {
@@ -652,6 +656,7 @@
     some();
   }
   function openAlbum() {
+    if (shut()) return;
     const id = cityId(), have = haveOf(id), a = album(id), done = S().done[id];
     S().nc[id] = 0;
     hud();
@@ -701,6 +706,7 @@
     return st.day;
   }
   function bump(ev, n) {
+    if (shut()) return;
     const D = day();
     let hit = false;
     for (const id of D.ids) {
@@ -731,6 +737,7 @@
       '<span>' + (ok ? TICK : '+' + m.pay + ' ' + COIN) + '</span></div>';
   }
   function openMissions() {
+    if (shut()) return;
     const D = day(), due = chestDue(), n = streakNext();
     const rows = D.ids.map((id) => missionRow(id, D)).join('');
     const bt = [];
@@ -778,7 +785,8 @@
   }
   const chestPay = (n) => cfg.chest[(Math.max(1, n) - 1) % cfg.chest.length];
   // st.days: the days already paid, so a phone clock moved forward and back never pays one twice
-  const chestDue = () => { const st = S().st; return st.last !== today() && !(Array.isArray(st.days) && st.days.includes(today())); };
+  const chestWaits = () => { const st = S().st; return st.last !== today() && !(Array.isArray(st.days) && st.days.includes(today())); };
+  const chestDue = () => !shut() && chestWaits();
   function week(n, got) {
     const w0 = Math.floor((Math.max(1, n) - 1) / 7) * 7;
     let s = '<div class="me-week">';
@@ -827,7 +835,7 @@
     return bt;
   }
   function maybeChest() {
-    if (chestAsked || !city || M.scene !== 'map') return;
+    if (chestAsked || !city || M.scene !== 'map' || (M.first && M.first.calm())) return;   // 1.8.C: no sheet over the city: the chest is in «Misiones», the rent in «Más»
     if (M.ftue && M.ftue.step !== 'done') return;          // the first open is S1's tour; the welcome comes after it
     if (newbie(2) && !S().st.last) return;                 // the first chest waits for the second won duel: one thing at a time
     const due = chestDue(), n = streakNext();
@@ -917,12 +925,18 @@
       '<div class="v151-st' + (pay ? '' : ' v151-one') + '">' + (pay ? fact('pile', '+' + fmt(pay), '', T('monedas si la ganas', 'coins if you win it', 'moedas ao ganhar')) : '') + fact(o.face || 'robots/calm', String(lvl), '', T('nivel de su robot', 'level of its robot', 'nível do robô')) + '</div></div>',
     paint: (d) => blockStage(d, k, f, { free: 1, col: HEX.test(o.color) ? o.color : null }) };
   }
+  // 1.8.C: the button of a block that is not mine: «Batalla +50», the word and the pay of the city's foot. was = its word with HQ city.foot.level false
+  function fightWord(k, was) {
+    const n = winPay(k);
+    if (!M.first || !M.first.calm || !M.first.calm()) return was;
+    return '<span>' + T('Batalla', 'Battle', 'Batalha') + '</span>' + (n > 0 ? '<span>+' + fmt(n) + ' ' + COIN + '</span>' : '');
+  }
   function openFree(k) {
     const n = mineNear(k.i), i = k.i, near = n ? chip(ART('rent', 'v151-ci') + T('Junto a las tuyas: alquiler ', 'Next to yours: rent ', 'Junto aos seus: aluguel '), xFmt(netMultOf(netAfter(i)))) : '';
     const earn = cfg.rent[0] * capH() * (onN ? netMultOf(netAfter(i)) * distMult(i) : 1 + cfg.town), pay = winPay(k);
     const d = sheet('<div class="me">' + headHtml(k) + stageHtml('', isHot(k)) + '<div class="v151-st' + (pay ? '' : ' v151-one') + '">' + (pay ? fact('pile', '+' + fmt(pay), '', T('monedas si la ganas', 'coins if you win it', 'moedas ao ganhar')) : '') +
-      fact('rent', '+' + fmt(Math.max(1, earn)), '', T('de alquiler cada ' + capH() + ' h', 'rent every ' + capH() + ' h', 'de aluguel a cada ' + capH() + ' h')) + '</div>' + more(districtLine(i) + streetLine(i) + near) + '</div>',
-    [canFree(k) ? [T('Tomarla gratis', 'Take it free', 'Pegar grátis'), 'g', () => takeFree(k)] : null, [T('Jugar', 'Play', 'Jogar'), canFree(k) ? '' : 'g', () => { if (M.duelAt) M.duelAt(k); }], M.gift ? M.gift.button(k) : null, [T('Cerrar', 'Close', 'Fechar'), 'w', null]]);
+      fact('rent', '+' + fmt(Math.max(1, earn)), '', T('de alquiler cada ' + capH() + ' h', 'rent every ' + capH() + ' h', 'de aluguel a cada ' + capH() + ' h')) + '</div>' + (pay && firstPay() ? '<p class="me-sub">' + T('La primera de hoy: +', 'First one today: +', 'A primeira de hoje: +') + firstPay() + '</p>' : '') + more(districtLine(i) + streetLine(i) + near) + '</div>',
+    [canFree(k) ? [T('Tomarla gratis', 'Take it free', 'Pegar grátis'), 'g', () => takeFree(k)] : null, [fightWord(k, T('Jugar', 'Play', 'Jogar')), canFree(k) ? '' : 'g', () => { if (M.duelAt) M.duelAt(k); }], M.gift ? M.gift.button(k) : null, [T('Cerrar', 'Close', 'Fechar'), 'w', null]]);
     blockStage(d, k, 0, { free: 1 });
   }
   // how many blocks my network would join if i were mine
@@ -975,9 +989,10 @@
     if (!isMine(kk) || !b || !b.on) { openFree(kk); return; }
     opt = opt || {};
     if (opt.ftue) { firstBuild(i, kk, b); return; }
-    const d = sheet('<div class="me">' + headHtml(kk) + stageHtml(floorsTag(b)) + statsHtml(b) + '</div>',
+    const d = sheet('<div class="me">' + headHtml(kk) + stageHtml(floorsTag(b)) + statsHtml(b) + upsHere() + '</div>',
       buildButtons(i, b, opt), { back: ftueDone });
     blockStage(d, kk, b.f || 0, { from });
+    if (d) for (const x of d.querySelectorAll('.me-uph [data-up]')) x.addEventListener('click', (ev) => { ev.stopPropagation(); if (performance.now() >= (SH.hold || 0)) upBuy(x.dataset.up, () => openBuild(i, opt)); });
   }
   // the tour's floor: free, one line, one button; the sheet closes and the building grows in view
   function firstBuild(i, k, b) {
@@ -1021,6 +1036,11 @@
     parts.push([o.nick ? T('Robot de ', 'Robot of ') + esc(o.nick) : T('Robot', 'Robot'), '×' + m.toFixed(2)]);
     return m;
   }
+  // 1.9.0 L7: the first battle won each day pays more (HQ city.duel.firstOfDay, 0 = no). Told by the day it was paid, S().fd: once, also with the clock put back
+  function firstPay() {
+    const v = M.B && M.B.cfg ? Number(M.B.cfg('city.duel.firstOfDay', 60)) : 60, n = Number.isFinite(v) ? Math.max(0, Math.min(500, Math.round(v))) : 60, d = S().fd;
+    return typeof d === 'string' && d >= today() ? 0 : n;
+  }
   function reward(k, d) {
     if (!d.won) return lossPay(d);
     const cells = k && k.cells ? k.cells.length : 40, o = d.opp || {};
@@ -1031,6 +1051,8 @@
     let n = r5(base * m);
     if (war()) { n *= 2; parts.push(['21-22 h', '×2']); }
     if (isHot(k)) { n *= cfg.hot; parts.push([T('Manzana del día', 'Block of the day'), '×' + cfg.hot]); }
+    const f = firstPay();
+    if (f) { n += f; parts.push([T('La primera de hoy', 'First one today', 'A primeira de hoje'), '+' + f]); }
     return { n, parts };
   }
   function winMissions(k, d, i) {
@@ -1060,6 +1082,7 @@
     grant(n, d.won ? 'duel' : 'duel_close');
     passAdd(d.won ? cfg.pass.win : cfg.pass.loss);
     if (d.won) {
+      if (firstPay()) st.fd = today();
       const b = rec(i);
       if (!b || !b.on) start(i, false);
       winMissions(k, d, i);
@@ -1121,7 +1144,7 @@
   }
   function hudTap(name, el) {
     if (M.scene !== 'map') return;
-    if (name === 'coins') { if (seenPart('shop')) openShop(); }
+    if (name === 'coins') { if (seenPart('shop')) { if (!shut()) openShop(); else if (M.B && M.B.shop) M.B.shop(); } }
     else if (name === 'rent') openCollect(el);
     else if (name === 'album') openAlbum();
     else if (name === 'pass') openPass();
@@ -1134,25 +1157,29 @@
     const vis = M.scene === 'sheet' ? M.under : M.scene;
     hudEl.hidden = !city || vis !== 'map';
   }
+  // the discs of what TzRetired closes
+  function hudOld() {
+    const a = album(), D = day(), ps = PS();
+    setNum('album', a.have + '/' + a.total);
+    setNum('missions', D.ids.filter((id) => D.got[id]).length + '/' + D.ids.length);
+    setNum('pass', ps.tier + '/' + TIERS);
+    setNum('shop', T('Tienda', 'Shop'));
+    if (!M.look || !M.look.badge) return;
+    M.look.badge('album', S().nc[city] || 0);
+    M.look.badge('missions', chestDue() ? 'dot' : 0);
+    M.look.badge('pass', ps.tier > ps.seen ? ps.tier - ps.seen : 0);
+  }
   function hud() {
     if (!city) return;
     hudMake();
-    const n = Math.floor(pendAll(Date.now())), a = album(), D = day();
+    document.body.classList.toggle('me-shut', shut());
+    const n = Math.floor(pendAll(Date.now()));
     setNum('coins', fmt(coins()));
     setNum('rent', '+' + fmt(n));
-    setNum('album', a.have + '/' + a.total);
-    setNum('missions', D.ids.filter((id) => D.got[id]).length + '/' + D.ids.length);
-    const ps = PS();
-    setNum('pass', ps.tier + '/' + TIERS);
-    setNum('shop', T('Tienda', 'Shop'));
+    if (!shut()) hudOld();
     const r = hudPart('rent');
     r.classList.toggle('me-off', n < 1);
     r.classList.toggle('me-full', n >= 1 && anyFull());
-    if (M.look && M.look.badge) {
-      M.look.badge('album', S().nc[city] || 0);
-      M.look.badge('missions', chestDue() ? 'dot' : 0);
-      M.look.badge('pass', ps.tier > ps.seen ? ps.tier - ps.seen : 0);
-    }
     if (n >= 1 && onMap()) tip('rent', 1, T('Tus manzanas pagan alquiler. Toca Recoger.', 'Your blocks pay rent. Tap Collect.'));
     hudShow();
   }
@@ -1243,9 +1270,45 @@
     setTimeout(hotTip, 6000);
     setTimeout(tellOthers, 14000);   // after the other lines of an opening
     pickerBadge();
-    day();
+    if (!shut()) day();
     hud();
     setTimeout(maybeChest, 1500);
+    setTimeout(settle, 1000);
+  }
+  // what was half way when the second game closed, in coins: the day's missions and the pass's next level by what was done of them, each album by the cards since
+  // its last prize, the chest that waited, the levels the premium pass bought this week had left. Plain numbers in, coins out (test/city-shut-190.test.js)
+  function halves(x) {
+    let n = 0;
+    for (const m of x.missions) n += m.got ? 0 : m.pay * Math.min(1, m.p / Math.max(1, m.n));
+    if (!x.all && x.missions.length) n += x.bonus * x.missions.filter((m) => m.got).length / x.missions.length;
+    if (x.tier < x.tiers) n += (10 + x.tier + 1) * Math.min(1, x.pts / Math.max(1, x.need));
+    for (const a of x.albums) {
+      if (a.done || !a.total) continue;
+      const at = [0, ...x.at, 1], pay = [...x.pay, x.whole], s = Math.min(a.step, pay.length - 1), from = at[s] * a.total, to = at[s + 1] * a.total;
+      n += pay[s] * Math.max(0, Math.min(1, (a.have - from) / Math.max(1, to - from)));
+    }
+    n += x.chest + x.premium * (x.tiers - x.tier) / x.tiers;
+    return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+  }
+  // paid once in a life, on the first visit after it closed; nothing of the save is taken out
+  function settle() {
+    const st = S();
+    if (!city || st.kept || !shut() || (M.ftue && M.ftue.step !== 'done')) return;
+    const D = st.day && st.day.d === today() ? st.day : { ids: [], p: {}, got: {}, all: 1 }, p = PS();
+    const n = halves({
+      missions: D.ids.filter((id) => MIS[id]).map((id) => ({ pay: MIS[id].pay, n: MIS[id].n, p: Number(D.p[id]) || 0, got: !!D.got[id] })), all: D.all, bonus: cfg.allBonus,
+      tier: p.tier, tiers: TIERS, pts: Number(p.pts) || 0, need: p.tier < TIERS ? needOf(p.tier + 1) : 1,
+      albums: Object.keys(st.ap).map((id) => ({ have: Number(st.ap[id][0]) || 0, total: Number(st.ap[id][1]) || 0, step: st.ms[id] || 0, done: !!st.done[id] })), at: cfg.albumAt, pay: cfg.albumPay, whole: cfg.album,
+      chest: st.st.last && chestWaits() ? chestPay(streakNext()) : 0, premium: premOn() ? premPrice() : 0
+    });
+    st.kept = { d: today(), n };
+    if (n > 0) {
+      grant(n, 'kept');
+      M.whenMap(() => sheet('<div class="me"><h2>' + T('Te hemos guardado ' + fmt(n) + ' monedas', 'We kept ' + fmt(n) + ' coins for you', 'Guardamos ' + fmt(n) + ' moedas para você') + '</h2>' + hero(ART('pile'), n) +
+        '<p>' + T('La ciudad ya no tiene misiones, álbum, pase ni cofre. Estas monedas son por lo que tenías a medias, y ya están en tu cuenta.', 'The city no longer has missions, album, pass or chest. These coins are for what you had half done, and they are already yours.',
+        'A cidade não tem mais missões, álbum, passe nem baú. Estas moedas são pelo que você tinha pela metade, e já são suas.') + '</p></div>', [[T('Seguir', 'Continue', 'Continuar'), 'g', null]], { queue: true }));
+    }
+    saveSoon(); hud();
   }
   // a city counts as visited once the player is in it: not the one behind the first open's question
   function visit() {
@@ -1263,6 +1326,7 @@
     c.badges.push((id) => {
       const st = S(), n = id === cityId() ? 0 : waitsIn(id);
       if (n >= 20) return T('Alquiler: +', 'Rent: +', 'Aluguel: +') + fmt(n);
+      if (shut()) return '';
       if (st.done[id]) return '★ ' + T('Álbum completo', 'Album complete');
       const a = st.ap[id];
       return a && a[0] ? a[0] + '/' + a[1] + T(' cartas', ' cards', ' cartas') : '';
@@ -1671,6 +1735,7 @@
     for (const c of S().cols) h += itemHtml('c', c, roofVis('c:' + c));
     for (const r of ROOFS) h += itemHtml('r', r[0], roofVis('r:' + r[0]));
     const key = 'r:' + PALETA[0];
+    if (shut() && !owns(key)) return h;   // the pass gave it
     if (owns(key)) return h + itemHtml('r', PALETA[0], roofVis(key));
     return h + '<button type="button" class="me-it me-lock' + (SH.sel === key ? ' v151-sel' : '') + '" data-sk="' + key + '" aria-label="' + T(PALETA[1], PALETA[2]) + '">' + roofVis(key) + '<b>' + T('Pase 30', 'Pass 30', 'Passe 30') + '</b></button>';
   }
@@ -1832,11 +1897,11 @@
     if (main) main.classList.toggle('sk-rest', !!act.rest);
   }
   // short of coins: S8's offer (packs, a coin ad) right away; without it, the toast and the shop where it was
-  function short(need, tab, id) {
+  function short(need, tab, id, back) {
     toast(T('Te faltan ' + fmt(need) + ' monedas', 'You need ' + fmt(need) + ' more coins', 'Faltam ' + fmt(need) + ' moedas'), 'city/coin');
     if (!M.money || !M.money.offer) return;
     M.closeSheet();
-    setTimeout(() => { if (!M.money.offer('short', { need })) openShop(tab, id); }, 300);
+    setTimeout(() => { if (M.money.offer('short', { need })) return; if (back) back(); else openShop(tab, id); }, 300);
   }
   // a tap tries it on; the green button buys it and puts it on
   function itemTap(el) {
@@ -1955,7 +2020,7 @@
     toast(T('Pase completo: +', 'Pass complete: +', 'Passe completo: +') + coinsW(k * cfg.pass.overPay), 'city/chest');
   }
   function passAdd(n) {
-    if (typeof n !== 'number' || n <= 0) return;
+    if (typeof n !== 'number' || n <= 0 || shut()) return;
     const p = PS();
     if (p.tier >= TIERS) { passOver(p, n); return; }
     p.pts += n;
@@ -2000,6 +2065,7 @@
     return d + ' d ' + h + ' h';
   }
   function openPass() {
+    if (shut()) return;
     const p = PS(), t = p.tier, need = t < TIERS ? needOf(t + 1) : 1;
     p.seen = t;
     saveSoon(); hud();
@@ -2162,6 +2228,7 @@
     return n;
   }
   function achCheck(a) {
+    if (shut()) return;   // the count goes on: first.js reads the wins from it
     const st = S(), had = st.lg[a[0]] || 0, now = achStep(a);
     if (now <= had) return;
     st.lg[a[0]] = now;
@@ -2193,6 +2260,7 @@
     return '<div class="me-row' + (top ? ' me-ok' : '') + '"><div><b>' + T(a[1], a[2], a[4]) + '</b>' + stars + barHtml(top ? Math.max(v, goal) : v, goal) + '</div><span>' + (top ? TICK : '+' + ACH_PAY[n] + ' ' + COIN) + '</span></div>';
   }
   function openAch() {
+    if (shut()) return;
     const got = ACH.reduce((s, a) => s + achStep(a), 0), all = ACH.length * 4;
     sheet('<div class="me"><h2>' + ART('star') + T('Logros', 'Achievements', 'Conquistas') + '<small>' + T(got + ' de ' + all + ' estrellas', got + ' of ' + all + ' stars', got + ' de ' + all + ' estrelas') + '</small></h2>' +
       ACH.map(achRow).join('') + '</div>', [[T('Cerrar', 'Close', 'Fechar'), 'w', null]], { cls: 'me-wide' });
@@ -2214,10 +2282,12 @@
     return '<button type="button" class="me-it me-up' + (left ? ' me-on' : '') + (SH.sel === key ? ' v151-sel' : '') + '" data-up="' + u[0] + '">' + ART(u[3], 'me-face') + '<small><b>' + T(u[1], u[2]) + '</b><span>' + what + '</span></small>' +
       '<b><span>' + fmt(c.p) + ' ' + COIN + '</span>' + M.eurHtml(c.p) + '<small>' + (left ? T('quedan ', 'left: ', 'restam ') + leftShort(left) : c.days + T(' días', ' days', ' dias')) + '</small></b></button>';
   }
-  function upBuy(id) {
+  // the same two in the sheet of a block of mine, where they are of use (1.9.0 L7); they count for all my blocks
+  const upsHere = () => (newbie(3) ? '' : '<details class="sk-more me-uph"><summary><i>+</i>' + T('Mejoras para todas tus manzanas', 'Upgrades for all your blocks', 'Melhorias para todos os seus quarteirões') + '</summary><div class="me-ups">' + UPS.map((u) => upHtml(u).replace(' v151-sel', '')).join('') + '</div></details>');
+  function upBuy(id, back) {
     const c = cfg.boost[id], u = UPS.find((x) => x[0] === id);
     if (!c || !u) return;
-    if (coins() < c.p) { short(c.p - coins(), 'u', id); return; }
+    if (coins() < c.p) { short(c.p - coins(), 'u', id, back); return; }
     if (!M.spend(c.p, 'up_' + id)) return;
     const st = S();
     if (!st.bo) st.bo = {};
@@ -2228,6 +2298,7 @@
     emit('meta:upgrade', { id, until: st.bo[id] });
     shopPaint('all');
     shopGot('city/' + u[3], T(u[1], u[2]) + T(': quedan ', ': time left ', ': restam ') + leftShort(upLeft(id)));
+    if (back) back();
   }
 
   // ---------- the pass's premium track (lead 00:0x): bought with coins for this week (HQ city.pass.price, per country
@@ -2352,11 +2423,11 @@
     rent: (k) => { const b = rec(ki(k)); return b && b.on ? rate(b) : 0; },
     reward: (k, d) => reward(K(ki(k)), d || { won: true }),
     collect: (k) => collect(k === undefined || k === null ? null : ki(k), 1),
-    build, openBuild, openAlbum, openMissions, openCollect, canDouble, double,
+    winPay, fightWord, build, openBuild, openAlbum, openMissions, openCollect, canDouble, double,
     album: (id) => album(id),
     crown: (id) => !!S().done[id || cityId()],
     colour: () => S().col,
-    missions: () => { const D = day(); return D.ids.map((id) => ({ id, text: T(MIS[id].es, MIS[id].en, MIS[id].pt), n: MIS[id].n, p: D.p[id] || 0, pay: MIS[id].pay, done: !!D.got[id] })); },
+    shut, missions: () => { if (shut()) return []; const D = day(); return D.ids.map((id) => ({ id, text: T(MIS[id].es, MIS[id].en, MIS[id].pt), n: MIS[id].n, p: D.p[id] || 0, pay: MIS[id].pay, done: !!D.got[id] })); },
     streak: () => ({ n: streakNow(), due: chestDue(), next: chestPay(streakNext()) }),
     set: setOwn,
     hud,
@@ -2405,6 +2476,7 @@
   M.on('coins', hud);
   M.on('world:report', floorsBack);
   M.on('world:report', (e) => { if (e && e.fresh) maybeChest(); });   // before world.js opens the report by itself
+  M.on('link', (e) => { if (e && e.kind === 'city_shop') M.whenMap(() => openShop(e.tab === 'f' ? 'f' : 'r')); });   // «Tienda» of the street: the colours of the map, the face of the robot
   M.on('sheet:close', reportNext);
   M.on('ftue', (e) => { if (e && e.step === 'duel') visit(); });
   M.on('ftue', (e) => { if (e && e.step === 'done') setTimeout(maybeChest, 3500); });

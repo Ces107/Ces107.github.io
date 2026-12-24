@@ -78,7 +78,7 @@
   const lt = (c) => LT[c] || (LT[c] = M.shade(c, 1.25));
 
   // the safe areas (a notch, the gesture bar), read once per duel from a probe styled in mundo.css (S4 fence)
-  let SAT = 0, SAB = 0;
+  let SAT = 0, SAB = 12, SL = 16, SR = 16;   // the top bar; from the foot and the sides, the margin of every page already in it (game/safe.css)
   function safeAreas() {
     let p = document.getElementById('du-probe');
     if (!p) {
@@ -90,11 +90,13 @@
     try {
       const cs = getComputedStyle(p);
       SAT = Number.parseFloat(cs.paddingTop) || 0;
-      SAB = Number.parseFloat(cs.paddingBottom) || 0;
+      SAB = Number.parseFloat(cs.paddingBottom) || 12;
+      SL = Number.parseFloat(cs.paddingLeft) || 16;
+      SR = Number.parseFloat(cs.paddingRight) || 16;
     } catch (e) {   // an old WebView without env(): no insets
       M.report('safeAreas', e);
       SAT = 0;
-      SAB = 0;
+      SAB = 12;
     }
   }
 
@@ -2437,12 +2439,12 @@
   const FR = 12;   // the wooden frame's width
   const LY = { x: 0, w: 360, low: false, bar: 50, vy: 58, vh: 62, ry: 122, rh: 34, ty: 560, th: 104, fy: 676, fh: 52, top: 170, bot: 540 };
   function layout() {
-    const H = M.H, w = Math.min(M.W, 480), low = H - SAT - SAB < 700;
+    const H = M.H, w = Math.min(M.W, 480), low = H - SAT - SAB < 688;
     LY.w = w; LY.x = (M.W - w) / 2; LY.low = low;
-    LY.bar = SAT + (low ? 46 : 52);
+    LY.bar = SAT + (low ? 54 : 56);
     LY.vy = LY.bar + (low ? 9 : 14); LY.vh = low ? 52 : 60;
     LY.ry = LY.vy + LY.vh; LY.rh = low ? 28 : 34;
-    LY.fh = low ? 50 : 56; LY.fy = H - SAB - (low ? 9 : 14) - LY.fh;
+    LY.fh = low ? 50 : 56; LY.fy = H - SAB - (low ? 0 : 2) - LY.fh;
     LY.th = low ? 88 : 108; LY.ty = LY.fy - (low ? 9 : 14) - LY.th;
     LY.top = LY.ry + LY.rh + FR + (low ? 10 : 16);
     LY.bot = LY.ty - FR - (low ? 16 : 24);
@@ -3181,7 +3183,7 @@
     return G.left === 1 ? T('Último turno', 'Last turn', 'Último turno') : T('Quedan ' + G.left + ' turnos', G.left + ' turns left', 'Faltam ' + G.left + ' turnos');
   }
   function drawPips(g) {
-    const n = Math.max(G.total, G.left, 1), x0 = LY.x + 58, x1 = LY.x + LY.w - 12 - markCols() * markW(), w = Math.min(x1 - x0 - 8, 212), x = (x0 + x1) / 2 - w / 2, h = LY.low ? 34 : 38, y = LY.bar - h - 6, gap = (w - 24) / n, s = Math.min(13, gap - 2);
+    const n = Math.max(G.total, G.left, 1), x0 = LY.x + SL + 50, x1 = LY.x + LY.w - SR - markCols() * markW(), w = Math.min(x1 - x0 - 8, 212), x = (x0 + x1) / 2 - w / 2, h = LY.low ? 34 : 38, y = LY.bar - h - 6, gap = (w - 24) / n, s = Math.min(13, gap - 2);
     g.fillStyle = '#b98a4f'; rr(g, x, y + 2, w, h, 13);
     g.fillStyle = fall(g, y, y + h, '#fffdf5', '#f3e4c3'); rr(g, x, y, w, h - 1, 13);
     g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -3202,7 +3204,7 @@
     if (two()) { return 28; }
     return LY.w < 380 && marks() > 3 ? 31 : 36;
   }
-  const markX = (i) => LY.x + LY.w - 10 - (markCols() - i % markCols() - 0.5) * markW();
+  const markX = (i) => LY.x + LY.w - SR - (markCols() - i % markCols() - 0.5) * markW();
   const markMid = () => LY.bar - (LY.low ? 24 : 27);
   function markY(i) {
     const d = LY.low ? 10 : 11.5;
@@ -3433,7 +3435,7 @@
   const footN = () => (boostOn() ? BOOSTS.length : 0) + (G.chip ? 1 : 0);
   // button i of n in the row under the tray
   function footRect(i, n) {
-    const w = Math.min(110, (LY.w - 32 - (n - 1) * 8) / n);
+    const w = Math.min(110, (LY.w - SL - SR - (n - 1) * 8) / n);
     return { w, h: LY.fh, y: LY.fy, x: M.W / 2 - (n * w + (n - 1) * 8) / 2 + i * (w + 8) };
   }
   const FOOT = { hammer: ['#ffb765', '#f08c2c', '#a9560d'], freeze: ['#86cbff', '#3f8fe0', '#1f579b'], on: ['#6fdc9a', '#2fa85b', '#1a6b37'], off: ['#fff9ea', '#eedcb4', '#b99a62'], used: ['#c9ced1', '#a4adb2', '#727c82'] };

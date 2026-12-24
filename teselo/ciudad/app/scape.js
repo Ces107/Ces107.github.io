@@ -435,10 +435,11 @@
   /* two houses that share a wall (the map has it twice, once each way): nobody sees it unless its neighbour is lower */
   const wallKey = (p, q) => p[0] + ' ' + p[1] + ' ' + q[0] + ' ' + q[1];
   const covers = (o, b) => !!o && o !== b && o.k === b.k && o.h >= b.h - 0.1;
-  function partyWalls(C) {
+  function* partyTurns(C) {
     const at2 = new Map(), all = C.B.filter((b) => b && b.k);
-    for (const b of all) { for (let i = 1; i < b.p.length; i++) at2.set(wallKey(b.p[i - 1], b.p[i]), b); }
-    for (const b of all) b.pw = Uint8Array.from(b.p, (q, i) => (i && covers(at2.get(wallKey(q, b.p[i - 1])), b) ? 1 : 0));
+    let n = 0;
+    for (const b of all) { for (let i = 1; i < b.p.length; i++) at2.set(wallKey(b.p[i - 1], b.p[i]), b); if ((++n & 31) === 0) yield; }
+    for (const b of all) { b.pw = Uint8Array.from(b.p, (q, i) => (i && covers(at2.get(wallKey(q, b.p[i - 1])), b) ? 1 : 0)); if ((++n & 31) === 0) yield; }
   }
   const HO = window.TzHouses, all = (k) => (HO ? HO.of(k) : k.b || []);   // every house of a block, the ones round a courtyard too
   /* the data has some blocks as one outline without its houses (b.s): lots of ~20 m around a courtyard, on the same outline */
@@ -492,7 +493,9 @@
   }
   const once = (f, name) => (C) => { try { if (!OLD) f(C); } catch (e) { M.report('scape:' + name, e); } };
   SC.lots = once(lots, 'lots');
-  SC.prep = once(partyWalls, 'walls');
+  SC.prep = (C) => { for (const x of SC.prepTurns(C)) void x; };
+  // a little at each step (core.js prep)
+  SC.prepTurns = function* (C) { try { if (!OLD) yield* partyTurns(C); } catch (e) { M.report('scape:walls', e); } };
 
   /* ---------------------------------------------------------------- one building ----------------------------------- */
   // kind: 0 nobody can play it, 1 to win, 2 another player's, 3 mine
@@ -1216,6 +1219,17 @@
 
   /* the real ground for others (props.js): the straight runs of its streets, how far a point is from the nearest one's edge */
   SC.real = () => (!OLD && M.C && M.C.G ? groundOf(M.C).real : null);
+  // the ground worked out for ms more -> true: whole (props.js waits for it: all at once it was one long frame)
+  SC.groundSoon = (ms) => {
+    const C = M.C, t0 = performance.now();
+    if (OLD || !C) return true;
+    if (!gr || gr.C !== C) groundNew(C);
+    while (performance.now() - t0 < ms) {
+      if (gr.at < C.K.length) groundOfBlock(C, C.K[gr.at++]);
+      else if (realOn(gr.real)) return true;
+    }
+    return false;
+  };
   SC.roadGap = (x, y) => { const R = SC.real(); return R ? roadNear(R, x, y)[0] : 99; };
   SC.WALK = WALK;
   SC.STREET = STREET; SC.inside = inside; SC.edgeDist = edgeDist; SC.rnd = rnd;

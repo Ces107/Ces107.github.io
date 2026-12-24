@@ -3,6 +3,8 @@
 //   window.TzFiestas = { TABLE, STREET, FROM, CITY_CC, TZ, DAY, easter, startOf, scope, iso, msOf, localDay, list, onDay, street, look, add, open }
 //     list(cc, city, from, to) / onDay(cc, city, day)   the city's (the server has the same rows: gamekit-api app/city_cal.py)
 //     street(cc, city, day)    the fiesta of a street that day, or null: TABLE and STREET. Everything here works on days 'YYYY-MM-DD'
+//     season(day, cc)          C23, the season of lights: 'xmas' from 1 December to 6 January, else ''. Not a fiesta: only how a street looks
+//     seasonEnd(day)           the last day of the season `day` is in, or ''
 //     look(ev, cc)             how the street wears it: { kind, colours, strings: 'flags' | 'bulbs', lines, coins, icon, fire, grapes }
 //     add(fi, ev, lines) / open(fi, ev)   what a level gives: lines counted, a parcel of the Kings opened
 // Dates: fixed days, or days from Easter Sunday (computed, Gregorian). Nothing guessed: a fiesta whose dates move by local
@@ -186,6 +188,11 @@
 
   // ---------------- the player's street ----------------
   const street = (cc, city, day) => onDay(cc, city, day, [...TABLE, ...STREET]);
+  // the season of lights, in every country of the table; the street and the city (mundo/look.js) ask here
+  const BULBS = ['#ff5a4e', '#ffd257', '#6fdc7e', '#7fc8ff', '#fff4d6'];
+  const inSeason = (day) => { const d = String(day || '').slice(5); return d >= '12-01' || (d !== '' && d <= '01-06'); };
+  const season = (day, cc) => (inSeason(day) && ALL.split(' ').includes(cc) ? 'xmas' : '');
+  const seasonEnd = (day) => (inSeason(day) ? Number(day.slice(0, 4)) + (day.slice(5) >= '12-01' ? 1 : 0) + '-01-06' : '');
   const LINES = 12, COINS = 120;   // clear this many lines while it lasts; what New Year's twelve pay, and the three parcels together
   // what is inside the three parcels, in the order they are opened: the same for everybody, never drawn by chance
   const PARCELS = [{ coins: 40 }, { boosters: { undo: 1 } }, { coins: 80 }];
@@ -257,7 +264,7 @@
     return got;
   }
 
-  const F = { ALL: ALL.split(' '), TABLE, STREET, FROM, CITY_CC, TZ, DAY, FLAG, PARCELS, LINES, pad, easter, startOf, scope, iso, msOf, localDay, list, onDay, street, look, yearOf, fresh, follow, add, open, unseen };
+  const F = { ALL: ALL.split(' '), TABLE, STREET, FROM, CITY_CC, TZ, DAY, FLAG, PARCELS, LINES, pad, easter, startOf, scope, iso, msOf, localDay, list, onDay, street, season, seasonEnd, BULBS, look, yearOf, fresh, follow, add, open, unseen };
   if (typeof module !== 'undefined' && module.exports) module.exports = F;
   else root.TzFiestas = F;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -761,6 +761,18 @@
     return c;
   }
 
+  // one thing of an own house, for a button: 'wall' its material, 'window' | 'bal' | 'shut' | 'awn' one window with only that
+  function bit(id0, w, h, kind) {
+    const s = own(known(id0)) || own(id0), d = Math.min(3, root.devicePixelRatio || 1), c = canvas(w * d, h * d), t = c.getContext('2d');
+    if (c.style) { c.style.width = w + 'px'; c.style.height = h + 'px'; }
+    if (!t || !s) return c;
+    const wall = kind === 'wall', H1 = wall ? 128 : FH, W1 = H1 * w / h, k = h * d / H1, q = { ...s, bal: kind === 'bal' ? s.bal : '', shut: kind === 'shut' ? s.shut : null, awn: kind === 'awn' ? s.awn : null, pots: 0, tex: !wall && s.tex === 'timber' ? 'plaster' : s.tex };
+    t.scale(k, k);
+    skin(t, q, W1, H1, s.wall[0]);
+    if (!wall) { q.win = [Math.max(62, s.win[0]), Math.max(120, s.win[1])]; cellOwn(t, q, (W1 - CW) / 2, 0, CW, FH, 1, false); }
+    return c;
+  }
+
   // ================ pictures: painted ones when they are here, else the stand-in; smaller copies made once ================
   const waits = [], pics = {}, master = new Map(), small = new Map(), MOST = 48;
   const folder = () => (/\/(mundo|ciudad\/app)\//.test(root.location.pathname) ? '../' : '') + 'art/facade/';
@@ -922,5 +934,5 @@
     onPic(f) { if (!waits.includes(f)) waits.push(f); }
   };
   root.addEventListener('gk:trim', () => { master.clear(); small.clear(); cards.clear(); });   // away from the game: made again on the way back
-  root.TzFacades = { ...RULES, ART, tile, strip, mask: (id) => whole(known(id), 'mask'), tint, roofOf, wall, roof, thumb, house, litAt, sizeFor, ready: (f) => { if (!waits.includes(f)) waits.push(f); } };
+  root.TzFacades = { ...RULES, ART, tile, strip, mask: (id) => whole(known(id), 'mask'), tint, roofOf, wall, roof, thumb, house, bit, litAt, sizeFor, ready: (f) => { if (!waits.includes(f)) waits.push(f); } };
 })(typeof window !== 'undefined' ? window : globalThis);

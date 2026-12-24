@@ -551,6 +551,7 @@
   }
   function tierOwed(pr) {
     const p = M.meta.pass();
+    if (M.meta.shut && M.meta.shut()) { M.meta.grant(10 + p.tier + 1, 'kept'); return true; }   // the video was watched and there is no pass now: its level in coins
     if (pr.t !== p.end || p.tier >= p.tiers) return false;   // another week's pass, or a finished one
     if (M.sv.meta && M.sv.meta.ps) M.sv.meta.ps.ad = M.today();   // the day's one (meta.js tierAd)
     M.meta.passAdd(p.need - p.pts);
@@ -829,6 +830,7 @@
   function onPass(d) { if (d && cfg.offer.passAt > 0 && d.tier >= cfg.offer.passAt) passTier = d.tier; }
   // its last hours: the prizes of the bottom row go on Monday for whoever has earned them and not bought it
   function passLast() {
+    if (M.meta && M.meta.shut && M.meta.shut()) { passTier = 0; return; }   // no pass, no offer of it (HQ live.retired.city)
     if (passTier || cfg.offer.passLastH <= 0 || cfg.offer.passAt <= 0 || !M.meta || !M.meta.pass || !M.meta.premium) return;
     const p = M.meta.pass(), left = p.end - Date.now();
     if (left > 0 && left <= cfg.offer.passLastH * 36e5 && p.tier >= cfg.offer.passAt && S().al.passLast !== p.end) passTier = p.tier;

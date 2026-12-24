@@ -44,6 +44,22 @@
     CR: 'sanjose', GT: 'guatemala', BO: 'lapaz', DO: 'santodomingo', BR: 'saopaulo riodejaneiro belohorizonte salvador fortaleza recife portoalegre curitiba manaus',
     PT: 'lisboa porto'
   };
+  // where they are, in the same order (latitude, longitude): the one nearest to the player's own home (cityHere)
+  const AT = {
+    ES: [40.4, -3.7, 41.4, 2.2, 39.5, -0.4, 37.4, -6, 41.7, -0.9, 36.7, -4.4, 38, -1.1, 39.6, 2.7, 28.1, -15.4, 43.3, -2.9, 38.3, -0.5, 37.9, -4.8, 41.7, -4.7, 42.2, -8.7, 43.5, -5.7, 43.4, -8.4, 37.2, -3.6, 43.3, -2, 42.8, -1.6, 43.5, -3.8, 41, -5.7],
+    MX: [19.4, -99.1, 20.7, -103.3, 25.7, -100.3, 19, -98.2, 21, -89.6, 20.6, -100.4], CO: [4.7, -74.1, 6.2, -75.6, 3.4, -76.5, 11, -74.8], PE: [-12, -77], CL: [-33.4, -70.7],
+    AR: [-34.6, -58.4, -31.4, -64.2, -32.9, -60.7, -32.9, -68.8, -34.9, -58, -38, -57.6, -26.8, -65.2], UY: [-34.9, -56.2], EC: [-0.2, -78.5], VE: [10.5, -66.9], CU: [23.1, -82.4], PY: [-25.3, -57.6],
+    CR: [9.9, -84.1], GT: [14.6, -90.5], BO: [-16.5, -68.1], DO: [18.5, -69.9], BR: [-23.6, -46.6, -22.9, -43.2, -19.9, -43.9, -13, -38.5, -3.7, -38.5, -8, -34.9, -30, -51.2, -25.4, -49.3, -3.1, -60],
+    PT: [38.7, -9.1, 41.1, -8.6]
+  };
+  function nearestCity(ll) {
+    let best = '', d = Infinity;
+    for (const cc of Object.keys(CITIES)) CITIES[cc].split(' ').forEach((id, i) => {
+      const y = AT[cc][i * 2] - ll[0], x = (AT[cc][i * 2 + 1] - ll[1]) * Math.cos(ll[0] * Math.PI / 180), k = x * x + y * y;
+      if (k < d) { d = k; best = id; }
+    });
+    return best;
+  }
   const ZONES = {
     'Europe/Madrid': 'ES', 'Atlantic/Canary': 'ES', 'Africa/Ceuta': 'ES', 'America/Bogota': 'CO', 'America/Lima': 'PE',
     'America/Santiago': 'CL', 'America/Punta_Arenas': 'CL', 'America/Montevideo': 'UY', 'America/Guayaquil': 'EC',
@@ -114,6 +130,7 @@
     s.i++;
     const e = { c: s.c, b: s.b, s: s.s, i: s.i, n: s.n, l: s.l, t: Math.round(now / 1000), z: 0, a: alts || [] };
     if (s.hx > 0) e.hx = s.hx;
+    if (s.hp) { e.hp = s.hp; delete s.hp; }   // the houses that somebody won for the player (ask.js): [[house, face], ...]
     s.L.push(e);
     if (s.L.length > KEEP) s.L.splice(0, s.L.length - KEEP);
     s.n = need(s.i); s.k = Math.min(s.n, s.x || 0); s.x = Math.max(0, (s.x || 0) - s.k);
@@ -390,10 +407,12 @@
   const few = (b, n) => crc(b.col + n) % 11 === 0;
   const none = () => false;
   for (const [f, k] of [[dim, 'dim'], [bright, 'bright'], [few, 'few'], [none, 'none']]) SHINE.set(f, k);
-  function lights(hour, whole) {
-    if (hour === undefined) return whole ? bright : dim;
-    if (hour >= 19) return bright;
-    return hour < 7 ? few : none;
+  // merry: the season of lights (street-fiesta.js): earlier, and more of them while people sleep
+  function lights(hour, whole, merry) {
+    if (hour === undefined) return whole || merry ? bright : dim;
+    if (hour >= (merry ? 17 : 19)) return bright;
+    if (hour >= 7) return none;
+    return merry ? dim : few;
   }
   // the curtains and the warm light of the floors the player has furnished (rooms.js): this phone's own blocks only
   function rooms(g, v, i, o) {
@@ -418,20 +437,25 @@
   const LAYERS = [
     ['slab', slab],
     ['plots', (g, v, o) => v.bs.forEach((b, i) => { if (i >= o.up) plot(g, b); })],
-    ['houses', (g, v, o) => v.bs.forEach((b, i) => { if (i < o.up) { house(g, b, v, lights(o.hour, o.whole), { i, e: o.e }); rooms(g, v, i, o); roof(g, v, i, o); } })],
+    ['houses', (g, v, o) => v.bs.forEach((b, i) => { if (i < o.up) { house(g, b, v, lights(o.hour, o.whole, RULES.merry && RULES.merry(o)), { i, e: o.e }); rooms(g, v, i, o); roof(g, v, i, o); } })],
     ['shops', null],        // the shops on the ground floor
+    ['local', null],        // the shut door of the second story, and what it becomes (story-shop.js)
     ['neighbours', null],   // the people at the windows
+    ['hands', null],        // two hands at the door of a house that somebody won for the player (ask.js)
+    ['lives', null],        // those who were born here, at theirs; a chair, a tree (life.js)
     ['flowers', null],      // left by other players (street-visit.js)
-    ['story', null],        // the postbox of the story (story.js), on the pavement
+    ['mail', null],         // the mailbox on the pavement (mail.js)
     ['flag', (g, v, o) => { if (o.whole) flag(g, v, o.e); }],
     ['fiesta', null]        // lights, bunting and the memories of past fiestas (street-fiesta.js)
   ];
   // the block with its first `up` buildings standing; whole = finished: every house with its lights, and the flag
-  // how (street-picture.js, a picture that somebody keeps): 'plain' = without today's fiesta; 'still' = without its clock, which would stop
+  // how (street-picture.js, a picture that somebody keeps): 'plain' = without today's fiesta; 'still' = without its clock, which would stop;
+  // or { plain, still, k: how many px of the screen one unit of v is, years: the memories say their year (the street page) }
   function paint(g, v, up, whole, e, hour, how) {
-    const o = { up, whole: !!whole, e: e || null, hour, plain: how === 'plain', still: how === 'still' };
+    const o = { up, whole: !!whole, e: e || null, hour, plain: how === 'plain' || (how && how.plain) || false, still: how === 'still' || !!(how && how.still), k: (how && how.k) || 1, years: !!(how && how.years) };
     const guest = !!e && (e.who !== undefined || !!e.out);   // a block of two or another player's: my memories of the fiestas are not on it
-    for (const l of LAYERS) if (l[1] && !(guest && (l[0] === 'fiesta' || l[0] === 'neighbours'))) l[1](g, v, o);
+    o.guest = guest;                                            // (its lights of the season are, all the same)
+    for (const l of LAYERS) if (l[1] && !(guest && l[0] === 'neighbours')) l[1](g, v, o);
   }
   // one new thing at a time on a result, the first of these that has something; the others wait for the next result
   // the fiesta before the shops: it ends with the day, their question waits for as long as it has to
@@ -447,7 +471,7 @@
     return s.b >= 0 && (s.s || home) && s.k > 0 && n > 0 ? { street: home ? '' : s.s, left: n, of: s.n } : null;
   }
 
-  const RULES = { LAYERS, TURNS, turn, midOf, lights, left, need, countryOf, cityFor, nextCity, fresh, win, extra, close, shapes, candidates, cleanStreet, streetsOf, nameOf, view, paint, HOME, near, CITIES, TWO, NEED, NEED_MAX, WELCOME, SHARE, areaOf, house, walls, deep, hull };
+  const RULES = { LAYERS, TURNS, turn, midOf, lights, left, need, countryOf, cityFor, nextCity, fresh, win, extra, close, shapes, candidates, cleanStreet, streetsOf, nameOf, view, paint, HOME, near, nearestCity, AT, CITIES, TWO, NEED, NEED_MAX, WELCOME, SHARE, KEEP, areaOf, house, walls, deep, hull };
   if (typeof module !== 'undefined' && module.exports) { module.exports = RULES; return; }
 
   // ================ the page ================
@@ -578,11 +602,11 @@
     return loads[id];
   }
   // who holds what there: this phone's city save and, with a connection, the server's map (3 s at most: offline never waits)
-  function board(id) {
+  function board(id, most) {
     if (HOME.test(id)) { const a = homes().a[id] || {}; return Promise.resolve({ taken: new Set(), from: a.b >= 0 ? [a.b] : [] }); }   // nobody else builds there, and nobody is told
     const sv = read('tz_city2') || {}, W = ((sv.world || {}).maps || {})[id] || {}, own = (sv.own || {})[id] || {}, home = ((sv.meta || {}).hm || {})[id];
     const mine = Object.keys(own).filter((i) => own[i] && own[i].on).map(Number), ask = B() && B().call ? B().call('GET', '/v1/city/map', { city: id }) : Promise.reject(new Error('offline'));
-    return Promise.race([ask, after(3000).then(() => null)]).catch(() => null).then((j) => {
+    return Promise.race([ask, after(most || 3000).then(() => null)]).catch(() => null).then((j) => {
       const owners = (j && j.owners) || W.owners || {}, held = Object.keys(owners).map(Number);
       return { taken: new Set([...held, ...mine]), from: home !== undefined && mine.includes(home) ? [home] : mine };
     });
@@ -610,7 +634,7 @@
     const s = state();
     return Promise.all([cityData(id), board(id)]).then(([d, b]) => {
       if (s.b >= 0 && s.c === id) return d;
-      const q = query(s, id, d, b), l = candidates(d.C, q), start = HOME.test(id) ? b.from[0] : -1;
+      const q = query(s, id, d, b), l = candidates(d.C, q), start = HOME.test(id) ? b.from[0] : came(s, id, l, d);
       if (start >= 0 && l.includes(start)) l.unshift(...l.splice(l.indexOf(start), 1));   // the block the player pointed at is the first
       if (l.length) { place(s, id, l[0], d); s.a = l.slice(1, 6); return d; }
       if (HOME.test(id)) { homeFull(id); return site(home0(), tried); }   // every block there is built: on in the public city
@@ -618,6 +642,53 @@
       if (!next) { s.full = today(); save(); throw new Error('no free block'); }
       return site(next, [...tried, id]);
     });
+  }
+  // 1.9.0 L9 I2 (owed.js): places in the public city, then in the next ones of its country, for whole blocks of sizes[i] houses, each beside the
+  // one before. NOTHING IS WRITTEN, and the server's map is waited for `ms` at most -> Promise<[{ e: { c, b, s, n, a }, g: its shapes }]>, all of them or a rejection
+  function lots(sizes, ms) {
+    const s = state(), t = { ...s, L: [...s.L], no: [...(s.no || [])] }, pub = (c) => (c && !HOME.test(c) ? c : ''), got = [], tried = [];
+    const lay = (id) => Promise.all([cityData(id), board(id, ms)]).then(([d, b]) => {
+      while (got.length < sizes.length) {
+        t.n = sizes[got.length];
+        const l = candidates(d.C, query(t, id, d, b));
+        if (!l.length) break;
+        const g = shapes(d.C, l[0], t.n);
+        if (!g) { t.no.push([id, l[0]]); continue; }
+        place(t, id, l[0], d);
+        const e = { c: id, b: l[0], s: t.s, n: t.n, a: l.slice(1, 6) };
+        t.L.push(e); got.push({ e, g });
+      }
+      if (got.length === sizes.length) return got;
+      tried.push(id);
+      const next = tried.length < 6 ? nextCity(id, tried, country0()) : '';
+      if (!next) throw new Error('no free block');
+      return lay(next);
+    });
+    return lay(pub(s.c) || pub(s.h) || home0()).then(() => {
+      const mine = new Set(got.map((x) => x.e.c + ' ' + x.e.b));
+      for (const x of got) x.e.a = x.e.a.filter((b) => !mine.has(x.e.c + ' ' + b));   // if somebody has one of them already it never goes where another of these stands
+      return got;
+    });
+  }
+  // the shapes of a finished block, kept on this phone; the last one's are what Inicio shows
+  function hold(e, g) {
+    const s = state();
+    remember(e, g);
+    if (s.L[s.L.length - 1] === e) { shapesKept().last = { c: e.c, b: e.b, s: e.s, g }; write(GEO, geo); }
+  }
+  // the block in work starts there: x = one of lots()
+  function begin(x) {
+    const s = state();
+    s.c = x.e.c; s.b = x.e.b; s.s = x.e.s; s.a = x.e.a; s.h = '';
+    shapesKept().cur = { c: s.c, b: s.b, n: s.n, g: x.g };
+    write(GEO, geo);
+  }
+  // installed from the page of a street (plaque.js): s.f0 = [city, block]: that block, or another free one of the same street
+  function came(s, id, l, d) {
+    const f = s.f0;
+    if (!Array.isArray(f) || f[0] !== id) return -1;
+    delete s.f0;
+    return l.includes(f[1]) ? f[1] : l.find((k) => d.names[k] && d.names[k] === d.names[f[1]]) ?? -1;
   }
   function homeFull(id) { const h = homes(); if (h.now === id) h.now = ''; if (h.a[id]) h.a[id].full = 1; write(HKEY, h); }
   let busy = null;
@@ -745,7 +816,7 @@
       if (s.L[s.L.length - 1] === e) { shapesKept().last = { c: e.c, b: e.b, s: e.s, g: shapes(d.C, e.b, e.n) }; write(GEO, geo); }
       save();
       const say = root.Teselo && root.Teselo.shell && root.Teselo.shell.toast;
-      if (say && was && e.s) say(T('Otro jugador ganó antes la manzana de ' + was + '. La tuya está ahora en ' + e.s, 'Another player won the block on ' + was + ' first. Yours is now on ' + e.s, 'Outro jogador ganhou antes o quarteirão da ' + was + '. O seu agora fica na ' + e.s));
+      if (say && was && e.s && !e.ow) say(T('Otro jugador ganó antes la manzana de ' + was + '. La tuya está ahora en ' + e.s, 'Another player won the block on ' + was + ' first. Yours is now on ' + e.s, 'Outro jogador ganhou antes o quarteirão da ' + was + '. O seu agora fica na ' + e.s));
     }).catch((x) => oops('moved', x));
   }
 
@@ -1189,8 +1260,15 @@
     if (on()) state();                     // a player from before 1.9.0 is known as one from the first start
     return true;
   }
-  root.TzStreet = { extra: extraNow, raise, drop, dust, onWin, before, home, city, expects, due, takes, saw, close3, stage, rehome, cityName, topCities, findCity, makeTown, add, repaint, rules: RULES, state, ready, save, on, home0, country: country0, T, still, el, canvas, cue, speaking,
-    left: () => (on() ? left(state()) : null), plain: PLAIN, block, blockHere, lookOf, data: cityData, stands, plots: () => curGeo(state()), sig: (id) => { try { return parts[id] && parts[id].sig ? String(parts[id].sig()) : ''; } catch (e) { return ''; } }, looks: () => each('sig').join('|'), missing, dayOn, clock, hour: hourNow,
+  // the city of the map where the player's street is; at home, the nearest one. '' = no street yet (mundo/first.js: nobody is asked what this says)
+  function cityHere() {
+    const s = state();
+    if (!s.c || !HOME.test(s.c)) return s.c || '';
+    const h = homes().a[s.c];
+    return h && Array.isArray(h.sq) && h.sq.length === 2 ? nearestCity(h.sq) : cityFor(country0());
+  }
+  root.TzStreet = { cityHere, extra: extraNow, raise, drop, dust, onWin, before, home, city, expects, due, takes, saw, close3, stage, rehome, cityName, topCities, findCity, makeTown, add, repaint, rules: RULES, state, ready, save, on, home0, country: country0, T, still, el, canvas, cue, speaking,
+    left: () => (on() ? left(state()) : null), plain: PLAIN, block, blockHere, lots, hold, begin, finish, lookOf, data: cityData, stands, plots: () => curGeo(state()), sig: (id) => { try { return parts[id] && parts[id].sig ? String(parts[id].sig()) : ''; } catch (e) { return ''; } }, looks: () => each('sig').join('|'), missing, dayOn, clock, hour: hourNow,
     homeAsk, homeNow, homeName, homes, homeWrite: (h) => write(HKEY, h), homeGo, homeAgain, homeForget, homeData };
   setTimeout(() => { if (!wire()) root.addEventListener('load', wire, { once: true }); }, 0);
 })(typeof window !== 'undefined' ? window : globalThis);

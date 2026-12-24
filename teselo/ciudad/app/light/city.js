@@ -13,9 +13,10 @@
   // ear clipping; p = open ring -> indices of its triangles, turning as the ring does
   /* a ring with several courtyards can get stuck half way: where three of its ways meet in one corner the data walks them in an order that crosses
      itself. Then once more: the ways of each such corner in their order round it, the cuts opened by a hair */
-  function tri(p) {
+  // keep: a corner in a straight line gets its flat triangle too: a closed solid needs it (game/table-worker.js)
+  function tri(p, keep) {
     const A = Math.abs(area2(p)) || 1, off = (l) => { let a = 0; for (let i = 0; i < l.length; i += 3) a += Math.abs(area2([p[l[i]], p[l[i + 1]], p[l[i + 2]]])); return Math.abs(a / A - 1); };
-    const l = earsOf(p), o = off(l);
+    const l = earsOf(p, keep), o = off(l);
     if (o < 0.01 || p.length < 8) return l;
     const sg = area2(p) > 0 ? 1 : -1, n = p.length, way = (a, b) => Math.atan2((p[b][1] - p[a][1]) * sg, p[b][0] - p[a][0]);
     let ix = p.map((q, i) => i);
@@ -32,10 +33,10 @@
       if (!p.some((w, j) => j !== i && same(w, q))) return q;
       const a = p[ix[(k + n - 1) % n]], c = p[ix[(k + 1) % n]], u = Math.hypot(q[0] - a[0], q[1] - a[1]) || 1, w = Math.hypot(c[0] - q[0], c[1] - q[1]) || 1;
       return [q[0] - ((q[1] - a[1]) / u + (c[1] - q[1]) / w) * sg * 0.01, q[1] + ((q[0] - a[0]) / u + (c[0] - q[0]) / w) * sg * 0.01];
-    }), m = earsOf(open).map((k) => ix[k]);
+    }), m = earsOf(open, keep).map((k) => ix[k]);
     return off(m) < o ? m : l;
   }
-  function earsOf(p) {
+  function earsOf(p, keep) {
     const n = p.length, l = [], out = [], sg = area2(p) > 0 ? 1 : -1, cr = (a, b, c) => ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) * sg;
     for (let i = 0; i < n; i++) l.push(i);
     let on = 0;                         // a hair over 0 once no other ear is left: a corner may lie on the ear's edge (both ways of the cut to a courtyard)
@@ -43,7 +44,7 @@
       let cut = false;
       for (let i = 0; i < l.length; i++) {
         const ia = l[(i + l.length - 1) % l.length], ib = l[i], ic = l[(i + 1) % l.length], a = p[ia], b = p[ib], c = p[ic], k = cr(a, b, c);
-        if (k <= 1e-9) { if (k > -1e-9) { l.splice(i, 1); cut = true; break; } continue; }
+        if (k <= 1e-9) { if (k > -1e-9) { if (keep) out.push(ia, ib, ic); l.splice(i, 1); cut = true; break; } continue; }
         if (l.some((j) => j !== ia && j !== ib && j !== ic && cr(a, b, p[j]) >= on && cr(b, c, p[j]) >= on && cr(c, a, p[j]) >= on && !same(p[j], a) && !same(p[j], b) && !same(p[j], c))) continue;
         out.push(ia, ib, ic); l.splice(i, 1); cut = true; break;
       }
@@ -158,9 +159,10 @@
       house(S, o, at, share);
       c.n = S.at - c.from; c.ln = S.lowAt - c.lf; c.h = Math.max(c.h, o.b.h * 2.3 + 6);
       for (const q of o.p) { c.x0 = Math.min(c.x0, q[0] - 1); c.x1 = Math.max(c.x1, q[0] + 1); c.y0 = Math.min(c.y0, q[1] - 1); c.y1 = Math.max(c.y1, q[1] + 1); }
-      if (i % 10 === 9) yield;
+      if (i % 3 === 2) yield;
     }
     for (const o of list) delete o.hull;
+    yield;
     return { ...S.done(), list, cells };
   }
   const edges = (o, p, joined) => p.map((q, i) => { if (joined[i]) return 0; const t = p[(i + 1) % p.length]; return o.hull && o.hull.length > 2 && toLine(o.hull, (q[0] + t[0]) / 2, (q[1] + t[1]) / 2) < 1.4 ? 2 : 1; });
@@ -532,5 +534,5 @@
       }
     }
   }
-  LT.city = { houses, ground, place, move, area: area2, F, ringOf, CELL, shape };
+  LT.city = { houses, ground, place, move, area: area2, tri, F, ringOf, CELL, shape };
 })();

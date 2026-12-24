@@ -238,6 +238,7 @@
     return Math.asin(Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(H)) / RAD;
   }
   L.sun = sunElev;
+  L.where = where;
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
   const smooth = (v) => { v = clamp01(v); return v * v * (3 - 2 * v); };
 
@@ -299,8 +300,8 @@
   L.retheme = () => { TH.key = ''; theme(Date.now()); kick(); };
   /* the player's blocks are painted per building (b.c, the trencadís colour, set by core at load): keep the day colour in
      b.c0 and write the hour's into b.c, once per theme change (a few times an hour at most) */
-  function retint() {
-    const C = M.C;
+  function retint(C1) {
+    const C = C1 || M.C;
     if (!C || !C.B) return;
     for (const b of C.B) {
       if (!b.c) continue;
@@ -405,6 +406,15 @@
     for (let i = 0; i < NK; i++) blockInfo(C, i);
     retint();
     return true;
+  }
+  // the same before the city is M.C, a little at each step (core.js cityTurns)
+  function* cityTurns(C) {
+    if (!C || !C.K) return;
+    C0 = null; NK = C.K.length;
+    alloc(NK);
+    for (let i = 0; i < C.K.length; i++) { blockInfo(C, i); if (i % 12 === 11) yield; }
+    retint(C);
+    C0 = C;
   }
   function kOf(d) {
     if (!d) return null;
@@ -587,6 +597,7 @@
   const KIND_OF = { kind: new Uint8Array(0), col: [] };
   L.owners = () => KIND_OF;
   L.heights = () => kH;
+  L.cityTurns = cityTurns;
   L.hullOf = (i) => { prepCity(); return hulls[i] || []; };
   function keepHookLast() {
     const H = M.styleHooks;
@@ -668,14 +679,17 @@
     for (let j = 0; j < s.length - 1; j++) area += s[j][0] * s[j + 1][1] - s[j + 1][0] * s[j][1];
     return area > 0 ? 1 : -1;
   }
-  /* the holidays (12 Dec - 6 Jan): strings of coloured bulbs along the player's roofs once the windows light up.
-     Still (no twinkle: nothing redraws for it); one path per colour per building */
-  const XMAS = ['#ff5a4e', '#ffd257', '#6fdc7e', '#7fc8ff', '#fff4d6'];
+  /* the season of lights (1 Dec - 6 Jan, the same one as the player's street: game/fiestas.js season, HQ city.street.season): strings
+     of coloured bulbs along the player's roofs once the windows light up. Still (no twinkle: nothing redraws for it); one path per
+     colour per building */
+  const XMAS = ['#ff5a4e', '#ffd257', '#6fdc7e', '#7fc8ff', '#fff4d6'];   // (fiestas.js BULBS: that file comes after this one)
   function holidays() {
-    const d = new Date(), m = d.getMonth(), day = d.getDate();
-    return (m === 11 && day >= 12) || (m === 0 && day <= 6);
+    try { if (M.B && M.B.cfg && M.B.cfg('city.street.season', true) === false) return false; } catch (e) { M.report('look:season', e); }   // no config: as shipped
+    const FI = window.TzFiestas, cc = (FI && M.sv && FI.CITY_CC[M.sv.city]) || M.cc || 'ES';
+    return !!FI && FI.season(FI.localDay(cc, Date.now()), cc) !== '';
   }
-  let xmasOn = holidays();
+  M.season = holidays;                                           // light/engine.js
+  let xmasOn = false;                                            // known when a city opens, and again each minute
   function bulbs(g, t, sg) {
     const z = (M.cam && M.cam.z) || 1, step = Math.max(6, 7 * Math.sqrt(z)), r = Math.min(2.6, 1.25 + 0.35 * z);
     const ga = g.globalAlpha;
@@ -774,7 +788,7 @@
   let bandTop = 120, bandBot = 1e6;
   L.bandTop = () => bandTop;   // the y under the top HUD column (plate, message, news, league): canvas markers stay below it
   // may a canvas marker stand at x, y? never under the rail, the top column or the chips and buttons at the bottom
-  L.clear = (x, y) => x >= 8 && x <= M.W - 82 && y >= bandTop && y <= Math.min(bandBot, M.H - 158);
+  L.clear = (x, y) => x >= 16 && x <= M.W - 92 && y >= bandTop && y <= Math.min(bandBot, M.H - 158);
   function measureBand() {
     // offsetTop, not the painted place: the bars may be sliding in at this moment
     bandBot = 1e6;
@@ -883,6 +897,16 @@
       },
       more: () => busy,
     };
+  };
+  // whose flag or face is under a finger -> its block, or null: a flag stands high over its roof, and under the finger there is another block or none
+  L.flagAt = (X, Y) => {
+    const boss = JR.on && M.duel && M.duel.jefe ? M.duel.jefe() : null;
+    if (boss && Math.abs(X - JR.x) < 30 && Y > JR.y - 58 && Y < JR.y + 18) return boss;
+    for (const [i, f] of fShown) {
+      const k = M.C && M.C.K[i], x0 = f.left ? f.x - 1 - f.fw - 6 : f.x - 6;
+      if (f.on && f.a > 0.5 && k && k.pc && X > x0 && X < x0 + f.fw + 13 && Y > f.top - 14 && Y < f.top + f.fh + 10) return k;
+    }
+    return null;
   };
   // is a flag standing in this box? (the last frame's flags: S3's district counts keep out of them)
   L.flagIn = (x0, y0, x1, y1) => overlaps(x0 - 6, y0 - 6, x1 + 6, y1 + 6, lastGot);
@@ -1386,10 +1410,9 @@
     const top = document.getElementById('top'), id = (M.sv && M.sv.city) || cityId;
     if (!top || !id || id === emblemFor) return;
     emblemFor = id;
-    // a long word gets smaller letters: a name is never broken inside a word
-    const long = Math.max(...String(M.cities && M.cities.name ? M.cities.name(id) : '').split(/[\s-]+/).map((w) => w.length));
-    top.classList.toggle('mu-two', String(M.cities && M.cities.name ? M.cities.name(id) : '').length > 12);
-    top.style.setProperty('--mu-top-k', Math.max(0.56, Math.min(1, Math.min(120, (M.W || innerWidth) - (innerWidth <= 340 ? 262 : 280)) / (long * 9.8))).toFixed(2));
+    const long = Math.max(1, String(M.cities && M.cities.name ? M.cities.name(id) : '').length);
+    // one line between «Inicio» and the coins (skin190.css .mu-top)
+    top.style.setProperty('--mu-top-k', Math.max(0.7, Math.min(1, ((M.W || innerWidth) - ((M.W || innerWidth) < 390 ? 240 : 280)) / (long * 10.4))).toFixed(2));
     const url = emblemSrc(id), im = new Image();
     // the plate keeps its room for the picture. A town's comes a moment later: the old one fades meanwhile (never beside the new
     // name); one of our own cities has it at once (core.js plate)
@@ -1438,13 +1461,13 @@
   // the emblem from the middle of the screen into the plate's left end (where ::before draws it)
   function introFly(box, im) {
     const top = document.getElementById('top'), a = im.getBoundingClientRect();
-    const r = top && top.classList.contains('mu-emb') ? top.getBoundingClientRect() : null;
-    if (!r || !a.width) {
+    const r = top && top.classList.contains('mu-emb') ? top.getBoundingClientRect() : null, ew = top ? Number.parseFloat(getComputedStyle(top, '::before').width) || 0 : 0;
+    if (!r || !a.width || !ew) {   // no room for the emblem on a narrow phone: the name alone
       box.remove();
       if (top) top.classList.remove('mu-emb-wait');
       return;
     }
-    const tx = r.left + 35 - (a.left + a.width / 2), ty = r.top + r.height / 2 - 4 - (a.top + a.height / 2), sc = 70 / a.width;
+    const tx = r.left + ew / 2 - (a.left + a.width / 2), ty = r.top + r.height / 2 - (a.top + a.height / 2), sc = ew / a.width;
     const an = im.animate([{ transform: 'none' }, { transform: 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ')' }], { duration: 560, easing: 'cubic-bezier(.5,0,.25,1)', fill: 'forwards' });
     window.TzEnds.after(an, () => { top.classList.remove('mu-emb-wait'); box.remove(); }, 'emblem');
   }
@@ -1521,6 +1544,7 @@
     e.textContent = n > 0 ? String(Math.min(99, n)) : '';
   }
   function waitNums() {
+    if (calm()) { if (rail) foldAll(); return; }
     const bell = btns.bell && btns.bell.querySelector('.wo-n'), wait = { bell: Number(bell && bell.textContent) || 0, team: Number(counts.team) || 0 };
     let sum = 0;
     for (const n of Object.keys(wait)) {
@@ -1530,8 +1554,22 @@
     }
     plainNum('more', sum);
   }
+  // 1.8.C (CITY-HOME.md): on the map only the news, when there are any, and «Más», one sheet with everything else
+  const calm = () => !!(M.first && M.first.calm && M.first.calm());
+  const full = () => { const r = btns.rent; return !!r && r.classList.contains('me-full') && !r.classList.contains('me-off'); };
+  function foldAll() {
+    const all = Object.keys(btns).filter((n) => n !== 'more' && isOn(n)), bell = btns.bell && btns.bell.querySelector('.wo-n'), news = !!bell && (Number.parseInt(bell.textContent, 10) || 0) > 0;
+    inMore = all;
+    for (const n of Object.keys(btns)) btns[n].classList.toggle('v151-in', n !== 'more' && !(n === 'bell' && news && all.includes('bell')));
+    if (all.length && !btns.more) L.btn({ ...MORE, own: 1 });
+    if (btns.more) btns.more.classList.toggle('v151-in', !all.length);
+    const got = all.some((n) => COLLECT.has(n) && btns[n].classList.contains('mu-has')) || (all.includes('rent') && full());
+    plainNum('bell', news ? Number.parseInt(bell.textContent, 10) : 0);
+    if (btns.more) { btns.more.classList.toggle('mu-has', got); btns.more.classList.toggle('mu-dot', got); btns.more.classList.remove('v151-num'); }
+  }
   function railFold() {
     if (!rail) return;
+    if (calm()) { foldKey = ''; foldAll(); return; }
     foldParts();
     waitNums();
   }
@@ -1552,7 +1590,35 @@
     const v = (own && own.textContent) || (n && n.textContent) || (counts[name] > 0 ? '+' + counts[name] : '');
     return /\d/.test(v) ? v : '';
   }
+  // what each one is for, in a line. `sel` = a box of the map that has its place in the sheet now (the rules of the day, the event)
+  const LINE = { robot: ['Defiende tus manzanas', 'Defends your blocks', 'Defende seus quarteirões'], missions: ['Tres cada día', 'Three a day', 'Três por dia'], pass: ['Premios por jugar', 'Prizes for playing', 'Prêmios por jogar'],
+    album: ['Los edificios que has ganado', 'The buildings you have won', 'Os prédios que você ganhou'], season: ['Quién tiene más ciudad', 'Who holds the most', 'Quem tem mais cidade'], team: ['Jugar con amigos', 'Play with friends', 'Jogar com amigos'],
+    bell: ['Qué ha pasado', 'What has happened', 'O que aconteceu'], shop: ['Tejados, caras y mejoras', 'Roofs, faces and upgrades', 'Telhados, rostos e melhorias'], giant: ['Una calle que anda', 'A street that walks', 'Uma rua que anda'],
+    rent: ['Lo que pagan tus manzanas', 'What your blocks pay', 'O que seus quarteirões pagam'], rules: ['Cambian cada día', 'They change every day', 'Mudam todo dia'], event: ['Dura unos días', 'It lasts a few days', 'Dura alguns dias'] };
+  const BOXES = { rules: ['#rules', 'Reglas de hoy', 'Today\'s rules', 'Regras de hoje'], event: ['.mo-ev', 'Evento', 'Event', 'Evento'] };
+  function allSheet() {
+    M.first.count('more');
+    const esc = M.esc, names = inMore.filter((n) => n !== 'rent' || !btns.rent.classList.contains('me-off')).sort((a, b) => (ORDER[a] || 9) - (ORDER[b] || 9)), boxes = Object.keys(BOXES).filter((n) => { const e = isOn(n) && document.querySelector(BOXES[n][0]); return !!e && !e.hidden && e.childElementCount > 0; });
+    const row = (n, pic, word, num, got) => '<button type="button" class="v151-tile ft-tile" data-rail="' + n + '"><img src="' + pic + '" alt="" draggable="false"><span>' + esc(word) + (num ? '<em>' + esc(num) + '</em>' : '') + '<small>' + (LINE[n] ? T(...LINE[n]) : '') + '</small></span>' + (got ? '<i class="ft-dot"></i>' : '') + '</button>';
+    const mine = names.map((n) => {
+      const b = btns[n], w = b.querySelector('.mu-rb-w'), im = b.querySelector('img.mu-rb-art');
+      return row(n, (im && im.getAttribute('src')) || (n === 'giant' && M.giant && M.giant.pic) || artUrl(ART_OF[n] || 'city/flag'), WORD[n] ? T(...WORD[n]) : (w && w.textContent) || b.getAttribute('aria-label') || '', tileNum(n), (COLLECT.has(n) && b.classList.contains('mu-has')) || (n === 'rent' && full()));
+    });
+    const rest = boxes.map((n) => { const im = document.querySelector(BOXES[n][0] + ' img'); return row(n, (im && im.getAttribute('src')) || artUrl('city/gift'), T(...BOXES[n].slice(1)), '', false); });
+    const d = M.sheet('<h2>' + T('Más', 'More', 'Mais') + '</h2><div class="v151-tiles ft-tiles">' + mine.concat(rest).join('') + '</div>', [], { cls: 'v151-moresheet' });
+    if (!d) return;
+    for (const b of d.querySelectorAll('.ft-tile')) {
+      b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (M.sfx) M.sfx('tap');
+        M.closeSheet();
+        const n = b.dataset.rail, to = BOXES[n] ? document.querySelector(BOXES[n][0]) : btns[n];
+        if (to) to.click();
+      });
+    }
+  }
   function moreSheet() {
+    if (calm()) { allSheet(); return; }
     const esc = M.esc, names = [...inMore].sort((a, b) => (ORDER[a] || 9) - (ORDER[b] || 9));
     const tile = (n) => {
       const w = btns[n].querySelector('.mu-rb-w');
@@ -1611,7 +1677,7 @@
   // «Jugar»: a white disc with the green triangle before core's word (core rewrites the text on each hud(): re-dressed)
   function dressGo() {
     const go = document.getElementById('go');
-    if (!go) return;
+    if (!go || document.body.classList.contains('ft-lv')) return;   // «Nivel 24»: first.js foot()
     let ic = go.querySelector('.mu-go-ic');
     if (!ic) ic = el('i', 'mu-go-ic', ICON.play);
     if (go.firstChild !== ic) go.insertBefore(ic, go.firstChild);
@@ -1914,7 +1980,7 @@
     M.on('boot', () => {
       mountHud(); keepHookLast();
     });
-    M.on('city:loaded', (d) => { cityId = (d && d.id) || cityId; C0 = null; prepCity(); TH.key = ''; theme(Date.now()); emblem(); intro((M.sv && M.sv.city) || cityId); wxLayer(); if (!WX.forced) { WX.at = 0; wxApply(''); wxFetch(); } kick(); });
+    M.on('city:loaded', (d) => { cityId = (d && d.id) || cityId; xmasOn = holidays(); prepCity(); TH.key = ''; theme(Date.now()); emblem(); intro((M.sv && M.sv.city) || cityId); wxLayer(); if (!WX.forced) { WX.at = 0; wxApply(''); wxFetch(); } kick(); });
     M.on('block:won', (d) => { const k = kOf(d); if (k && k.i < NK) kWon[k.i] = 1; });
     M.on('block:lost', (d) => { const k = kOf(d); if (k && k.i < NK) puff(k.i); });
     M.on('tick:minute', () => { if (theme(Date.now())) kick(); });

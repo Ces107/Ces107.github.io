@@ -141,23 +141,25 @@
   }
   // ---------------- the words on the sign ----------------
   const LETTERS_MOST = 14, LEAST_PX = 7;
-  const ROUND = '"GK Fredoka", system-ui, sans-serif';
-  // the letters: f the font, up = capitals, k = how large beside the others, gap between letters. deep: a hard shadow; edge: a dark line round them; slant
+  // three fonts travel with the game, so a sign is the same on every phone (sign-fonts.css: Oleo Script, Abril Fatface). The phone's own come after
+  // them, for the writings those three do not have (Arabic, Cyrillic, faces)
+  const REST = ', system-ui, sans-serif', ROUND = '"GK Fredoka"' + REST, BRUSH = '"GK Oleo"' + REST, FAT = '"GK Abril"' + REST;
+  // the letters: f the font, up = capitals, k = how large beside the others, gap between letters. deep: a hard shadow; edge, glow: a line round them, thin or thick; line: under them
   const LETTERS = [
+    { f: BRUSH, w: 400, k: 1.12, deep: 1 },
+    { f: FAT, w: 400, k: 1.02, line: 1 },
     { f: ROUND, w: 400, k: 1, edge: 1 },
-    { f: '"Noto Serif", Georgia, serif', w: 700, k: 0.94, up: 1, deep: 1 },
-    { f: '"Dancing Script", "Segoe Script", cursive', w: 700, k: 1.2 },
-    { f: '"sans-serif-condensed", "Roboto Condensed", "Arial Narrow", sans-serif', w: 700, k: 1.04, up: 1, gap: 0.07 },
-    { f: '"Noto Serif", Georgia, serif', w: 700, k: 1, slant: 1, line: 1 },
-    { f: ROUND, w: 400, k: 0.94, up: 1, glow: 1 }
+    { f: FAT, w: 400, k: 0.9, up: 1, gap: 0.05, deep: 1 },
+    { f: BRUSH, w: 400, k: 1.1, glow: 1 },
+    { f: ROUND, w: 400, k: 0.9, up: 1, gap: 0.05 }
   ];
-  // the board, its letters, its frame
-  const BOARDS = [['#fff3d4', '#5a2a12', '#c97f1e'], ['#1d6a4b', '#fff6d8', '#e0b957'], ['#b4262f', '#fff6e2', '#f3c24a'], ['#1e4f95', '#ffffff', '#9cc8f2'], ['#2b2622', '#ffdb70', '#b08a47'], ['#ffc933', '#3c2209', '#a8690f']];
+  // the board, its letters, its frame, the shadow of the letters
+  const BOARDS = [['#fff3d4', '#5a2a12', '#c97f1e', '#e9b35c'], ['#1d6a4b', '#fff6d8', '#e0b957', '#0c3b29'], ['#b4262f', '#fff6e2', '#f3c24a', '#651018'], ['#1e4f95', '#ffffff', '#9cc8f2', '#0d2a57'], ['#2b2622', '#ffdb70', '#b08a47', '#8a4b16'], ['#ffc933', '#3c2209', '#a8690f', '#e2932a']];
   const cut = root.Intl && root.Intl.Segmenter ? new root.Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
   const lettersOf = (t) => (cut ? Array.from(cut.segment(t), (x) => x.segment) : Array.from(t));
   // no line breaks, nothing that turns the direction of the text round; `typing`: the space just written at its end stays
   function clean(text, typing) {
-    const t = String(text === undefined || text === null ? '' : text).slice(0, 200).replace(/[\p{Cc}\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/gu, ' ').replace(/\s+/g, ' ').replace(/^ /, '');
+    const t = String(text === undefined || text === null ? '' : text).slice(0, 200).replace(/[\p{Cc}\u00ad\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/gu, ' ').replace(/\s+/g, ' ').replace(/^ /, '');
     const l = lettersOf(t).slice(0, LETTERS_MOST).map((x) => (x.length > 16 ? Array.from(x)[0] : x)).join('');
     return typing ? l : l.trim();
   }
@@ -170,10 +172,24 @@
   let signsOn = () => true;   // HQ city.street.signs.on (shop-sign.js)
   const words = (e, i) => (e && e.sg && typeof e.sg === 'object' && (e.d || {})[i] && e.who === undefined && !e.out && signsOn() ? read(e.sg[i]) : null);
 
+  // the fonts are read the first time a sign is painted (a canvas does not wait for them), and then whoever asked with waiting(fn) paints again
+  const late = [];
+  let come = 0;   // 0 not asked, 1 on their way, 2 here (or not coming: the phone's own then)
+  function fonts() {
+    const F = root.document && root.document.fonts;
+    if (!F || !F.load) return true;
+    if (!come) {
+      come = 1;
+      const end = () => { if (come === 2) return; come = 2; fitted.clear(); for (const f of late) f(); };
+      Promise.all([ROUND, BRUSH, FAT].map((f) => F.load('400 40px ' + f, 'Aañ'))).then(end, end);
+      setTimeout(end, 6000);
+    }
+    return come === 2;
+  }
   let ruler = null;
   const fitted = new Map();   // what has been measured: the words, their letters and the room -> lines and size
   const fontOf = (L, px) => (L.slant ? 'italic ' : '') + L.w + ' ' + px + 'px ' + L.f;
-  const spaced = (g, L, px) => { if (L.gap && 'letterSpacing' in g) g.letterSpacing = (L.gap * px).toFixed(2) + 'px'; };
+  const spaced = (g, L, px) => { if ('letterSpacing' in g) g.letterSpacing = ((L.gap || 0) * px).toFixed(2) + 'px'; };   // always: the ruler keeps the last one
   // one line, or two at a space where that makes the letters clearly larger -> { lines: [[text, width at 100 px]], size }
   function fit(name, w, h) {
     const key = [name.f, name.t, (w / h).toFixed(2)].join('|'), had = fitted.get(key);
@@ -188,7 +204,7 @@
       const l = [t.slice(0, i), t.slice(i + 1)].map((x) => [x, wide(x)]), n = size(l);
       if (n > best.size * (best.lines.length > 1 ? 1 : 1.18)) best = { lines: l, size: n };
     }
-    if (root.document.fonts && root.document.fonts.status !== 'loaded') return best;   // the game's own letters are still on their way: measured again
+    if (!fonts()) return best;                                  // the letters are still on their way: measured again
     fitted.set(key, { lines: best.lines, k: best.size / h });
     if (fitted.size > 80) fitted.delete(fitted.keys().next().value);
     return best;
@@ -203,7 +219,7 @@
     g.beginPath(); g.moveTo(x + q, y); g.arcTo(x + w, y, x + w, y + h, q); g.arcTo(x + w, y + h, x, y + h, q); g.arcTo(x, y + h, x, y, q); g.arcTo(x, y, x + w, y, q); g.closePath();
   }
   function board(g, cx, cy, w, h, name, o) {
-    const q = o || {}, L = LETTERS[name.f] || LETTERS[0], [wood, ink, edge] = BOARDS[name.c] || BOARDS[0], { lines, size } = fit(name, w, h), m = g.getTransform ? g.getTransform() : { a: 1, b: 0 };
+    const q = o || {}, L = LETTERS[name.f] || LETTERS[0], [wood, ink, edge, shade] = BOARDS[name.c] || BOARDS[0], { lines, size } = fit(name, w, h), m = g.getTransform ? g.getTransform() : { a: 1, b: 0 };
     if (q.least && size * Math.hypot(m.a, m.b) < q.least * (q.dot || dotOf(g))) return null;
     const most = Math.max(...lines.map((l) => l[1])) * size / 100, step = size / L.k * 1.08, W = q.full ? w : Math.min(w, Math.max(most * 1.07 + size * 0.7, h * 0.9)), H = q.full ? h : Math.min(h, step * lines.length + size * 0.42), x = cx - W / 2, y = cy - H / 2, e = Math.max(0.35, H * 0.055);
     g.save();
@@ -224,9 +240,9 @@
       const next = whole < all[n].length ? g.measureText(all[n].slice(0, whole + 1).join('')).width : at, here = at + (next - at) * (done - whole);
       g.save();
       if (done < all[n].length) { g.beginPath(); g.rect(back ? X + wide - here : X - size, Y - size * 1.6, (back ? size : here + size), size * 2.4); g.clip(); }
-      if (L.glow) { g.strokeStyle = edge; g.globalAlpha *= 0.42; g.lineWidth = size * 0.24; g.strokeText(t, X, Y); g.globalAlpha /= 0.42; }
-      if (L.deep) { g.fillStyle = edge; g.fillText(t, X + size * 0.055, Y + size * 0.06); }
-      if (L.edge) { g.strokeStyle = 'rgba(30,16,8,.28)'; g.lineWidth = size * 0.13; g.strokeText(t, X, Y + size * 0.03); }
+      if (L.glow) { g.strokeStyle = shade; g.lineWidth = size * 0.2; g.strokeText(t, X, Y); }
+      if (L.deep) { g.fillStyle = shade; for (const d of [0.035, 0.07]) g.fillText(t, X + size * d, Y + size * d); }
+      if (L.edge) { g.strokeStyle = shade; g.lineWidth = size * 0.12; g.strokeText(t, X, Y + size * 0.03); }
       g.fillStyle = ink; g.fillText(t, X, Y);
       g.restore();
       if (L.line && lines.length === 1) { g.fillStyle = edge; g.fillRect(back ? X + wide - here : X, Y + size * 0.2, here, Math.max(0.3, size * 0.055)); }
@@ -315,7 +331,7 @@
     return null;
   }
 
-  const API = { LIST, PRICES, info, price, opened, cinemaIn, spots, wall, front, middle, pic, src, LETTERS, BOARDS, LETTERS_MOST, clean, read, packed, words, board, lettersOf, gate: (f) => { signsOn = f; } };
+  const API = { fonts, waiting: (f) => { late.push(f); }, LIST, PRICES, info, price, opened, cinemaIn, spots, wall, front, middle, pic, src, LETTERS, BOARDS, LETTERS_MOST, clean, read, packed, words, board, lettersOf, gate: (f) => { signsOn = f; } };
   if (typeof module !== 'undefined' && module.exports) { module.exports = API; return; }
   root.TzShops = API;
 })(typeof window !== 'undefined' ? window : globalThis);

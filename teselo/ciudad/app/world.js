@@ -359,7 +359,7 @@
   }
   function guardSheet(k, o) {
     theirSheet(k, o, T('Si le ganas, cobras un 50 % más de monedas.', 'Beat it and you get 50 % more coins.', 'Se você vencer, recebe 50 % a mais de moedas.'), '',
-      [[T('Atacar', 'Attack'), 'g', () => M.duelAt(k)], M.gift ? M.gift.button(k) : null, [T('Mapa', 'Map'), 'w']]);
+      [[fight(k, T('Atacar', 'Attack')), 'g', () => M.duelAt(k)], M.gift ? M.gift.button(k) : null, [T('Mapa', 'Map'), 'w']]);
   }
   // 1.9.0: a block built by levels: that player's street (game/street-visit.js, over this page). Not on the web page, which has no such bridge
   function seeButton(k, o) {
@@ -369,9 +369,10 @@
       if (r === 'offline') M.toast(T('No hay conexión', 'No connection', 'Sem conexão'), 2200);
     }).catch((e) => M.report('world:visit', e))];
   }
+  const fight = (k, was) => (M.meta && M.meta.fightWord ? M.meta.fightWord(k, was) : was);   // «Batalla +50»
   function attackSheet(k, o) {
     if (isGuard(o)) { guardSheet(k, o); return; }
-    const go = tookFromMe(k, o) ? T('Venganza', 'Revenge') : T('Atacar', 'Attack');
+    const go = tookFromMe(k, o) ? T('Venganza', 'Revenge') : fight(k, T('Atacar', 'Attack'));
     theirSheet(k, o, T('De ', 'Held by ', 'De ') + esc(o.nick), sponsorLine(k), [[go, 'g', () => M.duelAt(k)], seeButton(k, o), M.gift ? M.gift.button(k) : null, [T('Mapa', 'Map'), 'w']]);
   }
   // a lost duel against an owner's robot tells the owner «your robot held it», but only once the duel is over: a rewarded
@@ -476,7 +477,7 @@
     }, () => { repBusy = false; });
   }
   function autoShow() {
-    if (!unseen() || M.scene !== 'map' || M.sheetOpen() || (M.ftue && M.ftue.step !== 'done')) return;
+    if (!unseen() || M.scene !== 'map' || M.sheetOpen() || (M.ftue && M.ftue.step !== 'done') || (M.first && M.first.calm())) return;   // 1.8.C: its disc says it
     if (Date.now() - shownAt < SHOW_GAP) return;
     openReport();
   }
@@ -931,7 +932,7 @@
     const offer = sp.offer ? '<p class="wo-spoffer">' + esc(sp.offer) + '</p>' : '';
     const html = sponsorHead(sp) + '<p>' + esc(blockName(k)) + '</p>' + offer +
       '<p class="wo-sub">' + T('Gana el duelo aquí y enséñalo en el local.', 'Win the duel here and show it at the place.') + '</p>';
-    M.sheet(html, [[T('Jugar', 'Play'), 'g', () => M.duelAt(k)], M.gift ? M.gift.button(k, true) : null, [T('Mapa', 'Map'), 'w']]);
+    M.sheet(html, [[fight(k, T('Jugar', 'Play')), 'g', () => M.duelAt(k)], M.gift ? M.gift.button(k, true) : null, [T('Mapa', 'Map'), 'w']]);
   }
   function sponsorWin(k, sp) {
     const day = utcDay(), code = sponsorCode(sv.city, k.i, day);

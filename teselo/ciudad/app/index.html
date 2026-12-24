@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Teselo</title>
+<link rel="stylesheet" href="../game/safe.css">
+<link rel="stylesheet" href="../game/sign-fonts.css">
 <link rel="stylesheet" href="mundo.css">
 <style>
 /* first.js: the next step over «Jugar», and the parts of the map a new player has not reached yet */
-.fi-nx { left: calc(var(--mu-m) + 4px); right: calc(var(--mu-m) + 4px); bottom: calc(var(--mu-b) + 87px); max-width: 432px; margin: 0 auto; height: 46px; display: none; align-items: center; gap: 8px; padding: 0 14px 3px 8px; text-align: left;
+.fi-nx { left: calc(var(--safe-l) + 8px); right: calc(var(--safe-r) + 8px); bottom: calc(var(--mu-b) + 88px); max-width: 440px; margin: 0 auto; height: 46px; display: none; align-items: center; gap: 8px; padding: 0 14px 3px 8px; text-align: left;
   border-radius: var(--mu-r-l); font-family: var(--mu-fd); font-size: var(--mu-f-s); line-height: 1.1; color: var(--mu-brown);
   background: linear-gradient(var(--mu-white), var(--mu-cream)); box-shadow: inset 0 0 0 1.5px var(--mu-cream-d), inset 0 -4px 0 var(--mu-cream-d); }
 .fi-on .fi-nx { display: flex; }
@@ -47,29 +49,6 @@
 <link rel="stylesheet" href="skin190.css">
 </head>
 <body class="mu-s-map">
-<script>
-/* 1.9.0: the picture the city left when it was closed (core.js keepPic: page cache 'tz-city', its facts in tz_city_pic) is on the
-   screen before any script of the city runs. Only the same player's, of the same city, screen, number of blocks and time of day */
-(function () {
-  'use strict';
-  var K = window.TzKept = { v: 3, img: null, ready: false, on: null, cam: null, hour: function (h) { return h >= 21 || h < 7 ? 'n' : h >= 18 || h < 9 ? 'g' : 'd'; } };
-  K.count = function (sv) { var o = (sv.own || {})[sv.city] || {}, n = 0; for (var i in o) if (o[i] && o[i].on) n++; return n; };
-  try {
-    var k = JSON.parse(localStorage.getItem('tz_city_pic')), sv = JSON.parse(localStorage.getItem('tz_city2')), B = window.parent !== window ? window.parent.TzCity : null;
-    if (!k || !sv || !window.caches || k.v !== K.v || k.c !== sv.city || k.pid !== sv.pid || k.n !== K.count(sv) || k.w !== window.innerWidth || k.h !== window.innerHeight || k.t !== K.hour(new Date().getHours())) return;
-    if (B && (B.link || (B.cfg && B.cfg('city.map.kept', true) === false))) return;
-    var e = B && B.entry ? B.entry() : null;
-    if (e && e.go) return;   /* the picture of Inicio grows into the city: it is the opening */
-    var im = K.img = new Image();
-    im.id = 'kept'; im.alt = ''; im.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:0';
-    window.caches.open('tz-city').then(function (c) { return c.match('/tz-city-kept'); }).then(function (r) { return r ? r.blob() : null; }).then(function (b) {
-      if (!b || !K.img) return null;
-      im.src = URL.createObjectURL(b);
-      return im.decode().then(function () { if (!K.img) return; K.ready = true; K.cam = k.cam; document.body.insertBefore(im, document.body.firstChild); if (K.on) K.on(); });
-    }).catch(function () { K.img = null; });   /* no picture: the city opens as it always did */
-  } catch (x) { K.img = null; }
-})();
-</script>
 <canvas id="v"></canvas>
 <div id="ui" class="mu-ui">
 <button id="top" class="mu-p mu-top mu-onmap" type="button"></button>
@@ -88,6 +67,7 @@
 <script src="../game/fingers.js"></script>
 <script src="../game/ends.js"></script>
 <script src="../game/alive.js"></script>
+<script src="../game/retired.js"></script>
 <script src="houses.js"></script>
 <script src="core.js"></script>
 <script src="panel.js"></script>
@@ -109,6 +89,10 @@
 <script src="money.js"></script>
 <script src="../game/fiestas.js"></script>
 <script src="calendar.js"></script>
+<script src="../game/newyear.js"></script>
+<script src="../game/fireworks.js"></script>
+<script src="../game/sky.js"></script>
+<script src="midnight.js"></script>
 <script src="share.js"></script>
 <script src="gift.js"></script>
 <script src="giant.js"></script>

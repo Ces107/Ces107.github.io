@@ -1,0 +1,113 @@
+/* Teselo 1.9.0 L9 F2 «Two phones, one street» (game/duo.js): the app and the guest's page. Cream panels, one green button, painted houses */
+.du { position: absolute; inset: 0; z-index: 1; overflow: hidden; box-sizing: border-box; padding-bottom: calc(var(--gk-sab, env(safe-area-inset-bottom, 0px)) + 4px); outline: 0; background: linear-gradient(#eadfc6, #dfd0b2); color: #4a2c17; font: 400 17px/1.25 var(--font-d, "GK Fredoka"), system-ui, sans-serif; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: none; }
+.du [hidden] { display: none !important; }
+.du :is(h1, h2, p, b) { margin: 0; font-weight: 400; }
+.du-street { position: absolute; inset: 0 0 auto; height: 100%; overflow: hidden; pointer-events: none; }
+.du-street canvas { position: absolute; top: 0; left: 0; display: block; }
+.du-hold { position: absolute; inset: 0 0 auto; overflow: hidden; }
+.du-tram { visibility: hidden; will-change: transform; }
+.du-stage { position: absolute; right: 0; bottom: calc(var(--gk-sab, env(safe-area-inset-bottom, 0px)) + 4px); left: 0; }
+
+/* the goal of both, the moves of both, who is playing */
+.du-hud { position: absolute; top: calc(var(--gk-sat, env(safe-area-inset-top, 0px)) + 8px); right: 12px; left: 12px; z-index: 3; display: flex; align-items: center; gap: 8px; max-width: 520px; margin: 0 auto; }
+.du-goal { flex: 1; min-width: 0; padding: 5px 13px 8px; border-radius: 18px; background: linear-gradient(#fff9ea, #f6ebd2); box-shadow: inset 0 0 0 2px #f2a93b, 0 4px 0 #c97f1e; }
+.du-g { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+.du-have { font-size: 28px; line-height: 1.12; transform-origin: 50% 60%; font-variant-numeric: tabular-nums; }
+.du-of { overflow: hidden; font-size: 14px; text-overflow: ellipsis; }
+.du-m { display: flex; align-items: center; gap: 8px; }
+.du-bar { flex: 1; height: 9px; overflow: hidden; border-radius: 5px; background: #dcc69c; box-shadow: inset 0 1px 2px rgb(74 44 23 / .3); }
+.du-fill { display: block; height: 100%; border-radius: 5px; background: linear-gradient(#7fd465, #4fae3f); transform-origin: 0 50%; transition: transform .3s ease-out; }
+.du-few .du-fill { background: linear-gradient(#ffb457, #e0762a); }
+.du-left { font-size: 13px; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.du-two { display: flex; flex: none; }
+.du-two > span { display: block; width: 40px; height: 40px; border-radius: 50%; box-shadow: 0 0 0 2px #fff9ea, 0 3px 0 2px #c97f1e; }
+.du-them { margin-left: -9px; transition: opacity .25s; }
+.du-r-side .du-them { order: -1; }
+.du-gone { opacity: .45; }
+.du-face { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.du-x { position: relative; flex: none; width: 48px; height: 48px; margin: 0 -4px 0 -6px; padding: 0; border: 0; background: none; cursor: pointer; }
+.du-x::before { position: absolute; inset: 5px; border-radius: 50%; background: linear-gradient(#fff9ea, #f6ebd2); box-shadow: inset 0 0 0 2px #f2a93b, 0 3px 0 #c97f1e; content: ""; }
+.du-x::after { position: absolute; inset: 17px; background: linear-gradient(45deg, transparent 42%, #4a2c17 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, #4a2c17 42% 58%, transparent 58%); content: ""; }
+
+/* the edge where the two phones touch */
+.du-edge { position: absolute; top: 0; bottom: 0; z-index: 2; width: 12px; pointer-events: none; }
+.du-edge::before, .du-edge::after { position: absolute; inset: 0; content: ""; }
+.du-r { right: 0; }
+.du-l { left: 0; transform: scaleX(-1); }
+.du-edge::before { background: linear-gradient(90deg, rgb(255 226 128 / 0), rgb(255 226 128 / .85) 62%, #fffbe6); animation: du-breathe 2.4s ease-in-out infinite; }
+.du-edge::after { right: 0; left: -44px; background: linear-gradient(90deg, rgb(255 214 92 / 0), rgb(255 226 128 / .75) 70%, #fffbe6); opacity: 0; transition: opacity .16s; }
+.du-open::after { opacity: 1; }
+@keyframes du-breathe { 50% { opacity: .55; } }
+.du-wall::before { background: linear-gradient(90deg, rgb(122 86 54 / 0), rgb(122 86 54 / .75) 60%, #7a5636); animation: none; }
+.du-wall::after { opacity: 0; }
+.du-echo { position: absolute; z-index: 2; right: 0; width: 34px; background: linear-gradient(90deg, rgb(255 255 255 / 0), #ffe07a 65%, #fffbe6); pointer-events: none; }
+.du-side1 .du-echo { right: auto; left: 0; transform: scaleX(-1); }
+.du-beam { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+.du-light { position: absolute; left: 0; width: 100%; background: radial-gradient(closest-side, #fff, rgb(255 236 150 / .92) 40%, rgb(255 214 92 / 0)); }
+.du-still .du-light { background: linear-gradient(rgb(255 236 150 / 0), rgb(255 236 150 / .8), rgb(255 236 150 / 0)); }
+.du-fly { position: absolute; z-index: 4; pointer-events: none; }
+.du-lamp { position: absolute; top: -17px; left: -17px; width: 34px; height: 34px; opacity: .5; pointer-events: none; }
+.du-hand { position: absolute; z-index: 4; width: 44px; height: 44px; margin: -22px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 255 255 / .95) 32%, rgb(255 255 255 / .45) 36% 88%, rgb(255 255 255 / 0)); box-shadow: 0 0 0 3px rgb(74 44 23 / .35); pointer-events: none; }
+
+/* what is said and goes away */
+.du-note { position: absolute; top: calc(var(--gk-sat, env(safe-area-inset-top, 0px)) + 84px); left: 50%; z-index: 5; display: flex; align-items: center; gap: 9px; box-sizing: border-box; width: max-content; max-width: calc(100% - 32px); padding: 10px 18px 11px; border-radius: 20px; background: linear-gradient(#1f7a63, #14594a); box-shadow: 0 4px 0 #0d4036; color: #fff9ea; font-size: 18px; line-height: 1.2; text-align: center; transform: translateX(-50%); pointer-events: none; animation: du-in .2s ease-out; }
+@keyframes du-in { from { opacity: 0; } }
+.du-note .du-face { flex: none; width: 38px; height: 38px; margin: -4px 0 -4px -8px; }
+.du-at { left: auto; transform: none; }
+.du-at.du-r { right: 20px; }
+.du-at.du-l { left: 20px; }
+.du-join { position: absolute; top: calc(var(--gk-sat, env(safe-area-inset-top, 0px)) + 80px); right: 16px; left: 16px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 380px; margin: 0 auto; padding: 12px 16px 14px; border-radius: 24px; background: linear-gradient(#fff9ea, #f6ebd2); box-shadow: inset 0 0 0 2px #f2a93b, 0 5px 0 #c97f1e; font-size: 16px; text-align: center; text-wrap: balance; pointer-events: none; }
+.du-join b { font-size: 21px; line-height: 1.15; }
+.du-over { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; visibility: hidden; padding-top: 34%; background: rgb(18 48 58 / .38); color: #fff; font-size: 24px; opacity: 0; transition: opacity .25s, visibility 0s .25s; pointer-events: none; text-shadow: 0 2px 0 rgb(18 48 58 / .8); }
+.du-in { visibility: visible; opacity: 1; transition: opacity .25s; }
+.du-ring { display: block; box-sizing: border-box; width: 104px; height: 104px; padding: 9px; border-radius: 50%; background: conic-gradient(#ffd45c calc(var(--left) * 360deg), rgb(255 249 234 / .35) 0); }
+
+/* two phones side by side and the light between them */
+.du-pair { position: relative; display: flex; justify-content: center; gap: 2px; height: 62px; }
+.du-pair i { position: relative; box-sizing: border-box; width: 34px; height: 62px; border: 3px solid #4a2c17; border-radius: 8px; background: linear-gradient(#8fd0f2 0 34%, transparent 34%), repeating-linear-gradient(90deg, #2a5566 0 6px, #214554 6px 7px); }
+.du-pair i::after { position: absolute; right: 4px; bottom: 9px; width: 12px; height: 12px; border-radius: 3px; background: #e5b567; box-shadow: -6px 14px 0 -6px #a99bd8; content: ""; animation: du-cross 2.6s ease-in-out infinite; }
+.du-pair i + i::after { display: none; }
+.du-pair i:first-child { z-index: 1; }
+.du-pair::before { position: absolute; top: -5px; bottom: -5px; left: 50%; z-index: 2; width: 10px; margin-left: -5px; border-radius: 6px; background: radial-gradient(closest-side, #fff, #ffe07a 45%, rgb(255 214 92 / 0)); content: ""; animation: du-breathe 1.6s ease-in-out infinite; }
+@keyframes du-cross { 0%, 18% { transform: none; } 55%, 82% { transform: translateX(31px); } 100% { transform: none; } }
+.du-big { height: 132px; margin: 6px 0 12px; }
+.du-big i { width: 72px; height: 132px; border-width: 5px; border-radius: 15px; background: linear-gradient(#8fd0f2 0 34%, transparent 34%), repeating-linear-gradient(90deg, #2a5566 0 13px, #214554 13px 15px); }
+.du-big i::after { right: 8px; bottom: 20px; width: 26px; height: 26px; border-radius: 6px; box-shadow: none; animation-name: du-cross2; }
+@keyframes du-cross2 { 0%, 18% { transform: none; } 55%, 82% { transform: translateX(66px); } 100% { transform: none; } }
+
+/* the doors and the ends */
+.du-card { position: absolute; right: 16px; bottom: calc(var(--gk-sab, env(safe-area-inset-bottom, 0px)) + 16px); left: 16px; z-index: 6; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; max-width: 440px; max-height: calc(100% - 32px); margin: 0 auto; padding: 18px 16px 18px; overflow: hidden auto; border-radius: 28px; background: linear-gradient(#fff9ea, #f6ebd2); box-shadow: inset 0 0 0 2px #f2a93b, 0 6px 0 #c97f1e; text-align: center; }
+.du-card h1 { font-size: clamp(23px, 6.9vw, 28px); line-height: 1.12; text-wrap: balance; }
+.du-card > .du-x + h1 { padding: 5px 38px 0; font-size: clamp(21px, 6.3vw, 27px); }
+.du-card h2 { font-size: clamp(24px, 7.4vw, 30px); line-height: 1.12; text-wrap: balance; }
+.du-card p { margin: 6px 0 12px; font-size: 17px; line-height: 1.28; text-wrap: balance; }
+.du-card h2 + p { margin-top: 4px; }
+.du-card h2 + .du-go { margin-top: 14px; }
+.du-card > .du-x { position: absolute; top: 6px; right: 10px; z-index: 1; margin: 0; }
+.du-qr { position: relative; display: grid; box-sizing: border-box; width: min(100%, 268px, 44vh); aspect-ratio: 1; margin: 14px 0 8px; padding: 8px; border-radius: 22px; background: #fff; box-shadow: inset 0 0 0 3px #f2a93b; }
+.du-qr canvas { width: 100%; height: 100%; border-radius: 14px; opacity: 0; image-rendering: pixelated; transition: opacity .2s; }
+.du-qr:not(.du-there)::after { position: absolute; inset: 0; width: 44px; height: 44px; margin: auto; border: 5px solid #ecd9b6; border-top-color: #f2a93b; border-radius: 50%; box-sizing: border-box; content: ""; animation: du-turn 1s linear infinite; }
+.du-there canvas { opacity: 1; }
+@keyframes du-turn { to { transform: rotate(1turn); } }
+.du-who { display: flex; justify-content: center; gap: 3px; margin: 0 0 12px; }
+.du-who button { box-sizing: border-box; width: 48px; height: 48px; padding: 0; border: 3px solid transparent; border-radius: 50%; background: #ecd9b6; cursor: pointer; }
+.du-who button[aria-pressed="true"] { border-color: #2f8a33; background: #fff; transform: scale(1.1); }
+.du-go { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 64px; margin: 0; padding: 8px 18px 14px; border: 0; border-radius: 22px; background: linear-gradient(#86db62 0 46%, #57bd43 47% 100%); box-shadow: inset 0 -6px 0 #2f8a33; color: #fff; font: 400 clamp(20px, 6vw, 24px)/1.1 var(--font-d, "GK Fredoka"), system-ui, sans-serif; text-align: center; text-decoration: none; text-shadow: 0 2px 0 #1f6b28, 1px 0 0 #1f6b28, -1px 0 0 #1f6b28, 0 -1px 0 #1f6b28; cursor: pointer; touch-action: manipulation; transition: opacity .2s; }
+.du-go:active { transform: translateY(3px); }
+.du-go:disabled { opacity: .55; }
+.du-quiet { min-height: 48px; margin-top: 6px; padding: 6px 22px; border: 0; background: none; color: #4a2c17; font: 400 18px/1.2 var(--font-d, "GK Fredoka"), system-ui, sans-serif; display: flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.du-wait { opacity: .7; pointer-events: none; }
+.du :is(button, a):focus-visible { outline: 3px solid #1d4a93; outline-offset: 2px; }
+@media (max-height: 660px) { .du-card { padding: 14px 14px; } .du-qr { margin: 8px 0 4px; width: min(100%, 236px); } .du-big { height: 104px; } .du-big i { height: 104px; width: 60px; } @keyframes du-cross2 { 0%, 18% { transform: none; } 55%, 82% { transform: translateX(54px); } 100% { transform: none; } } }
+@media (min-width: 700px) { .du-stage { max-width: 560px; margin: 0 auto; } }
+@media (prefers-reduced-motion: reduce) { .du *, .du *::before, .du *::after { animation: none !important; transition: none !important; } }
+
+/* in the app: over everything of Inicio; and its picture in «Vecinos» and in the mailbox */
+.tz-duo-page { position: fixed; inset: 0; z-index: calc(var(--z-overlay) + 4); background: #58b0ea; }
+.tz-pp-b.tz-pp-dos { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 18px; padding: 12px 16px 16px; }
+.tz-pp-dos > .tz-pp-bi { width: 92px; height: 82px; }
+.tz-pp-dos > b { font-size: 1.25rem; text-align: left; }
+.tz-pp-bi > .du-door-pic { display: flex; }
+.du-door-pic { height: 74px; }
+.du-door-pic i { display: block; width: 40px; height: 74px; border-color: #4a2c17; }
+.du-door-pic i::after { width: 14px; height: 14px; bottom: 12px; animation: none; transform: translateX(15px); }

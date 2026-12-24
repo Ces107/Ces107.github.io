@@ -3,6 +3,9 @@
 // NOTHING HERE SAYS WHAT THE LINK HAS: it goes after the #, which no browser sends. What does go out: the file of a city (this same site), or
 // the square of 200 m to draw, asked of the server with nothing about who asks (city_area.py keeps no address beside it), and four counts
 // without a place (open, seen, install). No cookie, nothing kept on the phone.
+// IT CAN BE ANSWERED HERE (1.9.0 L7 F1), without the game: a façade, a colour, a sentence (gift-scene.js answer), and the phone's own share sheet.
+// The answer's link has no street: this page shows its house on a street of the reader's country, and the button takes it to the game of whoever
+// sent the first one, the only phone that knows whom it is from. «share» counts it, without a place.
 // NEVER AN ERROR: a broken link, a town that cannot be found, no connection: a street of the reader's own country, or the words and the button.
 (function () {
   'use strict';
@@ -10,12 +13,15 @@
   const lang = window.GIFT_LANG || 'en', T = (es, en, pt) => { if (lang === 'pt') return pt; return lang === 'es' ? es : en; };
   const ANDROID = /Android/i.test(navigator.userAgent || ''), host = document.getElementById('scene'), hello = document.getElementById('hello');
   const text = G ? G.parse(location.href) : '', gift = text ? G.unpack(text) : null;
+  const backText = G && !text ? G.parseBack(location.href) : '', back = backText ? G.unpackBack(backText) : null, itself = text || backText;
 
   function count(ev) {
     const body = JSON.stringify({ ev, city: 'casa', block: -1 });
     try { if (navigator.sendBeacon && navigator.sendBeacon(API + '/v1/city/web', new Blob([body], { type: 'text/plain' }))) return; } catch (e) { /* not counted */ }
   }
   function log(e) { try { console.warn('[casa]', e && e.message); } catch (x) { /* no console */ } }
+
+  const HOW = T('Cada nivel ganado levanta una casa en una calle de verdad.', 'Every level you win raises a house on a real street.', 'Cada nível vencido ergue uma casa numa rua de verdade.');
 
   // ---------------- the maps ----------------
   const cities = {};
@@ -48,12 +54,14 @@
   }
   // a street of the reader's own country, with a house on it: for a link that cannot be read
   function somewhere() {
+    const like = back ? { f: back.f, h: back.h, s: 0 } : gift;
     let tz = '';
     try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { tz = ''; }
     const id = S.rules.cityFor(S.rules.countryOf('', tz, navigator.language));
     return city(id).then((d) => {
       const names = window.TzCityNames && window.TzCityNames[id], where = names ? names[{ es: 1, en: 2, pt: 3 }[lang]] : '';
-      return { d, o: G.any(d, id, gift), line: G.elsewhere(gift, where, lang) };
+      if (back) return { d, o: G.any(d, id, like), says: T('Alguien te ha contestado', 'Someone wrote back', 'Alguém respondeu'), line: G.lineBack(back.s, lang) };
+      return { d, o: G.any(d, id, like), says: gift ? T('Alguien ha hecho una casa para ti', 'Someone has made a house for you', 'Alguém fez uma casa para você') : G.elsewhere(null, where, lang), line: gift && G.elsewhere(gift, where, lang) === undefined ? undefined : HOW };
     });
   }
 
@@ -69,42 +77,78 @@
     return r;
   }
   const play = (ref) => 'https://play.google.com/store/apps/details?id=' + PKG + '&referrer=' + encodeURIComponent(ref) + '&hl=' + lang;
+  // the answer: over the page, which waits as it is
+  let page = null;
+  const given = (t) => Promise.resolve(navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject(new Error('no clipboard'))).then(() => T('Enlace copiado. Pégalo en un mensaje.', 'Link copied. Paste it in a message.', 'Link copiado. Cole em uma mensagem.'), () => t);
+  function send(address) {
+    const t = T('Te he contestado con una casa: ', 'I answered you with a house: ', 'Respondi para você com uma casa: ') + address, sent = () => { count('share'); return true; };
+    if (!navigator.share) return given(t).then((said) => { sent(); return said; });
+    return E.share(navigator.share({ text: t }), 'casa_back').then(sent, (e) => { if (e && e.name === 'AbortError') { return false; } return given(t); });
+  }
+  function reply(build) {
+    if (page) return;
+    page = G.answer(document.getElementById('scene'), { lang, n: G.mark(text), send, oops: log, back: () => { page.close(); page = null; }, done: [build()] });
+  }
   function buttons(ref) {
+    if (gift) {
+      const a = document.createElement('button'), rest = link(ref);
+      a.type = 'button'; a.className = 'go'; a.textContent = T('Contestar con una casa', 'Answer with a house', 'Responder com uma casa');
+      a.addEventListener('click', () => reply(() => link(ref)[0]));
+      rest[0].className = 'more';
+      return [a, ...rest];
+    }
+    return link(ref);
+  }
+  function link(ref) {
     const go = document.createElement('a'), have = document.createElement('a'), store = play(ref);
     go.className = 'go'; go.textContent = T('Construye el resto de la calle', 'Build the rest of the street', 'Construa o resto da rua');
-    go.href = ANDROID ? store : '../?utm_source=casa&utm_campaign=casa' + (gift ? '#casa=' + text : '');   // no Play Store on an iPhone: the game itself, in the browser
+    go.href = ANDROID ? store : '../?utm_source=casa&utm_campaign=casa' + (itself ? '#casa=' + itself : '');   // no Play Store on an iPhone: the game itself, in the browser
     have.className = 'have'; have.hidden = true; have.textContent = T('Ya tengo Teselo', 'I already have Teselo', 'Já tenho o Teselo');
-    have.href = 'intent://cesio.es/teselo/r/casa/' + (gift ? '?k=' + text : '') + '#Intent;scheme=https;package=' + PKG + ';S.browser_fallback_url=' + encodeURIComponent(store) + ';end';
+    have.href = 'intent://cesio.es/teselo/r/casa/' + (itself ? '?k=' + itself : '') + '#Intent;scheme=https;package=' + PKG + ';S.browser_fallback_url=' + encodeURIComponent(store) + ';end';
+    if (back) {   // its reader has the game: they sent the first house from it
+      go.textContent = T('Ver la casa en Teselo', 'See the house in Teselo', 'Ver a casa no Teselo');
+      if (ANDROID) go.href = have.href;
+      return [go];
+    }
     go.addEventListener('click', () => { count('install'); if (ANDROID && gift) setTimeout(() => { have.hidden = false; }, 1200); });   // back from the store: the house opens in the game
     return [go, have];
   }
 
   // ---------------- the page ----------------
   const foot = (o, d) => buttons(referrer(o, d));
-  function show(o, d, line) {
-    const s = G.make(host, d, o, { lang, line, foot: foot(o, d), wait: 2600, oops: log });
-    return s.ready.then(() => {
-      hello.classList.add('off');
-      return s.play();
-    }, (e) => { s.close(); throw e; }).then(() => { count('win'); });
+  // says: the words over the sky when it is not the street of the link
+  function show(o, d, line, says) {
+    const was = hello.querySelector('.tz-gs-sign');
+    if (was) was.remove();
+    if (says) hello.textContent = says; else if (hello.lastElementChild) hello.lastElementChild.remove();
+    const s = G.make(host, d, o, { lang, line, name: !back, top: hello, foot: foot(o, d), wait: 2600, oops: log });
+    return s.ready.then(() => s.play(), (e) => { s.close(); throw e; }).then(() => { count('win'); });
   }
   // no street at all (no connection, an old browser): the sky, the words, the button
   function bare() {
     const old = host.querySelector('.tz-gs');
     if (old) old.remove();
-    hello.classList.remove('off');
     host.classList.add('bare');
     const l = document.createElement('div'), p = document.createElement('p');
     l.className = 'tz-gs-letter on'; p.className = 'tz-gs-line';
-    p.textContent = gift ? G.line(gift.s, lang) : T('Cada nivel ganado levanta una casa en una calle de verdad.', 'Every level you win raises a house on a real street.', 'Cada nível vencido ergue uma casa numa rua de verdade.');
+    p.textContent = HOW;
+    if (gift) p.textContent = G.line(gift.s, lang); else if (back) p.textContent = G.lineBack(back.s, lang);
     l.append(p, ...buttons('utm_source=casa&utm_medium=web&utm_campaign=casa'));
     host.append(l);
   }
+  // a square that is being drawn, a slow connection: say so under the words, instead of a still sky
+  const slow = () => setTimeout(() => {
+    if (host.querySelector('.tz-gs, .tz-gs-letter')) return;
+    const p = document.createElement('small');
+    p.className = 'wait'; p.textContent = T('Estamos dibujando la calle', 'We are drawing the street', 'Estamos desenhando a rua');
+    hello.append(p);
+  }, 2500);
   function start() {
-    count('open');
+    count('open'); slow();
+    if (back) hello.textContent = T('Alguien te ha contestado', 'Someone wrote back', 'Alguém respondeu');
     const its = gift ? place(gift).then((d) => { if (G.find(d.C, gift.x, gift.y) < 0) throw new Error('no house there'); return show(gift, d); }) : Promise.reject(new Error('no link'));
-    its.catch((e) => { log(e); return somewhere().then((x) => show(x.o, x.d, x.line)); }).catch((e) => { log(e); bare(); });
+    its.catch((e) => { log(e); return somewhere().then((x) => show(x.o, x.d, x.line, x.says)); }).catch((e) => { log(e); bare(); });
   }
   window.addEventListener('hashchange', () => location.reload());     // another link opened in the same tab
-  if (G && S && E && F) start(); else { hello.classList.remove('off'); }
+  if (G && S && E && F) start();
 })();

@@ -268,9 +268,12 @@
       const cid = tries[n];
       data(cid, (d) => {
         if (my !== asked) return;
-        if (M.setCity && M.setCity(cid, d) === false) return;   // broken data: core already ran its failure path
-        if (n > 0 && M.toast) M.toast(T('No se pudo abrir la ciudad', 'Could not open the city', 'Não foi possível abrir a cidade'), 2500);
-        if (then) then(cid);
+        const on = (ok) => {
+          if (ok === false) return;   // broken data: core already ran its failure path
+          if (n > 0 && M.toast) M.toast(T('No se pudo abrir la ciudad', 'Could not open the city', 'Não foi possível abrir a cidade'), 2500);
+          if (then) then(cid);
+        };
+        if (!(M.firstCity && M.firstCity(cid, d, on))) on(M.setCity ? M.setCity(cid, d) : true);
       }, () => { if (my === asked) next(n + 1); });
     };
     next(0);

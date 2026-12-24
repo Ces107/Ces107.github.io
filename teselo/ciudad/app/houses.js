@@ -9,6 +9,7 @@
  *                1.9.0 has them apart as C.h (towns.js more) and is its own G here. -> C
  *     of(k)      every house of a block: b, then more
  *     nest(C)    after the middles are known: b.holds = the houses in the courtyard of b, each of them .held (painted with b)
+ *     addTurns, nestTurns: the same as generators, a little at each step (core.js, while the city opens)
  *     sides(b)   the numbers i of the sides b.p[i - 1] -> b.p[i] of a house in the order to paint them, or null = an outline without a
  *                courtyard: any order. Left out: the cut (a line walked there and back, nobody sees it); the courtyard's come first
  *   }
@@ -49,9 +50,9 @@
     const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
     C.K.push({ b: [n], x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), more1: 1 });
   }
-  function add(C, G) {
+  function* addTurns(C, G) {
     if (!C || !C.B || !C.K) return C;
-    if (C.ll) { for (const b of C.B) { const c = b && b.p && b.p.length > 8 && cutOf(b.p); if (c) b.cut = c; } }   // only a town of the server says where it is
+    if (C.ll) { let n = 0; for (const b of C.B) { const c = b && b.p && b.p.length > 8 && cutOf(b.p); if (c) b.cut = c; if ((++n & 63) === 0) yield; } }   // only a town of the server says where it is
     if (!G || !Array.isArray(G.h) || C.more) return C;
     C.more = 1;                         // once, whoever asks again
     for (const h of G.h) {
@@ -62,24 +63,30 @@
       const b = { h: h[0] / 10, p, more: 1 }, cut = cutOf(p), m = middle(p), k = blockAt(C.K, m[0], m[1]), n = C.B.push(b) - 1;
       if (cut) b.cut = cut;
       if (k) (k.more || (k.more = [])).push(n); else own(C, p, n);
+      if ((n & 15) === 0) yield;
     }
     return C;
   }
   // a house that stands in another's courtyard: the painter draws it with that one, between its courtyard's walls and its roof
-  function nest(C) {
+  function* nestTurns(C) {
     const all = C.B.filter((b) => b && b.k && b.p && b.m);
+    let n = 0;
     for (const b of all) { b.holds = null; b.held = false; }
     for (const a of all) {
       if (!a.cut) continue;
       const l = [];
       for (let i = 1; i < a.p.length; i++) if (a.cut[i] === 2) l.push([a.p[i - 1], a.p[i]]);
+      if (!l.length) continue;
+      const xs = l.map((s) => s[0][0]), ys = l.flatMap((s) => [s[0][1], s[1][1]]), x1 = Math.max(...xs, ...l.map((s) => s[1][0])), y0 = Math.min(...ys), y1 = Math.max(...ys);
       for (const b of all) {
         if (b === a || b.held || b.cut) continue;
-        const [x, y] = b.m;
+        const x = b.m[0], y = b.m[1];
+        if (x > x1 || y < y0 || y > y1) continue;   // nearly all of them
         let inn = false;
         for (const [p, q] of l) if (p[1] > y !== q[1] > y && x < (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) + p[0]) inn = !inn;
         if (inn) { b.held = true; (a.holds || (a.holds = [])).push(b); }
       }
+      if ((++n & 15) === 0) yield;
     }
   }
   const of = (k) => (k.more ? (k.b || []).concat(k.more) : k.b || []);
@@ -91,5 +98,6 @@
     }
     return b.sides;
   }
-  root.TzHouses = { add, of, sides, nest };
+  const whole = (f) => (...a) => { const g = f(...a); let r = g.next(); while (!r.done) r = g.next(); return r.value; };
+  root.TzHouses = { add: whole(addTurns), addTurns, of, sides, nest: whole(nestTurns), nestTurns };
 })(window);

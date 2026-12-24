@@ -23,9 +23,20 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 #scene { position: fixed; inset: 0; background: linear-gradient(#58b0ea, #dff3fb 55%, #f3ead4); }
 .night #scene { background: linear-gradient(#111a40, #45569a 55%, #39456f); }
 .gold #scene { background: linear-gradient(#7f8fd0, #ffcf9a 55%, #e9cfa6); }
-#hello { position: absolute; top: 24%; right: 26px; left: 26px; margin: 0 auto; max-width: 420px; color: #3b2413; font: 400 clamp(24px, 7.4vw, 34px)/1.15 "GK Fredoka", system-ui, sans-serif; text-align: center; text-wrap: balance; transition: opacity .4s ease-out; }
-.night #hello { color: #fff6e0; }
-#hello.off { opacity: 0; }
+/* the first instant: the sky, the far roofs and the first sand of the ground, where gift-scene.js is going to paint them (SKY 0.31, a letter of 245 px) */
+#first { position: absolute; inset: 0; overflow: hidden; }
+#first svg { position: absolute; left: 0; width: 100%; }
+#roofs { top: calc(31% - 144px); height: 74px; fill: #97c6dd; }
+#sand { position: absolute; inset: calc(31% - 70px) 0 0; background: linear-gradient(#dff3fb, #f1e2c4 30%, #ecd9b6); }
+.gold #roofs { fill: #b97f8a; } .gold #sand { background: linear-gradient(#ffcf9a, #eec08e 30%, #dba986); }
+.night #roofs { fill: #29366a; } .night #sand { background: linear-gradient(#45569a, #4c5a90 30%, #46538a); }
+.cloud { position: absolute; z-index: 1; width: 76px; height: 30px; fill: #fff; opacity: .8; pointer-events: none; animation: cloud 46s linear infinite; }
+.night .cloud { opacity: .13; }
+@keyframes cloud { from { transform: translateX(-120px); } to { transform: translateX(100vw); } }
+@media (prefers-reduced-motion: reduce) { .cloud { animation: none; } }
+#hello { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: center; top: calc(max(12px, env(safe-area-inset-top, 0px)) + 4px); right: 20px; left: 20px; margin: 0 auto; max-width: 420px; color: #3b2413; font: 400 clamp(23px, 7vw, 32px)/1.12 "GK Fredoka", system-ui, sans-serif; text-align: center; text-shadow: 0 0 14px rgb(255 255 255 / .75), 0 0 3px rgb(255 255 255 / .6); text-wrap: balance; pointer-events: none; }
+.night #hello { color: #fff6e0; text-shadow: 0 1px 8px rgb(10 14 44 / .8); }
+#scene .tz-gs { background: none; }
 </style>
 <script>
 (function (d) {
@@ -45,21 +56,20 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
   }
 })(document);
 </script>
-<link rel="stylesheet" href="font.css?v=e7d19b5d">
-<link rel="stylesheet" href="game/gift-scene.css?v=e7d19b5d">
-<link rel="stylesheet" href="casa.css?v=e7d19b5d">
-<script defer src="game/ends.js?v=e7d19b5d"></script>
-<script defer src="app/houses.js?v=e7d19b5d"></script>
-<script defer src="game/city-names.js?v=e7d19b5d"></script>
-<script defer src="game/facades.js?v=e7d19b5d"></script>
-<script defer src="game/street.js?v=e7d19b5d"></script>
-<script defer src="game/street-scene.js?v=e7d19b5d"></script>
-<script defer src="game/gift-scene.js?v=e7d19b5d"></script>
-<script defer src="casa.js?v=e7d19b5d"></script>
+<script defer src="game/ends.js?v=0a6edb29a"></script>
+<script defer src="app/houses.js?v=0a6edb29a"></script>
+<script defer src="game/city-names.js?v=0a6edb29a"></script>
+<script defer src="game/facades.js?v=0a6edb29a"></script>
+<script defer src="game/street.js?v=0a6edb29a"></script>
+<script defer src="game/street-scene.js?v=0a6edb29a"></script>
+<script defer src="game/gift-scene.js?v=0a6edb29a"></script>
+<script defer src="casa.js?v=0a6edb29a"></script>
 </head>
 <body>
-<main id="scene"><p id="hello">Someone has made a house on your street</p></main>
+<main id="scene"><div id="first"><svg id="roofs" viewBox="0 0 390 74" preserveAspectRatio="none"><path d="M0 74V38h22V24h30v22h18V30l16-10 16 10v20h20V18h26v28h22V36h30V22h24v26h16V34l15-9 15 9v14h22V20h28v24h20V32h26v14h14V28h30v46z"/></svg><div id="sand"></div></div><svg class="cloud" viewBox="0 0 100 40" style="top:8%;animation-delay:-7s"><ellipse cx="50" cy="27" rx="48" ry="13"/><ellipse cx="33" cy="18" rx="20" ry="13"/><ellipse cx="60" cy="15" rx="24" ry="15"/></svg><svg class="cloud" viewBox="0 0 100 40" style="top:15%;animation-duration:62s;animation-delay:-52s"><ellipse cx="50" cy="27" rx="48" ry="13"/><ellipse cx="33" cy="18" rx="20" ry="13"/><ellipse cx="60" cy="15" rx="24" ry="15"/></svg><link rel="stylesheet" href="font.css?v=0a6edb29a"><p id="hello">Someone has made a house on your street</p></main>
 <noscript><p style="position:fixed;bottom:24px;left:24px;right:24px;text-align:center;font:20px system-ui"><a href="../">Teselo</a></p></noscript>
 <script>document.getElementById('hello').textContent = { es: 'Alguien ha hecho una casa en tu calle', en: 'Someone has made a house on your street', pt: 'Alguém fez uma casa na sua rua' }[window.GIFT_LANG];</script>
+<link rel="stylesheet" href="game/gift-scene.css?v=0a6edb29a">
+<link rel="stylesheet" href="casa.css?v=0a6edb29a">
 </body>
 </html>

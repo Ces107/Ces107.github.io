@@ -436,7 +436,8 @@
     return [p.cx + (dx * c - dy * s) * v.s, p.cy + (dx * s + dy * c) * TF * v.s];
   }
   // a small picture of one, on its own piece of roof
-  function thumb(id, w, h, turn) {
+  // dusk = [colour, how much]: in the light of that hour (poster-art.js), and by night with its lamps on
+  function thumb(id, w, h, turn, dusk) {
     const c = doc.createElement('canvas'), r = Math.min(3, root.devicePixelRatio || 1), g = c.getContext('2d'), x = BY[id];
     c.width = Math.round(w * r); c.height = Math.round(h * r); c.style.width = w + 'px'; c.style.height = h + 'px';
     if (!g) return c;
@@ -444,7 +445,12 @@
     if (!x) { const s = keeper(); s.box(-3.6, -2.6, 3.6, 2.6, -0.35, 0.12, '#c9b48f', 0, 0, '#ead9b8'); draw(g, s.l, w / 2, h * 0.6, w * 0.95 / 8.8, 0.5, {}); return c; }   // the plain roof
     const a = turn === undefined ? 0.5 : turn, wide = Math.abs(Math.cos(a)) * x.w + Math.abs(Math.sin(a)) * x.d, deep = (Math.abs(Math.sin(a)) * x.w + Math.abs(Math.cos(a)) * x.d) * TF, high = { cine: 4.8, observatorio: 5, palomar: 4.2, baloncesto: 3.4, piscina: 2.6 }[id] || 3;
     const u = Math.min(w * 0.95 / wide, h * 0.95 / (deep + high * TS * 0.62));
-    draw(g, faces(id, undefined, id === 'observatorio' ? true : undefined), w / 2, h - 3 - deep * u / 2 - 0.3 * u, u, a, { night: id === 'cine' ? 1 : 0 });
+    const l = faces(id, undefined, id === 'observatorio' ? true : undefined), y = h - 3 - deep * u / 2 - 0.3 * u;
+    draw(g, l, w / 2, y, u, a, { night: id === 'cine' ? 1 : 0 });
+    if (dusk) {
+      g.save(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = dusk[1]; g.fillStyle = dusk[0]; g.fillRect(0, 0, w, h); g.restore();
+      if (dusk[2]) draw(g, l, w / 2, y, u, a, { night: 1, only: 2 });
+    }
     return c;
   }
   // one face list on a canvas of its own, for what moves: { c, x, y } its place in the view's px

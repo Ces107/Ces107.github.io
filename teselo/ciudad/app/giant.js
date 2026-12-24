@@ -265,7 +265,7 @@
   let frame = null, here = null, pending = false;
   function edges() {
     const s = getComputedStyle(document.documentElement), v = (k) => Number.parseFloat(s.getPropertyValue(k)) || 0;
-    return { t: v('--sat'), b: v('--sab'), l: 0, r: 0 };
+    return { t: v('--sat'), b: v('--sab'), l: v('--sal'), r: v('--sar') };
   }
   // the web page of the giants, open at this same street: who gets the picture makes a giant there without installing anything
   // (products/tools/web_giant.py; g = the building's place among the drawable ones, as in S.home.b)
@@ -439,5 +439,5 @@
   M.on('resume', dot);
   M.on('hide', () => { try { if (frame && frame.contentWindow.rest) frame.contentWindow.rest(true); } catch (e) { M.report('giant rest', e); } });
   M.on('resume', () => { try { if (frame && frame.contentWindow.rest) frame.contentWindow.rest(false); } catch (e) { M.report('giant rest', e); } });
-  M.giant = { open: start, button, has: () => !!S.home, up: () => !!frame, copies, needs };
+  M.giant = { open: start, button, pic: PIC, has: () => !!S.home, up: () => !!frame, copies, needs };
 })();
