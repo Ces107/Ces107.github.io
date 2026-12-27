@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es" class="lab-trace">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<script src="../../game/fingers.js"></script>
+<script src="../../game/ends.js"></script>
+<script src="../../game/alive.js"></script>
+<script src="../edges.js"></script>
+<title>Tu rastro</title>
+<link rel="stylesheet" href="../../game/safe.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../offer.css">
+<link rel="stylesheet" href="../skin.css">
+</head>
+<body>
+<main id="stage"><canvas id="cv"></canvas></main>
+<header id="top">
+  <button id="close" class="ib" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div id="head"><b id="name"></b><ol id="road" aria-hidden="true"></ol></div>
+  <button id="path" type="button" hidden></button>
+  <span id="prize" class="lab-pill"></span>
+  <button id="again" class="ib" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.1-5M19 3v5h-5"/></svg></button>
+</header>
+<div id="lead" aria-hidden="true"><i id="gap"></i></div>
+<div id="pad" aria-hidden="true"><i id="thumb"></i></div>
+<p id="say" aria-live="polite"></p>
+<section id="end" class="paper" inert>
+  <h2 id="ribbon" class="lab-ribbon lab-gold"></h2>
+  <p id="left"></p>
+  <p id="record" class="lab-best" hidden></p>
+  <p id="won" class="lab-coins" hidden></p>
+  <button id="twice" type="button" hidden></button>
+  <div id="others"></div>
+  <button id="main" class="go" type="button"></button>
+  <p id="small"></p>
+  <div class="two"><button id="retry" class="plain" type="button"></button><button id="best" class="plain" type="button"></button><button id="send" class="plain" type="button"></button></div>
+</section>
+<script src="../kit.js"></script>
+<script src="world.js"></script>
+<script src="tiles.js"></script>
+<script src="paint.js"></script>
+<script src="sound.js"></script>
+<script src="words.js"></script>
+<script src="hand.js"></script>
+<script src="../offer.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

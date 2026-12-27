@@ -1,0 +1,94 @@
+/* The cat guesses your next move. Palette and glossy blocks of the game's own board; no animation runs while waiting. */
+@font-face { font-family: "GK Fredoka"; src: url("art/fredoka.woff2") format("woff2"); font-weight: 300 700; font-display: block; }
+:root { --r-10px: 10px; --r-24px: 24px; --r-26: 26%; --r-32px: 32px; --pz-r-focus: 14px; --pz-r-go: 16px; --pz-fs-go: 24px;
+  --ink: #33302b; --street: #2c5a6a; --cream: #fffaf0; 
+  --mint: #5fd0b3;
+  --z-close: 1; --z-fly: 3;
+  --r1: 3px; --r4: 16px; --r6: 22px; --none: transparent; --same: inherit;
+  --f4: 2.25rem; --f6: 1.25rem; --f7: 2rem; --f8: clamp(5rem, 17vh, 7rem); --f10: 1.125rem;
+}
+* { box-sizing: border-box; margin: 0; }
+.pz [hidden] { display: none; }
+html, body { height: 100%; }
+.pz {
+  background: var(--street); color: var(--cream); font: 600 1.125rem/1.25 "GK Fredoka", ui-rounded, system-ui, sans-serif;
+  overflow: hidden; user-select: none; -webkit-tap-highlight-color: var(--none); touch-action: manipulation;
+}
+button { font: inherit; color: var(--same); border: 0; background: none; padding: 0; cursor: pointer; }
+button:focus-visible { outline: 3px solid #ffbf3a; outline-offset: 2px; border-radius: var(--pz-r-focus); }
+.pz-page {
+  position: fixed; inset: 0; width: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column;
+  padding: var(--safe-t) var(--safe-r) calc(14px + var(--safe-b)) var(--safe-l);
+}
+.pz-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; height: 56px; }
+/* the way out, over the game and over the number: the header leaves its place free */
+.pz-close { position: fixed; z-index: var(--z-close); left: var(--safe-l); top: calc(4px + var(--safe-t)); width: 48px; height: 48px; }
+.pz-close svg { display: block; width: 28px; height: 28px; margin: auto; fill: none; stroke: currentcolor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pz-close:not([hidden]) ~ .pz-game .pz-head { padding-left: 56px; }
+/* the twenty rounds: a full green peg for each one won, a short red dash for each one lost */
+.pz-turns { flex: none; display: grid; grid-template-columns: repeat(20, 1fr); align-items: center; gap: 4px; height: 20px; list-style: none; margin: 14px 2px 0; padding: 0 9px; border-radius: var(--r-10px); background: #1c3f4c; box-shadow: inset 0 2px 3px rgba(0, 0, 0, .5), 0 0 0 2px #b8864c, 0 3px 0 2px #80562f; }
+.pz-turns li { height: 6px; border-radius: var(--r1); background: rgba(255, 255, 255, .22); }
+.pz-turns .pz-y { height: 12px; background: var(--mint); }
+.pz-turns .pz-n { height: 5px; background: #ff7d64; }
+.pz-sum { display: flex; align-items: center; justify-content: flex-end; gap: 5px; font-size: 1.375rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* its place is the middle of the wood */
+.pz-name { position: absolute; left: 0; right: 0; top: var(--safe-t); height: 56px; justify-content: center; }
+.pz-step { font-size: var(--f10); }
+
+/* the cat and what it does: content before a round, drooping when it was wrong, taller when it was right */
+.pz-face { display: block; width: 84px; height: 84px; object-fit: cover; object-position: 30% 50%; border-radius: var(--r-24px); background: linear-gradient(#bfe6ea, #7fc3cc); box-shadow: 0 0 0 3px #fffaf0, 0 0 0 5px #b8864c, 0 4px 0 5px #80562f; transition: transform .22s ease-out, filter .22s; }
+.pz-face[data-mood="sad"] { transform: rotate(-9deg) translateY(4px) scale(.94); filter: saturate(.55) brightness(.94); }
+.pz-face[data-mood="glad"] { transform: scale(1.07); filter: saturate(1.15) brightness(1.05); }
+.pz-endface { width: 116px; height: 116px; border-radius: var(--r-32px); }
+.pz-cat {
+  display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 118px;
+  margin: clamp(16px, 2.6vh, 22px) 4px clamp(18px, 3vh, 24px); padding: 10px 14px 12px; border-radius: var(--r6); background: linear-gradient(#fffdf8, #f5ead5); color: var(--ink); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .6), 0 0 0 4px #f2b636, 0 0 0 7px #8a5310, 0 12px 16px -4px rgba(8, 24, 32, .5);
+}
+.pz-rule { display: flex; align-items: center; min-height: 5em; font-size: var(--f10); }
+
+.pz-board { margin-block: auto; flex: 1; min-height: 0; max-height: 400px; display: grid; grid-template: repeat(2, 1fr) / repeat(3, 1fr); gap: 8px; margin-inline: 2px; padding: 8px; border: 11px solid var(--none); border-radius: var(--r6); background: linear-gradient(#2a5566, #2a5566) padding-box, linear-gradient(#c39a68, #b8864c 50%, #a67944) border-box; box-shadow: 0 5px 0 #80562f, 0 16px 18px -6px rgba(8, 24, 32, .5); }
+.pz-cell { position: relative; min-width: 0; min-height: 0; border-radius: var(--r4); background: #214554; box-shadow: inset 0 3px 0 #162f39, 0 1px 0 rgba(255, 255, 255, .1); }
+.pz-cell > img { border-radius: var(--r-26); position: absolute; left: 50%; top: 50%; width: min(78%, 92px); height: auto; transform: translate(-50%, -50%); visibility: hidden; }
+.pz-tile {
+  position: absolute; inset: 0; border-radius: var(--r4); background: radial-gradient(ellipse at 50% 28%, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 62%), var(--c); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .6), inset 0 -8px 0 rgba(0, 0, 0, .24), 0 2px 0 rgba(0, 18, 28, .32);
+  color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; will-change: transform;
+}
+.pz-tile:active { transform: translateY(3px); }
+.pz-tile b { font-size: var(--f4); line-height: 1.1; font-weight: 600; }
+.pz-tile[data-v="0"] { --c: #8fbfe8; }
+.pz-tile[data-v="1"] { --c: #7fd6c0; }
+.pz-tile[data-v="2"] { --c: #93d98a; }
+.pz-tile[data-v="6"] { --c: #ffdc70; }
+.pz-tile[data-v="8"] { --c: #ffb84d; }
+.pz-tile[data-v="10"] { --c: #ff9f7a; }
+.pz-say { min-height: 3.4em; margin: 20px 3px 6px; display: grid; place-items: center; text-align: center; font-size: var(--f6); text-wrap: balance; }
+.pz-fly { position: fixed; z-index: var(--z-fly); left: 0; top: 0; font-size: var(--f7); font-weight: 700; color: var(--cream); pointer-events: none; }
+
+/* the end */
+.pz-end { align-items: center; justify-content: center; text-align: center; gap: 8px; }
+.pz-card { width: 100%; padding: 0 18px 22px; display: flex; flex-direction: column; align-items: center; gap: 8px; border-radius: var(--r6); color: var(--ink); background: linear-gradient(#fffdf8, #f5ead5); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .55), 0 0 0 4px #f2b636, 0 0 0 7px #8a5310, 0 22px 34px -10px rgba(0, 0, 0, .55); }
+.pz-card .lab-ribbon { margin: -20px auto 10px; }
+.pz-card .lab-ribbon:empty + .pz-face { margin-top: 24px; }
+.pz-total { display: grid; }
+.pz-unit { font-size: var(--f7); }
+.pz-number { font-size: var(--f8); line-height: 0.95; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pz-won { font-size: var(--pz-fs-go); color: var(--lab-rust); }
+.pz-go { margin-top: 26px; flex: none; width: min(300px, 100%); height: 58px; border-radius: var(--pz-r-go); background: #34b352; box-shadow: inset 0 -5px 0 #1d7a35; font-size: var(--pz-fs-go); text-shadow: -1px -1px 0 #16632b, 1px -1px 0 #16632b, -1px 1px 0 #16632b, 1px 1px 0 #16632b, 0 3px 0 #16632b; }
+.pz-go:active { transform: translateY(2px); }
+.pz-plain { margin-top: 10px; min-height: 44px; padding: 0 14px; text-decoration: underline; text-underline-offset: 5px; }
+.pz-tile.pz-safe { box-shadow: inset 0 0 0 6px #1d7a35, inset 0 -8px 0 rgba(0, 0, 0, 0.16); }
+/* the offer takes the place of the rule, known by then: nothing under it moves */
+.pz-cat > .offer:not([hidden]) + .pz-rule { display: none; }
+.pz-cat > .offer { justify-self: center; text-wrap: balance; }
+.pz-cat > .offer:disabled { opacity: 1; }
+/* a low screen: the card of the end stays under the wood */
+/* stylelint-disable-next-line media-feature-name-disallowed-list -- the page is the whole screen: its height is the room there is (container queries are newer than the oldest phones) */
+@media (max-height: 700px) {
+  .pz-end { padding-top: 54px; }
+  .pz-end .pz-card { padding-bottom: 14px; gap: 6px; }
+  .pz-end .pz-face { width: 78px; height: 78px; }
+  .pz-end .pz-number { font-size: 4rem; }
+  .pz-end .pz-go { margin-top: 14px; }
+  .pz-end .pz-plain { margin-top: 8px; }
+}

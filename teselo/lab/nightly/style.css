@@ -1,0 +1,70 @@
+/* 1.5.1 nightly: the page of the game of the day, on the ground of the small games.
+ * A page of its own (no tokens.css): its scales are named here. [id="..."] weighs like a class, so skin.css can dress what is here. */
+@font-face { font-family: "GK Fredoka"; src: url("../predict/art/fredoka.woff2") format("woff2"); font-weight: 300 700; font-display: block; }
+:root { --c-4a2c17: #4a2c17; --f-14px: 14px; --r-22px: 22px; --ink: #fffaf0; --soft: #c3d6d8; --mark: #ffbf3a; --plate: #3b7180; --plate-d: #214a58; 
+  --fs-lg: 16px; --fs-goal: 17px; --fs-xl: 18px; --fs-times: 20px; --fs-2xl: 22px; --fs-go: 24px; --fs-score: 32px; --fs-total: 52px;
+  --r-none: 0px; --r-xs: 6px; --r-mark: 9px; --r-xl: 14px; --r-star: 17px; --r-sheet: 20px; --z-1: 1; --z-2: 2; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none; }
+html, body { height: 100%; overflow: hidden; }
+body { display: flex; flex-direction: column; align-items: center; padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l); background: #2c5a6a; color: var(--ink); font: 600 18px/1.25 "GK Fredoka", ui-rounded, system-ui, sans-serif; user-select: none; touch-action: none; }
+button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; border-radius: var(--r-xl); }
+[id="top"] { position: relative; z-index: var(--z-2); display: flex; align-items: center; flex: none; height: 56px; width: 100%; max-width: 480px; }
+[id="top"] button { width: 48px; height: 48px; flex: none; border-radius: var(--r-xl); }
+[id="top"] svg { display: block; width: 28px; height: 28px; margin: auto; fill: none; stroke: currentcolor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+/* «sure» (starting over asks twice) is dressed by skin.css */
+[id="date"] { flex: 1; min-width: 0; text-align: center; font-size: var(--fs-times); white-space: nowrap; }
+/* how it is played: the pictures of the rules, and beside them the sentence of the one with the golden edge */
+[id="how"] { display: flex; align-items: center; gap: 12px; flex: none; width: 100%; max-width: 420px; min-height: 76px; margin: 18px 0 14px; padding: 8px 14px 8px 8px; border-radius: var(--r-22px); background: linear-gradient(#fff9ea, #f6ebd2); color: var(--c-4a2c17); box-shadow: inset 0 2px 0 rgb(255 255 255 / 80%), 0 0 0 3px #f2a93b, 0 5px 0 3px #c97f1e, 0 14px 16px -8px rgb(40 20 60 / 50%); }
+[id="rules"] { flex: none; display: grid; grid-template-columns: repeat(2, auto); gap: 8px; }
+[id="rules"] button { width: 58px; height: 58px; border-radius: var(--r-xl); background: linear-gradient(#3f7787, #285766); transition: transform .18s, box-shadow .18s; }
+[id="rules"] button:active { transform: translateY(2px); }
+[id="rules"] button.nt-on { box-shadow: 0 0 0 3px #fff9ea, 0 0 0 6px var(--mark); }
+[id="rules"] canvas { display: block; width: 100%; height: 100%; }
+[id="rules"].nt-many button { width: 44px; height: 44px; border-radius: var(--r-mark); }
+[id="say"] { flex: 1; min-width: 0; font-size: var(--lab-fs-17); line-height: 1.22; text-align: left; }
+[id="stage"] { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 0; }
+[id="cv"] { display: block; }
+[id="watch"] { position: absolute; top: 9px; left: 50%; padding: 6px 22px 7px; transform: translateX(-50%); white-space: nowrap; background: linear-gradient(#2d9a7a, #14594a); color: var(--ink); font-size: var(--fs-xl); clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%, 10px 50%); opacity: 0; transition: opacity .2s; pointer-events: none; }
+[id="watch"].nt-on { opacity: 1; }
+[id="tray"] { height: 46px; margin-top: 6px; }
+[id="next"] { display: block; }
+[id="foot"] { position: relative; width: calc(100% - 6px); max-width: 420px; margin: 8px 0 7px; }
+[id="nums"] { display: flex; align-items: baseline; gap: 10px; }
+[id="score"] { font-size: var(--fs-score); line-height: 1.1; font-variant-numeric: tabular-nums; }
+[id="goal"] { color: var(--soft); font-style: normal; font-size: var(--fs-goal); white-space: nowrap; font-variant-numeric: tabular-nums; }
+[id="times"] { color: var(--mark); font-style: normal; font-size: var(--fs-times); }
+[id="bar"] { position: relative; height: 16px; margin: 8px 8px 24px 0; border-radius: var(--r-mark); background: rgb(0 0 0 / 34%); box-shadow: inset 0 2px 3px rgb(0 0 0 / 40%); }
+[id="fill"] { position: absolute; inset: 2px; border-radius: var(--r-xs); background: linear-gradient(#ffe58a, #ffb52e); transform: scaleX(0); transform-origin: 0 50%; transition: transform .35s; }
+[id="left"] { position: absolute; right: 16px; top: 15px; font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+/* a mark of the bar: a star, and under it the coins it pays */
+[id="bar"] u { position: absolute; top: -8px; width: 32px; height: 32px; margin-left: -20px; background: url("../art/star.webp") center / contain no-repeat; text-decoration: none; filter: grayscale(1) brightness(.72); }
+[id="bar"] u b { position: absolute; left: 50%; top: 31px; transform: translateX(-50%); display: flex; align-items: center; gap: 3px; font-size: var(--f-14px); line-height: 1; }
+[id="bar"] u b::before { content: ""; width: 15px; height: 15px; background: url("../art/coin.webp") center / contain no-repeat; }
+[id="bar"] u.nt-on { filter: none; animation: got .4s ease-out; }
+@keyframes got { 40% { transform: scale(1.6); } }
+[id="end"] { position: fixed; z-index: var(--z-1); inset: 0; display: flex; align-items: flex-end; justify-content: center; background: rgb(10 24 30 / 55%); animation: dim .28s ease-out; }   /* under the top bar: the way out works here too */
+@keyframes dim { from { background: transparent; } }
+[id="end"][hidden] { display: none; }
+[id="card"] { width: 100%; max-width: 460px; padding: 22px calc(var(--safe-r) + 6px) calc(var(--safe-b) + 6px) calc(var(--safe-l) + 6px); border-radius: var(--r-sheet) var(--r-sheet) var(--r-none) var(--r-none); background: #1c3f4c; text-align: center; animation: up .28s ease-out; }
+@keyframes up { from { transform: translateY(100%); } }
+[id="card"] [id="ribbon"] { margin: -42px auto 14px; }
+[id="card"] [id="ribbon"]:empty + [id="stars"] { margin-top: 0; }
+[id="stars"] { display: flex; justify-content: center; gap: 12px; }
+[id="stars"] i { width: 34px; height: 34px; border: 4px solid var(--plate); border-radius: var(--r-star); background: var(--plate-d); }
+/* a won star is gold: skin.css */
+[id="sum"] { margin-top: 6px; }
+[id="total"] { font-size: var(--fs-total); line-height: 1.1; font-variant-numeric: tabular-nums; }
+[id="unit"] { font-size: var(--fs-2xl); }
+[id="won"] { margin-top: 8px; font-size: var(--fs-go); }
+[id="crowd"], [id="gone"] { text-wrap: balance; font-size: var(--fs-lg); color: var(--soft); }
+[id="crowd"] { min-height: 20px; }
+/* its green is skin.css (#replay) */
+button[id="replay"] { display: block; margin: 14px auto 8px; width: min(300px, 100%); height: 58px; font-size: var(--fs-go); text-shadow: -1px -1px 0 #16632b, 1px -1px 0 #16632b, -1px 1px 0 #16632b, 1px 1px 0 #16632b, 0 3px 0 #16632b; }
+button[id="replay"]:active { transform: translateY(2px); }
+@media (prefers-reduced-motion: reduce) { [id="card"], [id="end"], [id="bar"] u.nt-on { animation: none; } [id="rules"] button, [id="fill"], [id="watch"] { transition: none; } }
+[id="twice"]:not([hidden]), [id="undo"]:not([hidden]) { display: block; margin: 10px auto 0; }
+/* a low screen: the ribbon fits between the rules and the board */
+/* stylelint-disable-next-line media-feature-name-disallowed-list -- the page is the whole screen: its height is the room there is (container queries are newer than the oldest phones) */
+@media (max-height: 700px) { [id="watch"] { top: -9px; padding: 3px 20px 4px; font-size: var(--fs-lg); line-height: 1.2; } }

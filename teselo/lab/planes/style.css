@@ -1,0 +1,72 @@
+/* Aviones: the map fills the page; the words stand on a plain band below it, which slides and never pushes the map */
+@font-face { font-family: "GK Fredoka"; src: url("../predict/art/fredoka.woff2") format("woff2"); font-weight: 300 700; font-display: block; }
+:root { --c-ffe9bd: #ffe9bd; --f-14px: 14px; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: var(--lab-clear); }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: #2c5a6a; color: var(--lab-cream); font: 600 20px/1.25 "GK Fredoka", ui-rounded, system-ui, sans-serif; user-select: none; -webkit-user-select: none; animation: come .22s ease-out; }
+/* stylelint-disable selector-max-id -- a page of its own with fixed ids in its HTML, one of each; the script finds the same elements by them */
+#stage, #cv { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+header { position: fixed; z-index: var(--z-2); gap: 8px; top: var(--safe-t); left: 0; right: 0; height: 56px; padding: 0 var(--safe-r) 0 calc(var(--safe-l) + 56px); display: flex; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
+#head { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+#title { font-size: var(--lab-fs-20); font-weight: 600; line-height: 1.1; }
+#step { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--f-14px); line-height: 1.15; color: var(--c-ffe9bd); }
+#prize { min-width: 54px; }
+#close { position: absolute; left: var(--safe-l); top: 4px; width: 48px; height: 48px; pointer-events: auto; }
+#close svg { display: block; width: 28px; height: 28px; margin: auto; fill: var(--lab-no-paint); stroke: var(--lab-same); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+button { font: inherit; color: var(--lab-same); border: 0; padding: 0; background: none; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid #ffbf3a; outline-offset: 2px; border-radius: var(--r-xl); }
+.go { display: block; width: min(300px, 100%); height: 58px; flex: none; margin: 0 auto; border-radius: var(--r-2xl); background: #34b352; box-shadow: inset 0 -5px 0 #1d7a35; font-size: var(--lab-fs-24); text-shadow: -1px -1px 0 #16632b, 1px -1px 0 #16632b, -1px 1px 0 #16632b, 1px 1px 0 #16632b, 0 3px 0 #16632b; }
+.go:active { transform: translateY(2px); }
+
+#low, #panel { position: fixed; z-index: var(--z-2); left: 0; right: 0; bottom: 0; background: #1c3f4c; color: var(--lab-cream); text-align: center; transition: transform .3s cubic-bezier(.3, .7, .3, 1); }
+#low { padding: 14px 0 calc(8px + var(--safe-b)); }
+#panel.short { --cut: 80px; transform: translateY(var(--cut)); }
+#panel.short.sum { --cut: 40px; }
+#panel.short #told { bottom: calc(14px + var(--cut) + var(--safe-b)); }
+#low.off, #panel.off { transform: translateY(102%); }
+#say { padding: 0 20px; font-size: var(--fs-2xl); line-height: 1.2; min-height: 55px; text-wrap: balance; display: grid; place-items: center; }
+#retry { margin-top: 12px; width: min(300px, calc(100% - 40px)); }
+#retry[hidden] { display: none; }
+#cities { display: flex; gap: 8px; margin-top: 10px; padding: 0 var(--safe-r) 0 var(--safe-l); overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+#cities::-webkit-scrollbar { display: none; }
+#cities button { flex: none; height: 46px; padding: 0 16px; border-radius: var(--r-xl); background: #fffdf8; box-shadow: inset 0 0 0 2px #e0cda6, inset 0 -5px 0 #d8c296; white-space: nowrap; font-size: var(--fs-xl); }
+#cities button[aria-pressed="true"] { background: #23856f; color: var(--lab-white); box-shadow: inset 0 -5px 0 #17695a; }
+#cities button:first-child { margin-left: auto; }
+#cities button:last-child { margin-right: auto; }
+#retry.plain { width: auto; height: 46px; margin-top: 10px; font-size: var(--lab-fs-17); }
+#credit { display: block; margin-top: 8px; padding: 0 20px; font-size: var(--fs-md); font-weight: 500; line-height: 1.2; text-wrap: balance; color: var(--lab-mist-2); }
+
+#panel { height: calc(312px + var(--safe-b)); padding: 14px calc(var(--safe-r) + 4px) calc(14px + var(--safe-b)) calc(var(--safe-l) + 4px); }
+#ask, #told { position: absolute; inset: 14px calc(var(--safe-r) + 4px) calc(14px + var(--safe-b)) calc(var(--safe-l) + 4px); max-width: 440px; margin: 0 auto; transition: opacity .2s; }
+#ask.off, #told.off { opacity: 0; pointer-events: none; }
+#panel.rise #ask, #panel.rise #told { transition: none; }
+#air { font-size: var(--fs-3xl); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#high { font-size: var(--lab-fs-17); font-weight: 500; color: var(--lab-mist); }
+#what { font-size: clamp(17px, 5.3vw, 22px); white-space: nowrap; font-weight: 600; margin: 8px 0 10px; color: var(--lab-gold); }
+#opts { display: grid; gap: 8px; }
+#opts button { height: 54px; padding: 0 12px 4px; border-radius: var(--r-xl); background: #fffdf8; box-shadow: inset 0 0 0 2px #e0cda6, inset 0 -5px 0 #d8c296; font-size: var(--lab-fs-21); line-height: 1.05; }
+#opts button:active { transform: translateY(2px); }
+#opts button.yes { color: var(--lab-white); background: #1d7a35; box-shadow: inset 0 -4px 0 #14572a; }
+#opts button.no { color: var(--lab-white); background: #c0452f; box-shadow: inset 0 -4px 0 #8c2d1c; }
+#told .lab-ribbon { flex: none; margin: 0 auto; }
+#told { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+#trip { font-size: var(--lab-fs-17); font-weight: 500; }
+#trip:empty { display: none; }
+#answer { font-size: var(--fs-2xl); line-height: 1.2; text-wrap: balance; }
+#won { min-height: 34px; font-size: var(--lab-fs-24); }
+#won:empty { display: none; }
+/* stylelint-disable-next-line media-feature-name-disallowed-list -- the page is the whole screen: its height is the room there is (container queries are newer than the oldest phones) */
+@media (max-height: 600px) {
+  #panel { height: calc(268px + var(--safe-b)); }
+  #opts button { height: 46px; font-size: var(--lab-fs-19); }
+  #what { margin: 4px 0 6px; }
+}
+@keyframes come { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body { animation: none; } #low, #panel, #ask, #told { transition: none; } }
+/* the offer under the three answers: the band is taller while a question has it */
+#panel.tall { height: calc(366px + var(--safe-b)); }
+#fewer { display: block; margin: 8px auto 0; }
+#opts button.out { opacity: .25; }
+/* stylelint-disable-next-line media-feature-name-disallowed-list -- the page is the whole screen: its height is the room there is (container queries are newer than the oldest phones) */
+@media (max-height: 600px) { #panel.tall { height: calc(322px + var(--safe-b)); } }
+/* stylelint-enable selector-max-id */

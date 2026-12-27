@@ -1,0 +1,38 @@
+/* Radio: the map of the world on the ground of the small games; the foot keeps its room, so nothing moves when words or the button come */
+@font-face { font-family: "GK Fredoka"; src: url("../predict/art/fredoka.woff2") format("woff2"); font-weight: 300 700; font-display: block; }
+:root { --c-ffe9bd: #ffe9bd; --f-14px: 14px; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: var(--lab-clear); }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: #2c5a6a; color: var(--lab-cream); font: 600 20px/1.25 "GK Fredoka", ui-rounded, system-ui, sans-serif; user-select: none; -webkit-user-select: none; animation: come .22s ease-out; }
+/* stylelint-disable selector-max-id -- a page of its own with fixed ids in its HTML, one of each; the script finds the same elements by them */
+#cv { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+header { position: fixed; z-index: var(--z-2); top: var(--safe-t); left: 0; right: 0; height: 56px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 var(--safe-r) 0 calc(var(--safe-l) + 56px); pointer-events: none; }
+#head { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+#count { font-size: var(--lab-fs-20); line-height: 1.1; }
+#step { font-size: var(--f-14px); line-height: 1.15; color: var(--c-ffe9bd); }
+#close { position: absolute; left: var(--safe-l); top: 4px; width: 48px; height: 48px; pointer-events: auto; }
+#close svg { display: block; width: 28px; height: 28px; margin: auto; fill: var(--lab-no-paint); stroke: var(--lab-same); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+button { font: inherit; color: var(--lab-same); border: 0; padding: 0; background: none; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid #ffbf3a; outline-offset: 2px; border-radius: var(--r-xl); }
+#live { position: fixed; z-index: var(--z-2); top: calc(var(--safe-t) + 72px); left: 50%; width: max-content; height: 34px; padding: 0 14px 0 8px; transform: translateX(-50%); border-radius: var(--r-2xl); background: linear-gradient(#6d4420, #4a2c12); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: var(--lab-fs-17); opacity: 0; transition: opacity .25s; pointer-events: none; }
+#live.on { opacity: 1; }
+#live svg { width: 40px; height: 24px; fill: var(--lab-no-paint); stroke: var(--lab-cream); stroke-width: 2.4; stroke-linecap: round; }
+#live circle { fill: var(--lab-red); stroke: var(--lab-no-paint); }
+#live path { opacity: .2; transition: opacity .2s; }
+#live path.on { opacity: 1; }
+footer { position: fixed; z-index: var(--z-2); left: 0; right: 0; bottom: 0; height: calc(var(--safe-b) + 216px); padding: 24px calc(var(--safe-r) + 4px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 4px); display: flex; flex-direction: column; align-items: center; text-align: center; }
+footer .lab-ribbon { position: absolute; top: -26px; left: 50%; transform: translateX(-50%); }
+#say, #more, #won, #go { transition: opacity .2s; }
+#say { margin-top: auto; font-size: var(--fs-2xl); line-height: 1.2; text-wrap: balance; }
+#more { margin-top: 3px; }
+#won { margin-top: 3px; white-space: pre-line; }
+#say:empty, #more:empty, #won:empty { display: none; }
+#go { width: min(300px, 100%); height: 58px; margin-top: auto; flex: none; border-radius: var(--r-2xl); background: #34b352; box-shadow: inset 0 -5px 0 #1d7a35; font-size: var(--lab-fs-24); text-shadow: -1px -1px 0 #16632b, 1px -1px 0 #16632b, -1px 1px 0 #16632b, 1px 1px 0 #16632b, 0 3px 0 #16632b; pointer-events: auto; }
+#go.off { visibility: hidden; height: 0; }
+#go:active { transform: translateY(2px); }
+@keyframes come { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body { animation: none; } #say, #more, #won, #go, #live, #live path { transition: none; } }
+#zone, #twice, #quiet { flex: none; margin-top: 12px; }
+#quiet { margin-bottom: 14px; }   /* its raised edge and the pressed button below: 12 px stay between them */
+#quiet[hidden] { display: none; }
+/* stylelint-enable selector-max-id */

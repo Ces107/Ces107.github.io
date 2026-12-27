@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es" class="lab-predict">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="../../game/fingers.js"></script>
+<script src="../../game/ends.js"></script>
+<script src="../../game/alive.js"></script>
+<script src="../edges.js"></script>
+<title>Teselo</title>
+<link rel="stylesheet" href="../../game/safe.css">
+<link rel="stylesheet" href="predict.css">
+<link rel="stylesheet" href="../offer.css">
+<link rel="stylesheet" href="../skin.css">
+</head>
+<body class="pz low">
+<button id="close" class="pz-close" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<main id="game" class="pz-game pz-page">
+  <header class="pz-head">
+    <p id="step" class="pz-sum pz-step"></p>
+    <p id="sum" class="pz-sum"></p>
+  </header>
+  <ol id="turns" class="pz-turns" aria-hidden="true"></ol>
+  <div id="cat" class="pz-cat">
+    <img id="face" class="pz-face" src="../art/cat.webp" alt="" width="84" height="84">
+    <button id="empty" type="button" hidden></button>
+    <p id="rule" class="pz-rule"></p>
+  </div>
+  <div id="board" class="pz-board"></div>
+  <p id="say" class="pz-say tray" aria-live="polite"></p>
+</main>
+<section id="end" class="pz-end pz-page" hidden>
+  <p id="top" class="pz-sum pz-name"></p>
+  <div class="pz-card">
+  <h2 id="ribbon" class="lab-ribbon lab-gold"></h2>
+  <img id="endface" class="pz-face pz-endface" src="../art/cat.webp" alt="" width="110" height="110">
+  <p class="pz-total"><b id="number" class="pz-number"></b><span id="unit" class="pz-unit"></span></p>
+  <p id="best" class="lab-best" hidden></p>
+  <p id="won" class="pz-won lab-coins" hidden><b></b></p>
+  <button id="twice" type="button" hidden></button>
+  </div>
+  <button id="again" class="pz-again pz-go" type="button"></button>
+  <button id="share" class="pz-share pz-plain" type="button"></button>
+</section>
+<script src="../kit.js"></script>
+<script src="cat.js"></script>
+<script src="../offer.js"></script>
+<script src="predict.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+- fredoka.woff2: Fredoka, SIL Open Font License 1.1 (copy of gamekit/assets/fonts/fredoka.woff2)

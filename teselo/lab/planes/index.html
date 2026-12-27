@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es" class="lab-planes">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<script src="../../game/fingers.js"></script>
+<script src="../../game/ends.js"></script>
+<script src="../../game/alive.js"></script>
+<script src="../edges.js"></script>
+<title>Aviones</title>
+<link rel="stylesheet" href="../../game/safe.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../offer.css">
+<link rel="stylesheet" href="../skin.css">
+</head>
+<body>
+<main id="stage"><canvas id="cv"></canvas></main>
+<header>
+  <button id="close" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div id="head"><b id="title"></b><span id="step"></span></div>
+  <span id="prize" class="lab-pill" hidden></span>
+</header>
+<footer id="low">
+  <p id="say" aria-live="polite"></p>
+  <button id="retry" type="button" class="go"></button>
+  <nav id="cities"></nav>
+  <small id="credit"></small>
+</footer>
+<section id="panel" class="off" inert>
+  <div id="ask">
+    <p id="air"></p>
+    <p id="high"></p>
+    <h1 id="what"></h1>
+    <div id="opts"></div>
+    <button id="fewer" type="button" hidden></button>
+  </div>
+  <div id="told" class="off" inert>
+    <h2 id="ribbon" class="lab-ribbon lab-gold"></h2>
+    <p id="answer" aria-live="polite"></p>
+    <p id="trip"></p>
+    <p id="best" class="lab-best" hidden></p>
+    <p id="won" class="lab-coins"></p>
+    <button id="twice" type="button" hidden></button>
+    <button id="next" type="button" class="go"></button>
+  </div>
+</section>
+<script src="../kit.js"></script>
+<script src="../radio/map.js"></script>
+<script src="land.js"></script>
+<script src="words.js"></script>
+<script src="globe.js"></script>
+<script src="../offer.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

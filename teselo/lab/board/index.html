@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es" class="lab-board">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="../../game/fingers.js"></script>
+<script src="../../game/ends.js"></script>
+<script src="../../game/alive.js"></script>
+<script src="../edges.js"></script>
+<title>Teselo</title>
+<link rel="stylesheet" href="../../game/safe.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../offer.css">
+<link rel="stylesheet" href="../skin.css">
+</head>
+<body class="low" data-view="all">
+<header>
+  <button id="close" class="ib" type="button" data-l="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <nav>
+    <button id="t-all" type="button" aria-pressed="true"><b data-t="all"></b></button>
+    <button id="t-one" type="button" aria-pressed="false"><b data-t="one"></b></button>
+  </nav>
+</header>
+<p id="off" hidden><span id="offsay"></span><button id="retry" class="plain" type="button" data-t="retry"></button></p>
+<main id="all">
+  <div id="top"><b id="where"></b><p id="pays"></p></div>
+  <div class="stage"><canvas id="cv"></canvas>
+    <button id="put" class="go" type="button" data-t="put" hidden></button>
+    <div id="rest" hidden><b data-t="tomorrow"></b></div></div>
+  <p id="gain" hidden></p>
+</main>
+<main id="wall">
+  <p id="choose" data-t="choose"></p>
+  <section><h2 data-t="today"></h2><div id="w-today" class="bcards"></div></section>
+  <section hidden><h2 data-t="older"></h2><div id="w-older" class="bcards"></div></section>
+  <section hidden><h2 data-t="done"></h2><div id="w-mine" class="bcards"></div></section>
+</main>
+<main id="play">
+  <div id="bar"><button id="back" class="ib" type="button" data-l="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><b id="whose"></b><span id="worth" class="lab-pill" hidden></span></div>
+  <div class="stage"><canvas id="cv1"></canvas>
+    <button id="again" class="go" type="button" data-t="retry" hidden></button>
+    <div id="end" class="paper" hidden><h2 id="verdict" class="lab-ribbon lab-gold"></h2><p id="first" data-t="first"></p><p id="paid" class="lab-coins"></p><button id="twice" type="button" hidden></button><button id="next" class="go" type="button" data-t="next"></button></div></div>
+</main>
+<p id="say" aria-live="polite"></p>
+<script src="../kit.js"></script>
+<script src="logic.js"></script>
+<script src="data.js"></script>
+<script src="words.js"></script>
+<script src="stage.js"></script>
+<script src="country.js"></script>
+<script src="../offer.js"></script>
+<script src="one.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

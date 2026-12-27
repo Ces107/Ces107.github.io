@@ -1,0 +1,8 @@
+/* 1.6.1 lab: the button of an offer, the same in every small game */
+.offer { min-height: 46px; max-width: 100%; flex: none; padding: 4px 18px 8px; border: 0; border-radius: var(--r-xl); background: #ffbf3a; box-shadow: inset 0 -4px 0 #b87413; color: var(--lab-ink); font: inherit; font-size: var(--fs-xl); line-height: 1.15; text-shadow: none; text-decoration: none; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+/* stylelint-disable-next-line declaration-no-important -- hidden must win over the pages' own display rules, some of them by id */
+.offer[hidden] { display: none !important; }
+.offer:active { transform: translateY(2px); }
+.offer:disabled { opacity: .6; }
+/* the next round was asked for and is on its way (the ad consent can take some seconds): only the way back still answers, and after a moment the buttons pale */
+.lab-wait button:not([id="close"]):not([id="back"]) { pointer-events: none; opacity: .6; transition: opacity .2s .3s; }

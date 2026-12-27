@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Teselo",
   "short_name": "Teselo",
-  "description": "Teselo: a calm daily block puzzle. Fit the pieces, clear rows and columns.",
+  "description": "Encaja piezas, completa líneas y levanta casas en una calle que existe.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

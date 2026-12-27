@@ -1,0 +1,2 @@
+/* what each street is named after: tools/plaques */
+(window.TzPlaques = window.TzPlaques || {}).medellin = {"s":{"Avenida Nutibara":["Nutibara, cacique de los catíos, gobernaba el occidente antioqueño y viajaba en una litera adornada con oro.","Nutibara, chief of the Catío people, ruled western Antioquia and travelled in a litter inlaid with gold.","Nutibara, cacique dos catíos, governava o oeste de Antioquia e viajava em uma liteira enfeitada com ouro.","","https://es.wikipedia.org/wiki/Cerro_Nutibara",["un cacique indígena","an Indigenous chief","um cacique indígena"]]}};

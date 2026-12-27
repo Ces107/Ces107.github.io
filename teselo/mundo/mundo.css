@@ -1,0 +1,597 @@
+/* Teselo 1.5.0 «Ciudad» look (S5 owns this file outside the fenced sections; S1 wrote the first version from 1.4.0).
+   master: Ildefons Cerdà, the street grid as the board · palette: the game's own board: deep teal-blue streets, cream
+   cells, the pastel tiles, the glossy green «go», gold coins, brown HUD chips · type: GK Fredoka (the game's display
+   face, borrowed from the parent page by look.js) everywhere, reading text included
+   · idea: the real city is the game's board, lit where people play · picture: real buildings from OpenStreetMap.
+   Kit (gk-theme.css / shell.css): a glossy face (--mu-gloss over a two-stop gradient), a 2 px rim and a bottom lip in the
+   dark of its colour, the press = 3-4 px down with half the lip. Other streams append their own section, fenced: S2-S7
+   each between their own S<n> comment fences (see API.md); the rules below that restyle their elements are in S5's part
+   and carry .mu-ui to win over the fences that come later. The tokens sit on html:root (not :root): the fences may
+   open their own :root block without a duplicate selector. */
+html:root {
+  /* the game's palette (shell.css + gk-theme.css): every fenced section reads these, so the whole city wears it */
+  --mu-ink: #33302b; --mu-ink2: #24211d; --mu-slate: #2a5566; --mu-cream: #fffaf0; --mu-cream2: #e8dcc4; --mu-sand: #e6d5b5;
+  --mu-blue: #2a9d84; --mu-blue-d: #17695a; --mu-red: #e0533d; --mu-red-d: #a24a17; --mu-red-n: #c33f2a; --mu-gold: #ffbf3a; --mu-green: #34b352;
+  --mu-me: #5fd0b3; --mu-me-t: #c9f5e8; --mu-rv: #a39e90; --mu-rv-t: #e2ddd0; --mu-white: #fff;
+  --mu-r-s: 6px; --mu-r: 12px; --mu-r-l: 18px; --mu-r-xl: 26px; --mu-r-top: 26px 26px 0 0; --mu-r-0: 0; --mu-r-foot: 0 0 22px 22px; --mu-pill: 999px; --mu-round: 50%;
+  --mu-none: transparent; --mu-cc: currentColor;
+  --mu-z-map: 1; --mu-z-hud: 2; --mu-z-toast: 4; --mu-z-sheet: 5; --mu-z-fly: 6; --mu-z-load: 7; --mu-load: #1c2627; --mu-z-under: -1;
+  --mu-f-xs: 0.6875rem; --mu-f-s: 1rem; --mu-f: 1.125rem; --mu-f-m: 1.25rem; --mu-f-l: 1.5rem; --mu-f-xl: 1.875rem; --mu-f-xxl: 2.5rem; --mu-f-hud: 2rem;
+  --mu-f-2xs: 0.75rem; --mu-f-sm: 0.875rem;
+  /* S5's own */
+  --mu-fd: "GK Fredoka", ui-rounded, "SF Pro Rounded", Nunito, "Segoe UI", system-ui, sans-serif;
+  --mu-fb: var(--mu-fd);   /* one face everywhere: the game reads in Fredoka too */
+  --mu-gloss: linear-gradient(rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.08)) top / 100% 46% no-repeat;
+  --mu-ground: #2c5a6a;                        /* look.js writes the street colour of this hour */
+  --mu-title: #2d6f60;                         /* the game's title teal */
+  --mu-mute: #5f5748;
+  --mu-cta-l: #78e07f; --mu-cta-d: #1f7f39; --mu-cta-ink: #16632b;
+  --mu-teal-l: #5fd0b3;
+  --mu-gold-l: #ffe48a; --mu-gold-d: #c87d0e; --mu-gold-ink: #5a3500; --mu-ok: #17703a; --mu-orange: #f5a01a; --mu-orange-d: #a95a00;
+  --mu-cream-l: #fffdf6; --mu-cream-m: #f3e7cf; --mu-cream-d: #d3c09a;
+  --mu-chip1: #6a4a33; --mu-chip2: #4a3222;
+  /* 1.9.0: the main game's wood, gold edge and brown ink (BRIEF: the same parts on every screen) */
+  --mu-wood1: #c99559; --mu-wood2: #9c6a36; --mu-wood-d: #5e3d1c; --mu-edge: #f2a93b; --mu-edge-d: #c97f1e; --mu-brown: #4a2c17; --mu-panel1: #fff9ea; --mu-panel2: #f6ebd2;
+  --mu-ol-brown: -1px -1px 0 var(--mu-brown), 1px -1px 0 var(--mu-brown), -1px 1px 0 var(--mu-brown), 1px 1px 0 var(--mu-brown), 0 2px 0 var(--mu-brown);
+  --mu-chip-lit: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -2px 0 rgba(0, 0, 0, 0.25), 0 3px 6px -2px rgba(60, 30, 10, 0.5);
+  --mu-paper-d: #eadcc0;                       /* the sheet's paper at its foot */
+  --mu-veil: rgba(10, 24, 34, 0.55);
+  --mu-hi: rgba(255, 255, 255, 0.38);
+  --mu-drop: 0 12px 18px -10px rgba(0, 0, 0, 0.55);
+  /* white words outlined in a dark: the game's display treatment (1.3.0 STYLE) */
+  --mu-ol-dark: -1px -1px 0 var(--mu-ink2), 1px -1px 0 var(--mu-ink2), -1px 1px 0 var(--mu-ink2), 1px 1px 0 var(--mu-ink2), 0 2px 0 var(--mu-ink2);
+  --mu-ol-cta: -1px -1px 0 var(--mu-cta-ink), 1px -1px 0 var(--mu-cta-ink), -1px 1px 0 var(--mu-cta-ink), 1px 1px 0 var(--mu-cta-ink), 0 3px 0 var(--mu-cta-ink);
+  --mu-ol-teal: -1px -1px 0 var(--mu-blue-d), 1px -1px 0 var(--mu-blue-d), -1px 1px 0 var(--mu-blue-d), 1px 1px 0 var(--mu-blue-d), 0 2px 0 var(--mu-blue-d);
+  --mu-ol-gold: -1px -1px 0 var(--mu-gold-ink), 1px -1px 0 var(--mu-gold-ink), -1px 1px 0 var(--mu-gold-ink), 1px 1px 0 var(--mu-gold-ink), 0 3px 0 var(--mu-gold-ink);
+  /* the game's coin: a gold disc, a lighter centre, a darker rim */
+  --mu-coin: radial-gradient(circle at 38% 32%, #fff6c8 0 14%, #ffd84f 22% 52%, #f2a91c 60% 100%);
+  /* rail disc size: shrinks on a short screen (no height media query: the gate forbids them) */
+  --mu-rb: clamp(42px, 6.3vh, 54px);
+  /* one margin for the whole map: 16 px from the glass on every side, under the camera's hole and over the gesture bar */
+  --mu-t: calc(var(--safe-t) + 4px);   /* game/safe.css: the one set of margins */
+  --mu-b: calc(var(--safe-b) + 6px);
+}
+* { margin: 0; box-sizing: border-box; -webkit-tap-highlight-color: var(--mu-none); }
+html, body { height: 100%; background: var(--mu-ground); overflow: hidden; touch-action: none; font-family: var(--mu-fb); color: var(--mu-cream); user-select: none; -webkit-user-select: none; }
+body > canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }   /* the map and its 3D twin only: a sheet's canvas (poster, replay, training, cards) stays in the sheet */
+button { font: inherit; color: var(--mu-cc); border: 0; background: none; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--mu-gold); outline-offset: 2px; }
+svg { width: 22px; height: 22px; fill: var(--mu-cc); flex: none; }
+
+/* scenes: body.mu-s-map / body.mu-s-duel show the matching panels */
+.mu-s-map .mu-onduel { display: none; }
+/* 1.5.1: the map's panels fade out in a duel (they went in one frame) and stay laid out: nothing is measured again on the way back */
+.mu-s-duel .mu-onmap { opacity: 0; visibility: hidden; transition: opacity 0.14s ease-out, visibility 0s 0.14s; }
+.mu-p { position: fixed; z-index: var(--mu-z-hud); }
+
+/* small coloured numbers on cream, dark enough to read (index.html's plain green and gold were under 3:1) */
+.mu-ui .fi-nx .fi-c { color: var(--mu-orange-d); }
+.ft-lv .mu-ui .fi-nx { display: none; }   /* one call at the foot, the green one: what comes next is the first row of «Más» */
+
+/* back on the map after a duel: the plate comes from the top, the discs from the right, «Jugar» from below */
+@media (prefers-reduced-motion: no-preference) {
+  .mu-s-map .mu-wood, .mu-s-map .mu-top, .mu-s-map .mu-coins, .mu-s-map .wo-feed { animation: lk-top 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+  .mu-s-map .mu-rail { animation: lk-in 0.3s ease-out; }   /* no translate: it holds the coin pill (fixed), which stood in the middle of the screen until the end */
+  .mu-s-map .mu-bot, .mu-s-map .mu-rules, .mu-s-map .fi-nx { animation: lk-foot 0.36s cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+}
+@keyframes lk-top { from { opacity: 0; translate: 0 -40px; } }
+@keyframes lk-in { from { opacity: 0; } }
+@keyframes lk-foot { from { opacity: 0; translate: 0 60px; } }
+
+/* ---------------- the map's top bar: a wooden bar as in the main game (look.js mountHud), on it the city (left), the coins, the exit ---------------- */
+.mu-wood { left: 0; right: 0; top: 0; height: calc(var(--mu-t) + 62px); border-radius: var(--mu-r-foot); pointer-events: none;
+  background: linear-gradient(90deg, rgba(74, 44, 23, 0.1), rgba(74, 44, 23, 0) 12% 30%, rgba(74, 44, 23, 0.08) 44%, rgba(74, 44, 23, 0) 58% 80%, rgba(74, 44, 23, 0.1)), linear-gradient(var(--mu-wood1), var(--mu-wood2));
+  box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.22), inset 0 -6px 0 var(--mu-wood-d), 0 8px 10px -6px rgba(0, 0, 0, 0.45); }
+.mu-top { left: var(--safe-l); top: var(--mu-t); max-width: calc(100% - 204px); display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 3px;
+  padding: 3px 4px 7px 0; border-radius: var(--mu-r-l); color: var(--mu-white); text-align: left; text-shadow: var(--mu-ol-brown); transition: transform 0.08s ease-out; }
+.mu-top:active { transform: translateY(3px); }
+.mu-top span { display: flex; align-items: center; gap: 5px; max-width: 100%; font-family: var(--mu-fd); font-size: var(--mu-f-m); line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mu-top span::before { content: ""; flex: none; width: 0.72em; height: 0.9em; background: var(--mu-red);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24'%3E%3Cpath d='M10 0C4.5 0 0 4.3 0 9.6 0 16.4 8.6 23.3 9 23.6c.6.5 1.4.5 2 0 .4-.3 9-7.2 9-14C20 4.3 15.5 0 10 0zm0 5.8a3.9 3.9 0 1 1 0 7.8 3.9 3.9 0 0 1 0-7.8z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24'%3E%3Cpath d='M10 0C4.5 0 0 4.3 0 9.6 0 16.4 8.6 23.3 9 23.6c.6.5 1.4.5 2 0 .4-.3 9-7.2 9-14C20 4.3 15.5 0 10 0zm0 5.8a3.9 3.9 0 1 1 0 7.8 3.9 3.9 0 0 1 0-7.8z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.mu-top b { display: inline-flex; align-items: baseline; gap: 1px; padding: 1px 8px; border-radius: var(--mu-pill); background: linear-gradient(var(--mu-chip1), var(--mu-chip2)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16); color: var(--mu-white); font-family: var(--mu-fd); font-weight: 400; font-size: var(--mu-f-sm); line-height: 1.3; text-shadow: none; }
+.mu-top b small { font-size: var(--mu-f-sm); }
+/* the city's emblem sticker (look.js sets --mu-emblem once the file loaded): big, over the plate's left end */
+.mu-top.mu-emb { padding-left: 70px; min-height: 56px; justify-content: center; }
+.mu-top.mu-emb::before { content: ""; position: absolute; left: 0; top: 50%; width: 70px; height: 78px; margin-top: -43px; background: var(--mu-emblem) center / contain no-repeat; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.3)); pointer-events: none; transition: opacity 0.18s; }
+.mu-top.mu-emb span::before { content: none; }
+.mu-top.mu-emb-wait::before, .mu-top.mu-emb-next::before { opacity: 0; }
+.mu-top.mu-emb span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; max-width: 120px; font-size: calc(var(--mu-f) * var(--mu-top-k, 1)); line-height: 1.02; }
+.mu-top.mu-two { gap: 1px; padding-block: 0 5px; }
+.mu-top.mu-two span { font-size: calc(var(--mu-f-s) * var(--mu-top-k, 1)); line-height: 1; }
+.mu-x { right: var(--safe-r); top: var(--mu-t); width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--mu-round); color: var(--mu-none); font-size: var(--mu-f-xs);
+  background: var(--mu-gloss), linear-gradient(var(--mu-cream-l), var(--mu-cream-m) 80%);
+  box-shadow: inset 0 0 0 2px var(--mu-cream-d), inset 0 -4px 0 var(--mu-cream-d), var(--mu-drop); transition: transform 0.08s ease-out; }
+.mu-x:active { transform: translateY(3px); }
+.mu-x::before { content: ""; position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; background: var(--mu-brown);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4l16 16M20 4L4 20' stroke='%23000' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4l16 16M20 4L4 20' stroke='%23000' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.mu-s-duel .mu-x { position: fixed; }
+.mu-s-duel .mu-x::before { content: none; }
+.mu-s-duel .mu-x::after { content: ""; position: absolute; }   /* duel190.css draws the arrow */
+.mu-msg { left: var(--safe-l); right: auto; max-width: calc(100% - 108px); top: calc(var(--mu-t) + 76px); max-height: 3.4em; overflow: hidden; padding: 6px 14px 8px; border-radius: var(--mu-r-l); background: linear-gradient(var(--mu-chip1), var(--mu-chip2)); box-shadow: var(--mu-chip-lit); font-family: var(--mu-fd); font-size: var(--mu-f-sm); line-height: 1.25; color: var(--mu-white); pointer-events: none; }
+.mu-msg:empty, .mu-ui.wo-tick .mu-msg { display: none; }   /* world.js says the message in its one news line */
+
+/* ---------------- the bottom: one cream dock with the next step (first.js) and the big «Jugar»; over its left end, today's rules ---------------- */
+.mu-rules { left: var(--safe-l); bottom: calc(var(--mu-b) + 98px); display: flex; min-height: 44px; align-items: center; }
+.mu-rules i { display: flex; align-items: center; gap: 4px; padding: 4px 14px 5px 6px; border-radius: var(--mu-pill); background: linear-gradient(var(--mu-chip1), var(--mu-chip2)); box-shadow: var(--mu-chip-lit); color: var(--mu-white);
+  font-style: normal; font-family: var(--mu-fd); font-size: var(--mu-f-sm); line-height: 1.1; }
+.mu-rules i img { width: 26px; height: 26px; margin: 0; object-fit: contain; }
+.mu-rules i img + img { margin-left: -8px; }
+.mu-rules i span { margin-left: 3px; }
+.mu-rules:active { transform: translateY(2px); }
+.mu-bot { left: calc(var(--safe-l) + 8px); right: calc(var(--safe-r) + 8px); bottom: calc(var(--mu-b) + 8px); display: flex; justify-content: center; gap: 10px; }
+.mu-bot::before { content: ""; position: absolute; z-index: var(--mu-z-under); left: -8px; right: -8px; top: -11px; bottom: -11px; max-width: 460px; margin: 0 auto; border-radius: var(--mu-r-xl); pointer-events: auto;
+  background: linear-gradient(var(--mu-panel1), var(--mu-panel2)); box-shadow: inset 0 0 0 3px var(--mu-edge), inset 0 -6px 0 var(--mu-edge-d), 0 10px 18px -8px rgba(60, 30, 10, 0.6); }
+.fi-on .mu-bot::before { top: -63px; }
+.fi-on .mu-rules { bottom: calc(var(--mu-b) + 150px); }
+.mu-btn { flex: 1; height: 58px; border-radius: var(--mu-r-l); font-family: var(--mu-fd); font-size: var(--mu-f-m); color: var(--mu-white); text-shadow: var(--mu-ol-teal);
+  background: var(--mu-gloss), linear-gradient(var(--mu-teal-l), var(--mu-blue) 80%); box-shadow: inset 0 0 0 2px var(--mu-blue-d), inset 0 -6px 0 var(--mu-blue-d), var(--mu-drop); }
+.mu-go { --c1: var(--mu-cta-l); --c2: var(--mu-green); --cd: var(--mu-cta-d); flex: 1; max-width: 440px; height: 72px; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 26px 7px 14px;
+  border-radius: var(--mu-r-xl); font-family: var(--mu-fd); font-weight: 400; font-size: var(--mu-f-xl); letter-spacing: 0.01em; color: var(--mu-white); text-shadow: var(--mu-ol-cta);
+  background: var(--mu-gloss), linear-gradient(var(--c1), var(--c2) 78%);
+  box-shadow: inset 0 0 0 2px var(--cd), inset 0 -8px 0 var(--cd), inset 0 4px 0 2px var(--mu-hi), 0 14px 20px -10px rgba(0, 0, 0, 0.55); transition: transform 0.08s ease-out, box-shadow 0.08s ease-out; }
+.mu-go:active { transform: translateY(4px); padding-bottom: 3px; box-shadow: inset 0 0 0 2px var(--cd), inset 0 -4px 0 var(--cd), inset 0 4px 0 2px var(--mu-hi), 0 6px 10px -6px rgba(0, 0, 0, 0.5); }
+.mu-go.mu-x2 { --c1: #ffd257; --c2: var(--mu-orange); --cd: var(--mu-orange-d); text-shadow: var(--mu-ol-gold); }
+.mu-go-ic { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--mu-round); color: var(--mu-green);
+  background: radial-gradient(circle at 50% 35%, #fff 0, #f1fbef 60%, #d6f1d4 100%); box-shadow: 0 3px 0 var(--cd), inset 0 -3px 0 rgba(0, 0, 0, 0.08); }
+.mu-x2 .mu-go-ic { color: var(--mu-orange-d); }
+.mu-go-ic svg { width: 24px; height: 24px; margin-left: 3px; }
+.mu-osm { position: fixed; left: 50%; transform: translateX(-50%); white-space: nowrap; bottom: calc(var(--in-b) + 1px); font-size: var(--mu-f-xs); line-height: 11px; color: var(--mu-white); z-index: var(--mu-z-map); padding: 1px 6px 2px; border-radius: var(--mu-pill); background: rgba(14, 34, 42, 0.62); }
+
+/* ---------------- the rail: the modules' buttons (look.js moves them here) as discs, one word or number under ---------------- */
+.mu-rail { position: fixed; z-index: var(--mu-z-hud); right: var(--safe-r); top: calc(var(--mu-t) + 74px); width: 64px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.mu-ui .mu-rail > .me-hud { display: contents; }
+.mu-ui .mu-rail > .me-hud[hidden] { display: none; }
+.mu-s-duel .mu-ui .mu-rail > .me-hud[hidden] { display: contents; }   /* it fades out with the rail around it */
+.mu-ui .mu-rail .mu-rb { --c1: var(--mu-cream-l); --c2: var(--mu-cream-m); --cd: var(--mu-cream-d);
+  position: relative; inset: auto; isolation: isolate; display: flex; flex-direction: column; align-items: center; gap: 0; width: 64px; height: auto; min-width: 0; min-height: 0; margin: 0;
+  padding: calc((var(--mu-rb) - 28px) / 2) 0 0; border-radius: var(--mu-r-0); background: none; box-shadow: none; pointer-events: auto; color: var(--mu-blue-d); transition: transform 0.08s ease-out; }
+.mu-ui .mu-rail .mu-rb::before { content: ""; position: absolute; z-index: var(--mu-z-under); top: 0; left: 50%; width: var(--mu-rb); height: var(--mu-rb); margin-left: calc(var(--mu-rb) / -2); border-radius: var(--mu-round);
+  background: var(--mu-gloss), linear-gradient(var(--c1), var(--c2) 80%); box-shadow: inset 0 0 0 2px var(--cd), inset 0 -5px 0 var(--cd), inset 0 3px 0 1px var(--mu-hi), 0 9px 14px -8px rgba(0, 0, 0, 0.6); }
+.mu-ui .mu-rail .mu-rb:active { transform: translateY(3px); }
+.mu-ui .mu-rail .mu-rb > svg, .mu-ui .mu-rail .mu-rb > i { display: block; width: 28px; height: 28px; flex: none; margin: 0; padding: 0; opacity: 1; filter: none; }
+.mu-ui .mu-rail .mu-rb > i svg { width: 28px; height: 28px; }
+.mu-ui .mu-rail .me-ic::before, .mu-ui .mu-rail .me-ic::after { content: none; }
+/* the word (or the module's number) on a brown pill over the disc's lower edge: it reads on any roof, street or weather */
+.mu-ui .mu-rail .mu-rb > .mu-rb-w, .mu-ui .mu-rail .mu-rb > b:not(.wo-n) { display: block; margin-top: calc((var(--mu-rb) - 28px) / 2 - 8px); max-width: 64px; padding: 1px 6px 2px; border-radius: var(--mu-pill); background: linear-gradient(var(--mu-chip1), var(--mu-chip2)); box-shadow: var(--mu-chip-lit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--mu-fd); font-weight: 400; font-size: var(--mu-f-2xs); line-height: 1.2; color: var(--mu-white); position: relative; }
+.mu-ui .mu-rail .mu-rb > small { display: none; }
+/* counts: a red pill on the disc's shoulder (S2's .wo-n, look.js's .mu-badge); the robot's level: a teal chip */
+.mu-ui .mu-rail .mu-rb .wo-n, .mu-ui .mu-rail .mu-rb .mu-badge { position: absolute; top: -3px; right: 4px; left: auto; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--mu-pill); background: var(--mu-red-n); color: var(--mu-white);
+  font-family: var(--mu-fd); font-style: normal; font-weight: 400; font-size: var(--mu-f-2xs); line-height: 20px; text-align: center; box-shadow: 0 0 0 2px var(--mu-cream-l), 0 2px 0 2px rgba(0, 0, 0, 0.2); display: none; }
+.mu-ui .mu-rail .mu-rb.wo-has .wo-n, .mu-ui .mu-rail .mu-rb.mu-has .mu-badge { display: block; }
+.mu-ui .mu-rail .mu-rb.mu-dot .mu-badge { min-width: 12px; width: 12px; height: 12px; padding: 0; top: 0; right: 10px; }
+.mu-ui .mu-rail .mu-lvl { position: absolute; top: -3px; left: 4px; right: auto; min-width: 20px; height: 18px; padding: 0 5px; border-radius: var(--mu-pill); background: var(--mu-blue-d); color: var(--mu-white);
+  font-family: var(--mu-fd); font-style: normal; font-size: var(--mu-f-2xs); line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--mu-cream-l); }
+.mu-ui .mu-rail .mu-lvl:empty { display: none; }
+/* album, goals and pass: their word, not a bare «0/30» (the sheet has the number) */
+.mu-ui .mu-rail .mu-rb:is(.mu-rb-album, .mu-rb-missions, .mu-rb-pass, .mu-rb-shop) > b:not(.wo-n) { display: none; }
+/* each disc's ink, and the rent disc in gold */
+.mu-ui .mu-rail .mu-rb-bell { color: var(--mu-blue-d); order: 2; }
+.mu-ui .mu-rail .mu-rb-season { color: var(--mu-gold-d); order: 3; }
+.mu-ui .mu-rail .mu-rb-robot { color: var(--mu-slate); order: 4; }
+.mu-ui .mu-rail .mu-rb-album { color: var(--mu-red); order: 5; }
+.mu-ui .mu-rail .mu-rb-missions { color: var(--mu-cta-d); order: 6; }
+.mu-ui .mu-rail .mu-rb-rent { --c1: var(--mu-gold-l); --c2: var(--mu-gold); --cd: var(--mu-gold-d); order: 1; color: var(--mu-gold-ink); }
+.mu-ui .mu-rail .mu-rb-rent > i { border-radius: var(--mu-round); background: var(--mu-coin); box-shadow: inset 0 0 0 2px var(--mu-gold-d); }
+.mu-ui .mu-rail .mu-rb-rent > b { color: var(--mu-gold-l); }
+.mu-ui .mu-rail .mu-rb.me-off { display: none; }
+/* the stickers (art/city, art/robots: boosters style, white outline) on teal discs; the module's own icon is the fallback */
+.mu-ui .mu-rail .mu-rb.mu-art { --c1: var(--mu-teal-l); --c2: var(--mu-blue); --cd: var(--mu-blue-d); }
+.mu-ui .mu-rail .mu-rb.mu-art > svg, .mu-ui .mu-rail .mu-rb.mu-art > i { display: none; }
+.mu-ui .mu-rail .mu-rb > .mu-rb-art { display: block; flex: none; width: 46px; height: 46px; margin: -9px 0; object-fit: contain; pointer-events: none; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.25)); }
+.mu-ui .mu-rail .mu-rb-rent.mu-art > b { color: var(--mu-gold-l); }
+/* one line of news under the city plate (world.js): the message of the day, the league and the last captures take turns.
+   Two lines at most, never cut; a toast takes its place while it shows */
+.mu-ui .wo-feed { top: calc(var(--mu-t) + 76px); left: var(--safe-l); max-width: calc(100% - 108px); height: auto; min-height: 32px; padding: 6px 13px 7px 10px; border-radius: var(--mu-r-l);
+  background: linear-gradient(var(--mu-chip1), var(--mu-chip2)); color: var(--mu-white); font-family: var(--mu-fd); font-size: var(--mu-f-sm); line-height: 1.2; text-align: left; white-space: normal; box-shadow: var(--mu-chip-lit); transition: opacity 0.18s ease-out, transform 0.18s ease-out; }
+.mu-ui .wo-feed span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; transition: opacity 0.16s ease-out; }
+.mu-s-map .mu-ui .wo-feed { transition: opacity 0.16s ease-out 0.4s; }   /* it comes back late: a toast right after a sheet found it back for a quarter of a second */
+.mu-ui .wo-feed.wo-swap span { opacity: 0; }
+.mu-ui .wo-feed i { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85); }
+.mu-ui .wo-feed.wo-gold { background: var(--mu-gloss), linear-gradient(var(--mu-gold-l), var(--mu-gold) 80%); color: var(--mu-gold-ink); box-shadow: inset 0 0 0 1.5px var(--mu-gold-d), 0 6px 10px -6px rgba(0, 0, 0, 0.5); }
+.mu-ui .wo-feed:active { transform: translateY(2px); }
+.mu-s-map .mu-ui .mu-toast.mu-open ~ .wo-feed, .mu-s-map .mu-ui .mu-sheet.mu-open ~ .wo-feed { opacity: 0; pointer-events: none; transition: opacity 0.08s 0.12s; }   /* a sheet's edge never cuts it in two */
+/* the rail on a short screen (look.js fitRail): smaller discs, then no words */
+.mu-ui .mu-rail.lk-r1 { --mu-rb: 40px; }
+.mu-ui .mu-rail.lk-r1 .mu-rb > .mu-rb-art { width: 40px; height: 40px; margin: -6px 0; }
+.mu-ui .mu-rail.lk-r2 .mu-rb { height: var(--mu-rb); min-height: 0; }
+.mu-ui .mu-rail.lk-r2 .mu-rb > :is(.mu-rb-w, b:not(.wo-n)) { display: none; }
+.mu-ui .mo-ev { top: calc(var(--mu-t) + 130px); left: var(--safe-l); max-width: calc(100% - 108px); box-sizing: border-box; }   /* never over the rail */
+.mu-ui .mo-ev-bar { flex: 1 1 84px; min-width: 0; max-width: 84px; }
+.mu-ui .mo-ev-n { flex: none; white-space: nowrap; }
+
+/* the coin pill (S3's [data-hud=coins], moved with its group): a brown HUD chip in the top bar, the coin over its left end */
+.mu-ui .mu-coins { position: fixed; z-index: var(--mu-z-hud); right: calc(var(--safe-r) + 52px); top: calc(var(--mu-t) + 2px); order: 0; display: flex; align-items: center; gap: 0; height: 40px; min-width: 86px; margin: 0; padding: 0 14px 2px 40px;
+  border-radius: var(--mu-pill); background: linear-gradient(var(--mu-chip1), var(--mu-chip2)); color: var(--mu-white); pointer-events: none;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), inset 0 -2px 0 rgba(0, 0, 0, 0.25), 0 3px 0 rgba(0, 0, 0, 0.25); font-family: var(--mu-fd); font-weight: 400; font-size: var(--mu-f-m); line-height: 1; }
+.mu-ui .mu-coins::before { content: none; }
+.mu-ui .mu-coins b { font-weight: 400; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); font-variant-numeric: tabular-nums; }
+.mu-ui .mu-coins .mu-coin, .mu-ui .mu-coins > i { position: absolute; left: -6px; top: 50%; width: 40px; height: 40px; margin-top: -20px; border-radius: var(--mu-round); background: url("art/city/coin.webp") center / contain no-repeat, var(--mu-coin); vertical-align: 0; }
+/* a city's first opening on this phone (look.js intro): its emblem and name in the middle, then the emblem flies to the plate */
+.mu-intro { position: fixed; z-index: var(--mu-z-fly); left: 0; right: 0; top: 30%; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+.mu-intro-em { width: 170px; height: 170px; object-fit: contain; filter: drop-shadow(0 10px 10px rgba(0, 0, 0, 0.35)); transform-origin: 50% 50%; }
+.mu-intro-n { font-family: var(--mu-fd); font-weight: 400; font-size: var(--mu-f-xxl); line-height: 1.05; color: var(--mu-white); text-shadow: var(--mu-ol-dark); text-align: center; padding: 0 20px; }
+/* a coin flying to the pill (look.js coinFly) */
+.mu-fly { position: fixed; z-index: var(--mu-z-fly); left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: var(--mu-round); background: var(--mu-coin); box-shadow: inset 0 0 0 2px var(--mu-gold-d), 0 2px 0 rgba(0, 0, 0, 0.25); pointer-events: none; will-change: transform; }
+
+/* ---------------- the real weather over the city (look.js: met.no via /v1/city/weather): rain, storm, snow fall in this
+   layer over the canvas and under the HUD; transform-only loops (composited: the map is not redrawn for them) ---------------- */
+.mu-wx { position: fixed; inset: 0; z-index: var(--mu-z-map); pointer-events: none; overflow: hidden; display: none; }
+.mu-wx.mu-wx-rain, .mu-wx.mu-wx-storm, .mu-wx.mu-wx-snow, .mu-wx.mu-wx-fog { display: block; }
+.mu-wx::before, .mu-wx::after { content: ""; position: absolute; left: 0; right: 0; top: -320px; bottom: 0; will-change: transform; }
+.mu-wx-rain::before, .mu-wx-storm::before {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='160'%3E%3Cg stroke='%23e4eef4' stroke-opacity='.5' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M12 6l-3 15M50 44l-3 15M92 16l-3 15M72 96l-3 15M24 114l-3 15M106 132l-3 15M38 74l-3 15'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 120px 160px;
+  animation: mu-fall-a 0.5s linear infinite; }
+.mu-wx-rain::after, .mu-wx-storm::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='106'%3E%3Cg stroke='%23d0dde6' stroke-opacity='.32' stroke-width='1' stroke-linecap='round'%3E%3Cpath d='M8 4l-2 10M44 30l-2 10M66 70l-2 10M22 84l-2 10M58 8l-2 10'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 80px 106px;
+  animation: mu-fall-b 0.75s linear infinite; }
+.mu-wx-storm::before { animation-duration: 0.36s; opacity: 1; }
+.mu-wx-storm::after { animation-duration: 0.55s; }
+.mu-wx-rain { background: linear-gradient(rgba(40, 60, 72, 0.16), rgba(40, 60, 72, 0)); }
+.mu-wx-storm { background: linear-gradient(rgba(20, 30, 42, 0.3), rgba(20, 30, 42, 0.06)); }
+.mu-wx-snow::before {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='160'%3E%3Cg fill='%23ffffff' fill-opacity='.85'%3E%3Ccircle cx='14' cy='12' r='2.4'/%3E%3Ccircle cx='70' cy='40' r='1.8'/%3E%3Ccircle cx='118' cy='22' r='2.2'/%3E%3Ccircle cx='40' cy='96' r='2.6'/%3E%3Ccircle cx='100' cy='120' r='1.9'/%3E%3Ccircle cx='128' cy='84' r='1.6'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 140px 160px;
+  animation: mu-fall-a 7s linear infinite; }
+.mu-wx-snow::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='106'%3E%3Cg fill='%23ffffff' fill-opacity='.55'%3E%3Ccircle cx='10' cy='20' r='1.3'/%3E%3Ccircle cx='60' cy='8' r='1.1'/%3E%3Ccircle cx='36' cy='64' r='1.4'/%3E%3Ccircle cx='80' cy='90' r='1.2'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 96px 106px;
+  animation: mu-fall-b 11s linear infinite; }
+/* cloud shadows drifting over the city on a grey day (and under the rain): three soft blobs, one slow transform loop */
+.mu-wx.mu-wx-cloud { display: block; }
+.mu-wx-cloud::before { left: -60%; right: -60%; top: -20%; bottom: -20%;
+  background: radial-gradient(38% 22% at 22% 30%, rgba(14, 30, 38, 0.2), rgba(14, 30, 38, 0) 70%), radial-gradient(30% 18% at 64% 62%, rgba(14, 30, 38, 0.16), rgba(14, 30, 38, 0) 70%), radial-gradient(34% 20% at 40% 86%, rgba(14, 30, 38, 0.14), rgba(14, 30, 38, 0) 70%);
+  animation: mu-drift 80s linear infinite alternate; }
+@keyframes mu-drift { from { transform: translateX(-18%); } to { transform: translateX(18%); } }
+.mu-wx-fog::before { top: 0; background: linear-gradient(rgba(206, 216, 220, 0.44), rgba(206, 216, 220, 0.16) 50%, rgba(206, 216, 220, 0) 78%); }
+/* real wind (>= 8 m/s): the rain and snow lean */
+.mu-wx-windy::before, .mu-wx-windy::after { left: -30%; right: -30%; rotate: 14deg; }
+@keyframes mu-fall-a { to { transform: translateY(160px); } }
+@keyframes mu-fall-b { to { transform: translateY(106px); } }
+@media (prefers-reduced-motion: reduce) { .mu-wx::before, .mu-wx::after { animation: none; } }
+body.mu-s-duel .mu-wx { display: none; }   /* out of the duel whole: hidden as the map's panels are, it still moved its two layers */
+
+/* ---------------- the duel's HUD (S4 may add its own in its fence) ---------------- */
+.mu-hud { left: var(--safe-l); right: calc(var(--safe-r) + 56px); top: var(--mu-t); height: 48px; display: flex; align-items: center; gap: 10px; font-family: var(--mu-fd); font-size: var(--mu-f-hud); line-height: 1; text-shadow: var(--mu-ol-dark); }
+.mu-s-map .mu-hud { display: none; }
+.mu-bar { flex: 1; height: 18px; padding: 3px; background: rgba(10, 20, 30, 0.55); border-radius: var(--mu-pill); overflow: hidden; display: flex; justify-content: space-between; box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.3), 0 0 0 2px rgba(255, 255, 255, 0.12); }
+.mu-bar u { display: block; height: 100%; width: 0; border-radius: var(--mu-pill); }
+.mu-sa { color: var(--mu-me-t); }
+.mu-sr { color: var(--mu-rv-t); }
+.mu-ub { background: linear-gradient(var(--mu-me-t), var(--mu-me) 60%); }
+.mu-ur { background: linear-gradient(var(--mu-rv-t), var(--mu-rv) 60%); }
+.mu-clk { position: fixed; z-index: var(--mu-z-hud); left: 0; right: 0; top: calc(56px + var(--safe-t)); text-align: center; font-family: var(--mu-fd); font-size: var(--mu-f-xl); line-height: 1; color: var(--mu-white); text-shadow: var(--mu-ol-dark); font-variant-numeric: tabular-nums; }
+.mu-auto { right: var(--safe-r); bottom: var(--safe-b); height: 44px; padding: 0 16px 3px; border-radius: var(--mu-pill); font-family: var(--mu-fd); font-size: var(--mu-f-s); color: var(--mu-white); text-shadow: var(--mu-ol-dark); display: none;
+  background: var(--mu-gloss), linear-gradient(#4f7f8d, var(--mu-slate) 80%); box-shadow: inset 0 0 0 2px #183843, inset 0 -4px 0 #183843, var(--mu-drop); }
+.mu-auto.mu-on { background: var(--mu-gloss), linear-gradient(var(--mu-cta-l), var(--mu-green) 80%); box-shadow: inset 0 0 0 2px var(--mu-cta-d), inset 0 -4px 0 var(--mu-cta-d), var(--mu-drop); text-shadow: var(--mu-ol-cta); }
+
+/* ---------------- while the city loads (core.js sign / lift): over everything, takes the taps ---------------- */
+.mu-load { position: fixed; inset: 0; z-index: var(--mu-z-load); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--mu-load); color: var(--mu-white); pointer-events: auto; }
+.mu-load i { width: 96px; height: 6px; border-radius: var(--mu-pill); background: linear-gradient(90deg, var(--mu-gold), var(--mu-cream-l)); animation: mu-load 0.8s ease-in-out infinite alternate; }
+.mu-load b { min-height: 1.3em; font-family: var(--mu-fd); font-weight: 400; font-size: var(--mu-f-l); line-height: 1.3; transition: opacity 0.2s; }
+.mu-load b:empty { opacity: 0; }
+.mu-load.mu-off { display: none; }
+/* under the picture of the last visit (game/city-picture.js): the buttons come up as it goes */
+.mu-kept .mu-ui > :not(.mu-load) { opacity: 0; }
+.mu-keptout .mu-ui > :not(.mu-load) { transition: opacity 0.2s ease-out; }
+.mu-asleep .mu-ui { visibility: hidden; }   /* under Inicio (city.home.live) */
+.mu-homing .mu-ui > * { opacity: 0; pointer-events: none; transition: opacity 0.16s ease-out; }   /* 1.9.0 L8 I2: down to the block of Inicio */
+.mu-load.mu-out { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.2s ease-out, visibility 0s 0.2s; }
+.mu-load.mu-out i { animation-play-state: paused; }
+.mu-sign .mu-x { z-index: calc(var(--mu-z-load) + 1); }
+@keyframes mu-load { from { opacity: 0.35; transform: scaleX(0.55); } }
+@media (prefers-reduced-motion: reduce) { .mu-load i { animation: none; } }
+
+/* ---------------- toast: one short line, always between the purse and the panel: never over a title or a button ---------------- */
+.mu-toast { position: fixed; z-index: var(--mu-z-toast); left: 0; right: 0; margin: 0 auto; width: max-content; top: calc(114px + var(--safe-t)); transform: translateY(-10px) scale(0.96); max-width: calc(100% - 32px); padding: 9px 16px 12px; border-radius: var(--mu-r-l);
+  background: linear-gradient(var(--mu-panel1), var(--mu-panel2)); color: var(--mu-brown); font-family: var(--mu-fd); font-size: var(--mu-f); line-height: 1.2; text-align: center; text-wrap: balance;
+  box-shadow: inset 0 0 0 2px var(--mu-edge), inset 0 -5px 0 var(--mu-edge), 0 12px 20px -10px rgba(40, 24, 8, 0.6); opacity: 0; pointer-events: none; transition: opacity 0.18s ease-out, transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.mu-toast.mu-open { opacity: 1; transform: none; }
+/* the picture before the words (panel.js say) */
+.mu-toast.sk-tp { display: flex; align-items: center; gap: 8px; }
+.mu-toast > img { flex: none; width: 28px; height: 28px; margin: -4px 0 -4px -4px; object-fit: contain; }
+/* on the map the toast takes the news line's place under the plate: no flag, disc or block is ever under it */
+.mu-toast.mu-t-map { top: calc(var(--mu-t) + 76px); left: var(--safe-l); right: auto; margin: 0; max-width: calc(100% - 108px); padding: 7px 14px 11px; font-size: var(--mu-f-s); text-align: left; }
+/* over a tall panel it stands between the purse and the ribbon */
+.mu-toast.mu-t-foot { top: calc(var(--mu-t) + 48px); max-width: calc(100% - 32px); padding: 6px 14px 10px; font-size: var(--mu-f-s); }
+.lk-sheet .mu-toast { z-index: calc(var(--mu-z-sheet) + 1); }
+
+/* ---------------- sheets: the game's own panel. Cream, a gold edge with a dark line, the title on a ribbon, the close in the
+   corner, one green button. The parts inside (rows, cards, bars, tabs, prizes) are skin190.css ---------------- */
+.mu-sheet { inset: 0; display: flex; align-items: flex-end; z-index: var(--mu-z-sheet); visibility: hidden; pointer-events: none; transition: visibility 0s 0.22s; }
+.mu-sheet::before { content: ""; position: absolute; inset: 0; background: rgba(20, 30, 28, 0.6); opacity: 0; transition: opacity 0.2s ease-out; }   /* 1.5.1 S2: opacity only, no repaint of the screen each frame */
+.mu-sheet.mu-open::before { opacity: 1; }
+.mu-sheet.mu-open { visibility: visible; pointer-events: auto; transition: visibility 0s; }
+.mu-sheet > .mu-sheet-in { transform: translateY(105%); transition: transform 0.2s cubic-bezier(0.5, 0, 0.9, 0.5); }
+.mu-sheet.mu-open > .mu-sheet-in { transform: none; transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.06); }
+/* the paper, its tiles and its words are the same in every city */
+.mu-ui .mu-sheet-in { --mu-ink: var(--mu-brown); --mu-title: var(--mu-brown); --mu-mute: #6f4f31; --mu-sand: #f1e2bf; --mu-cream2: #e4d0a2; --mu-paper-d: var(--mu-panel2); }
+.mu-sheet-in { position: relative; isolation: isolate; width: 100%; max-width: 520px; margin: 0 auto; max-height: calc(100vh - 116px - var(--in-t)); overflow: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; color: var(--mu-ink); padding: 0 var(--safe-r) calc(6px + var(--safe-b)) var(--safe-l);
+  border: solid var(--mu-edge); border-width: 4px 4px 0; border-radius: var(--mu-r-top); background: linear-gradient(var(--mu-panel1), var(--mu-panel2)); box-shadow: 0 -3px 0 var(--mu-edge-d), 0 -14px 34px -10px rgba(0, 0, 0, 0.5), 0 60px 0 0 var(--mu-panel2); }
+.mu-sheet-in::-webkit-scrollbar { display: none; }
+/* the round close in the panel's corner (look.js puts it at the panel's height): always in reach, however long the panel */
+.lk-x { position: absolute; z-index: var(--mu-z-map); right: max(var(--safe-r), calc(50% - 246px)); bottom: 0; width: 42px; height: 42px; margin-bottom: -56px; display: grid; place-items: center; border-radius: var(--mu-round); color: var(--mu-white); opacity: 0; scale: 0.5;
+  background: linear-gradient(#ff8a70, var(--mu-red) 75%); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 0 0 3px var(--mu-white), 0 4px 0 3px #cda39a; transition: opacity 0.1s, scale 0.1s; }
+.lk-x::after { content: ""; position: absolute; inset: -5px; }
+.lk-x svg { width: 20px; height: 20px; }
+.mu-open > .lk-x { opacity: 1; scale: 1; transition: opacity 0.12s 0.2s, scale 0.2s 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.5); }
+.mu-open > .lk-x:active { scale: 0.92; transition: scale 0.08s; }
+.lk-x[hidden], .mu-sheet-in > button.lk-off { display: none; }
+.mu-sheet-in h2 { font-family: var(--mu-fd); font-weight: 400; font-size: clamp(1.25rem, 6vw, 1.5rem); line-height: 1.1; color: var(--mu-title); margin: 0 0 8px; text-wrap: balance; }
+.mu-sheet-in h3 { font-family: var(--mu-fd); font-weight: 400; color: var(--mu-title); }
+.mu-sheet-in p { font-size: var(--mu-f); line-height: 1.35; margin: 8px 0; color: var(--mu-ink); text-wrap: pretty; }
+.mu-sheet-in b { font-weight: 600; }
+/* every button inside a sheet: one row, label left and its number or price right */
+.mu-sheet-in button { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 8px 16px; margin-top: 10px; border-radius: var(--mu-r-l);
+  background: var(--mu-blue-d); color: var(--mu-white); font-family: var(--mu-fd); font-weight: 400; font-size: var(--mu-f-m); text-align: left; transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.mu-sheet-in button:active { transition-duration: 0.05s; }
+.mu-ui .mu-sheet-in button:disabled:not(.ro-own):not(.ro-locked) { background: linear-gradient(var(--mu-panel2), #ecdcb6); color: var(--mu-mute); text-shadow: none; box-shadow: inset 0 0 0 2px #dcc692; }
+/* the sheet's own action buttons (core appends them right under the sheet, class "" / mu-w / mu-g; a module's own class
+   keeps its own look). mu-g = the game's green, the one main button; the others are cream with a lip */
+.mu-sheet-in > button:is([class=""], .mu-w, .mu-g) { justify-content: center; text-align: center; padding: 6px 16px 11px; color: var(--mu-ink);
+  background: linear-gradient(#fffdf6, #f8ecd0); box-shadow: inset 0 0 0 2px #e2c78d, inset 0 -6px 0 #dcbf82, 0 6px 9px -6px rgba(74, 44, 23, 0.45); }
+.mu-sheet-in > button:is([class=""], .mu-w, .mu-g):active { transform: translateY(3px); }
+.mu-sheet-in > button.mu-g { min-height: 62px; margin-top: 14px; border-radius: var(--mu-r-l); font-size: clamp(1.25rem, 6.2vw, 1.5rem); line-height: 1.05; color: var(--mu-white); text-shadow: var(--mu-ol-cta);
+  background: linear-gradient(rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.2)) top / 100% 46% no-repeat, linear-gradient(#62d06d, var(--mu-green) 82%); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -7px 0 var(--mu-cta-d), 0 8px 12px -6px rgba(24, 74, 34, 0.55); }
+/* the one thing to do stays in sight at the bottom of a long sheet; the rows end under a band of paper, not halfway behind it */
+.mu-sheet-in > button.lk-cta { position: sticky; bottom: -4px; z-index: var(--mu-z-map); margin-top: 22px;   /* counted from inside the sheet's own padding, which has the safe area */
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -7px 0 var(--mu-cta-d), 0 44px 0 16px var(--mu-paper-d), 0 0 0 14px var(--mu-paper-d), 0 -4px 12px 14px var(--mu-paper-d); }
+.mu-sheet-in > button.lk-cta ~ button { position: relative; z-index: var(--mu-z-map); }   /* a second button stands on that paper, not under it */
+.mu-meter { height: 16px; padding: 3px; background: var(--mu-sand); border-radius: var(--mu-pill); overflow: hidden; box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.12); }
+.mu-meter u { display: block; height: 100%; border-radius: var(--mu-pill); background: linear-gradient(var(--mu-cta-l), var(--mu-green)); }
+@media (prefers-reduced-motion: reduce) {
+  .mu-sheet > .mu-sheet-in, .mu-sheet.mu-open > .mu-sheet-in, .mu-open > .lk-x { transition: none; }
+  .mu-toast { transition: opacity 0.18s; }
+}
+
+/* small buttons inside a row: the same kit, one size */
+.mu-sheet-in button:is(.tm-go, .wo-watch), .mu-sheet-in .ro-fights li button { flex: none; justify-content: center; width: auto; min-width: 56px; min-height: 44px; margin: 0; padding: 2px 14px 7px; border-radius: var(--mu-r); color: var(--mu-white); font-size: var(--mu-f-s); text-shadow: var(--mu-ol-cta);
+  background: linear-gradient(rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.2)) top / 100% 46% no-repeat, linear-gradient(#62d06d, var(--mu-green) 82%); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), inset 0 -5px 0 var(--mu-cta-d); }
+.mu-sheet-in button.wo-watch, .mu-sheet-in .ro-fights li button { color: var(--mu-ink); text-shadow: none; background: linear-gradient(#fffdf6, #f8ecd0); box-shadow: inset 0 0 0 2px #e2c78d, inset 0 -5px 0 #dcbf82; }
+.mu-sheet-in button:is(.tm-go, .wo-watch):active, .mu-sheet-in .ro-fights li button:active { transform: translateY(2px); }
+
+/* == S7 == */
+/* the robot page (robot.js): level badge, traits, guess rate, «plays for me», chips, what it values, saved moves */
+.ro { display: flex; flex-direction: column; gap: 10px; }
+.ro-head { display: flex; align-items: center; gap: 14px; }
+.ro-head h2 { margin: 0; }
+.ro-head small { font-size: var(--mu-f-s); opacity: 0.7; }
+.ro-face { position: relative; flex: none; width: 112px; height: 112px; }
+.ro-face img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 0 var(--mu-cream2)); }
+.ro-lv { position: absolute; right: -4px; bottom: -2px; width: 44px; height: 44px; border-radius: calc(var(--mu-r-l) * 9); display: flex; align-items: center; justify-content: center; background: var(--mu-gold); color: var(--mu-ink); font-size: var(--mu-f-l); font-weight: 600; box-shadow: inset 0 -4px 0 var(--mu-red-d), 0 0 0 3px var(--mu-white); }
+.ro-meter { height: 14px; background: var(--mu-sand); border-radius: var(--mu-r-s); overflow: hidden; }
+.ro-meter u { display: block; height: 100%; background: var(--mu-green); }
+.ro-need { font-size: var(--mu-f-s); opacity: 0.75; margin-top: -4px; }
+.ro-sw { display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: var(--mu-f-m); }
+.ro-sw input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 52px; height: 30px; border-radius: var(--mu-r-l); background: var(--mu-sand); transition: background 0.2s; }
+.ro-sw input::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: calc(var(--mu-r-l) * 9); background: var(--mu-white); box-shadow: 0 2px 0 var(--mu-cream2); transition: transform 0.2s; }
+.ro-sw input:checked { background: var(--mu-green); }
+.ro-sw input:checked::after { transform: translateX(22px); }
+.ro-sw input:disabled { background: var(--mu-cream2); }
+.ro-sw input:disabled::after { background: var(--mu-cream-m); box-shadow: none; }
+.ro-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mu-sheet-in button.ro-chip { margin: 0; min-height: 76px; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px; padding: 10px 12px; background: var(--mu-white); color: var(--mu-ink); box-shadow: inset 0 -4px 0 var(--mu-cream2); font-size: var(--mu-f-s); }
+.ro-chip span { display: flex; flex-direction: column; gap: 2px; }
+.ro-chip span b { font-size: var(--mu-f); }
+.ro-chip small { font-size: var(--mu-f-2xs); line-height: 1.25; opacity: 0.85; }
+.mu-sheet-in button.ro-own { background: var(--mu-cta-d); color: var(--mu-white); box-shadow: inset 0 -4px 0 var(--mu-cta-ink); }
+.mu-sheet-in button.ro-locked, .mu-sheet-in button.ro-locked:disabled { background: var(--mu-sand); opacity: 1; }
+.ro-coin { display: inline-flex; align-items: center; gap: 5px; font-size: var(--mu-f); }
+.ro-coin::before { content: ""; width: 14px; height: 14px; border-radius: calc(var(--mu-r-l) * 9); background: var(--mu-gold); box-shadow: inset 0 -2px 0 var(--mu-red-d); }
+.ro-ok { font-size: var(--mu-f-l); }
+.ro-lock { font-size: var(--mu-f-s); }
+.ro-more { border-top: 1px solid var(--mu-sand); padding-top: 8px; }
+.ro-more summary { font-size: var(--mu-f); min-height: 40px; display: flex; align-items: center; cursor: pointer; }
+.mu-sheet-in button.ro-del { min-height: 44px; background: var(--mu-cream2); color: var(--mu-ink); font-size: var(--mu-f-s); }
+.mu-sheet-in p.ro-foot { font-size: var(--mu-f-s); opacity: 0.75; margin: 0; }
+/* replay of a night fight (M.robot.replay) */
+.ro-rp-who { display: flex; justify-content: space-between; gap: 10px; font-size: var(--mu-f); margin: 6px 0 10px; }
+.ro-rp-who b { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.ro-rp-who i { width: 16px; height: 16px; border-radius: var(--mu-r-s); flex: none; }
+.ro-rp-face { width: 44px; height: 44px; flex: none; object-fit: contain; }
+.ro-rp-cv { display: block; margin: 0 auto; background: var(--mu-slate); border-radius: var(--mu-r); }
+.mu-sheet-in p.ro-rp-sc { text-align: center; font-size: var(--mu-f-l); font-variant-numeric: tabular-nums; margin: 10px 0 0; }
+.ro-gym { gap: 8px; }
+.ro-gym-top { display: flex; align-items: center; gap: 12px; padding-right: 44px; }
+.ro-gym-top img { flex: none; width: 52px; height: 52px; object-fit: contain; }
+.ro-gym-top h2 { margin: 0; font-size: var(--mu-f-l); }
+.mu-sheet-in p.ro-gym-dots { display: flex; gap: 6px; margin: 7px 0 0; }
+.ro-gym-dots i { width: 14px; height: 8px; border-radius: var(--mu-pill); background: var(--mu-sand); }
+.ro-gym-dots i.ro-on { background: var(--mu-green); }
+.mu-sheet-in p.ro-gym-msg { display: flex; align-items: center; justify-content: center; min-height: 52px; margin: 0; text-align: center; font-size: var(--mu-f); line-height: 1.25; }
+/* the frame keeps its size whatever the block's shape: 330 px = everything else on this paper */
+.ro-gym-cv { display: block; width: 100%; height: clamp(150px, calc(84vh - 330px - var(--in-b)), 400px); background: var(--mu-slate); border-radius: var(--mu-r-l); }
+.mu-sheet-in p.ro-gym-key { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: var(--mu-f-sm); color: var(--mu-mute); }
+.ro-gym-key i { width: 14px; height: 14px; border-radius: var(--mu-r-s); background: var(--mu-me); }
+.ro-gym-key i.ro-k2 { margin-left: 14px; background: var(--mu-rv); }
+.ro-gym-ask, .ro-gym-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ro-gym-pick { grid-template-columns: 1fr 1fr 1fr 1.9fr; }
+.ro-gym-ask[hidden], .ro-gym-pick[hidden] { display: none; }
+.mu-sheet-in .ro-gym-ans button { --c1: var(--mu-teal-l); --c2: var(--mu-blue); --cd: var(--mu-blue-d); justify-content: center; height: 56px; margin: 0; padding: 4px 6px 10px; text-align: center; font-size: var(--mu-f-l); text-shadow: var(--mu-ol-teal);
+  background: var(--mu-gloss), linear-gradient(var(--c1), var(--c2) 80%); box-shadow: inset 0 0 0 2px var(--cd), inset 0 -6px 0 var(--cd), inset 0 3px 0 1px var(--mu-hi); }
+.mu-sheet-in .ro-gym-ans button.ro-yes { --c1: var(--mu-cta-l); --c2: var(--mu-green); --cd: var(--mu-cta-d); text-shadow: var(--mu-ol-cta); }
+.mu-sheet-in .ro-gym-ans button:is(.ro-no, .ro-none) { --c1: var(--mu-cream-l); --c2: var(--mu-cream-m); --cd: var(--mu-cream-d); color: var(--mu-ink); text-shadow: none; }
+.mu-sheet-in .ro-gym-ans button.ro-none { font-size: var(--mu-f); }
+.mu-sheet-in .ro-gym-ans button:active { transform: translateY(3px); }
+.ro-gym-end { align-items: center; text-align: center; }
+.ro-gym-end img { width: 104px; height: 104px; object-fit: contain; }
+.ro-ladder { margin: 8px 0; }
+.mu-sheet-in p.ro-rank { margin: 0 0 6px; font-size: var(--mu-f-s); }
+.mu-sheet-in p.ro-rank b { font-size: var(--mu-f-xl); color: var(--mu-gold-d); margin-right: 4px; }
+.ro-fights { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ro-fights li { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 6px 4px 14px; line-height: 1.25; border-radius: var(--mu-r); overflow: hidden; font-size: var(--mu-f-s); background: var(--mu-cream2); color: var(--mu-ink); }
+.ro-fights li span { flex: 1; }
+.ro-top ol { margin: 4px 0 0; padding-left: 4px; list-style: none; font-size: var(--mu-f-s); }
+.ro-top li.ro-mine { font-weight: 600; color: var(--mu-title); }
+/* == /S7 == */
+/* == S3 == */
+html { --me-round: 50%; --me-r-xs: 3px; }
+/* map HUD of meta.js: a column under the close button (coins, rent when there is some, album, missions) */
+.me-hud { position: fixed; z-index: var(--mu-z-hud); right: var(--safe-r); top: calc(62px + var(--safe-t)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.me-hud[hidden] { display: none; }
+.me-h { display: flex; align-items: center; gap: 6px; height: 44px; min-width: 48px; padding: 0 12px 0 8px; border-radius: var(--mu-r); background: var(--mu-cream); color: var(--mu-ink); box-shadow: inset 0 -4px 0 var(--mu-cream2); font-size: var(--mu-f-m); font-weight: 600; }
+.me-h b { font-weight: 600; }
+.me-h small { font-size: var(--mu-f-s); font-weight: 400; }
+.me-h-coins { pointer-events: none; background: var(--mu-ink2); color: var(--mu-cream); box-shadow: none; }
+.me-h-rent { background: var(--mu-gold); box-shadow: inset 0 -4px 0 var(--mu-red-d); }
+.me-h-rent.me-off, .mu-ui .me-hud .me-h-rent.me-off { display: none; }   /* no rent yet: no disc, in the rail too */
+.me-h-rent.me-full { animation: me-ready 1.6s ease-in-out 3; }
+@keyframes me-ready { 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .me-h-rent.me-full { animation: none; } }
+/* the coin: a gold disc with a ring; the two icons are drawn with borders */
+.me-c { display: inline-block; width: 1.15em; height: 1.15em; border-radius: var(--me-round); background: var(--mu-coin); box-shadow: inset 0 0 0 1.5px var(--mu-gold-d), 0 1px 0 rgba(0, 0, 0, 0.18); vertical-align: -0.2em; }
+.me-ic { position: relative; display: inline-block; width: 22px; height: 22px; }
+.me-h-album .me-ic::before, .me-h-album .me-ic::after { content: ""; position: absolute; width: 14px; height: 18px; border: 2px solid var(--mu-ink); border-radius: var(--me-r-xs); background: var(--mu-cream); }
+.me-h-album .me-ic::before { left: 0; top: 3px; transform: rotate(-8deg); }
+.me-h-album .me-ic::after { left: 7px; top: 1px; transform: rotate(6deg); background: var(--mu-gold); }
+.me-h-missions .me-ic::before { content: ""; position: absolute; inset: 2px; border: 2px solid var(--mu-ink); border-radius: var(--mu-r-s); }
+.me-h-missions .me-ic::after { content: ""; position: absolute; left: 7px; top: 4px; width: 6px; height: 11px; border: solid var(--mu-green); border-width: 0 3px 3px 0; transform: rotate(40deg); }
+/* == /S3 == */
+/* == S2 == */
+.mu-ui { --wo-round: 50%; --wo-r-s: 6px; --wo-feed-bg: rgba(18, 26, 27, 0.78); --wo-feed-dot: #9a7b3f; --wo-bad: #b3341f; --wo-bar: #2a9d84; --wo-bar-me: #ffbf3a; }
+/* the report bell and the season crown: two small cream buttons on the left, under the city name */
+.wo-btn { left: var(--safe-l); top: calc(116px + var(--safe-t)); width: 44px; height: 44px; border-radius: var(--mu-r); background: var(--mu-cream); color: var(--mu-ink); box-shadow: inset 0 -4px 0 var(--mu-cream2); display: flex; align-items: center; justify-content: center; }
+.wo-crown { left: calc(var(--safe-l) + 52px); color: var(--mu-gold); }
+.wo-btn svg { width: 24px; height: 24px; fill: var(--mu-cc); }
+.wo-n { position: absolute; right: -6px; top: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--wo-r-s); background: var(--mu-red-n); color: var(--mu-white); font-size: var(--mu-f-xs); line-height: 20px; font-weight: 600; display: none; }
+.wo-has .wo-n { display: block; }
+.wo-has { animation: wo-ring 1.8s ease-in-out 3; }
+@keyframes wo-ring { 15% { transform: rotate(-10deg); } 30% { transform: rotate(8deg); } 45% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .wo-has { animation: none; } }
+/* the city's last captures: one line under the two buttons */
+.wo-feed { left: var(--safe-l); top: calc(168px + var(--safe-t)); max-width: calc(100% - 96px); height: 32px; padding: 0 12px 0 8px; border-radius: var(--mu-r); background: var(--wo-feed-bg); color: var(--mu-cream); display: flex; align-items: center; gap: 8px; font-size: var(--mu-f-s); white-space: nowrap; overflow: hidden; }
+.wo-feed span { overflow: hidden; }
+.wo-feed i { flex: none; width: 12px; height: 12px; border-radius: var(--wo-round); }
+.wo-feed.wo-off { display: none; }
+/* == /S2 == */
+/* == S6 == */
+/* city picker: sticky search box, country headers with the flag, one compact row per city (name left, blocks right) */
+.ci-sheet { --ci-z: 1; min-height: 74vh; }   /* one height while the list shrinks: the search box stays under the finger */
+.ci-sheet .ci-pk { display: flex; flex-direction: column; }
+.ci-sheet .ci-q { position: sticky; top: 68px; z-index: var(--ci-z); width: 100%; min-height: 48px; padding: 10px 14px; margin: 4px 0 6px; border: 2px solid var(--mu-edge); border-radius: var(--mu-r); background: var(--mu-white); color: var(--mu-ink); font: inherit; font-size: var(--mu-f); outline: none; -webkit-appearance: none; appearance: none; user-select: text; -webkit-user-select: text; }
+.ci-sheet .ci-q:focus { border-color: var(--mu-blue); }
+.ci-sheet .ci-cc { display: flex; align-items: center; gap: 8px; margin: 16px 2px 2px; font-size: var(--mu-f); font-weight: 600; }
+.ci-f { display: inline-block; flex: none; width: 28px; height: 21px; border-radius: var(--wo-r-s); background: var(--mu-sand) url("art/flags.webp") 0 0 / 1600% 1600%; box-shadow: 0 0 0 1px rgba(60, 40, 10, 0.25); vertical-align: -5px; }
+.wo-bar i.ci-f { position: static; opacity: 1; background-image: url("art/flags.webp"); background-size: 1600% 1600%; width: 24px; height: 18px; margin-right: 8px; vertical-align: -4px; }
+.ci-sheet .ci-em.ci-pf { display: grid; place-items: center; }
+.ci-sheet .ci-pf .ci-f { width: 36px; height: 27px; }
+.ci-sheet .ci-tw { min-height: 60px; }
+.ci-sheet .ci-tw:empty { display: none; }
+.ci-sheet .ci-cr { padding: 12px 4px 4px; font-size: var(--mu-f-2xs); text-align: center; color: var(--mu-mute); }
+.ci-sheet button.ci-row { min-height: 58px; margin-top: 8px; padding: 6px 12px 10px 8px; gap: 10px; justify-content: flex-start; border-radius: var(--mu-r-l); color: var(--mu-brown); text-shadow: none;
+  background: linear-gradient(var(--mu-white), var(--mu-panel1)); box-shadow: inset 0 0 0 2px var(--mu-edge), inset 0 -5px 0 var(--mu-edge); transition: transform 0.08s ease-out; }
+.ci-sheet button.ci-row:active { transform: translateY(3px); }
+.ci-sheet .ci-em { flex: none; display: block; width: 44px; height: 44px; margin: -2px 0; object-fit: contain; }
+.ci-sheet .ci-nm { flex: 1; min-width: 0; line-height: 1.1; }
+.ci-sheet .ci-nm small { display: block; margin-top: 2px; font-size: var(--mu-f-2xs); opacity: 0.85; }
+.ci-sheet button.ci-row.ci-on { background: linear-gradient(var(--mu-blue), var(--mu-blue-d)); box-shadow: inset 0 0 0 2px var(--mu-blue-d), inset 0 -5px 0 rgba(0, 0, 0, 0.22); color: var(--mu-white); }
+.ci-sheet .ci-town .ci-nm small { opacity: 1; }
+.ci-sheet .ci-pin { display: grid; place-items: center; border-radius: var(--mu-r); background: var(--mu-panel1); color: var(--mu-red-d); }
+.ci-sheet .ci-pin svg { width: 28px; height: 28px; }
+.ci-sheet button.ci-row.ci-town { background: linear-gradient(var(--mu-gold-l), var(--mu-gold)); box-shadow: inset 0 0 0 2px var(--mu-edge-d), inset 0 -5px 0 var(--mu-edge-d); color: var(--mu-brown); }
+.ci-sheet button.ci-sp { min-height: 40px; justify-content: center; background: none; color: var(--mu-blue-d); font-size: var(--mu-f-s); text-decoration: underline; }
+.ci-sheet .ci-pk > .ci-ny { margin: 0 0 10px; padding: 8px 12px; border-radius: var(--mu-r-s); background: #1d2a66; color: #fff1b0; font-size: 17px; text-align: center; }
+.ci-sheet .ci-bd { padding: 2px 8px; border-radius: var(--mu-r-s); background: var(--mu-gold); color: var(--mu-ink); font-size: var(--mu-f-s); }
+.ci-sheet .ci-none { padding: 24px 8px; text-align: center; color: var(--mu-mute); }
+/* == /S6 == */
+
+/* == S4 == */
+/* duel: the score, clock, rule pictures and the robot chip are drawn on the canvas (duel.js), so the DOM duel HUD stays hidden */
+.mu-s-duel .mu-hud, .mu-s-duel .mu-clk, .mu-auto { display: none; }
+.du-probe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; padding: var(--in-t) var(--safe-r) var(--safe-b) var(--safe-l); }
+.du-res { --du-me: var(--mu-me); --du-me-t: var(--mu-blue-d); --du-rv: var(--mu-rv); --du-track: var(--mu-cream2); --du-gold: var(--mu-gold-d); text-align: center; }
+.du-res .du-won { color: var(--mu-gold); font-family: var(--mu-fd); font-size: var(--mu-f-xxl); text-shadow: var(--mu-ol-gold); margin: 0; }
+.du-res .du-coins b { color: var(--du-gold); font-family: var(--mu-fd); font-size: var(--mu-f-xl); }
+.du-res .du-rob { margin-top: 2px; }
+.du-res .du-genes { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 6px 0; font-size: var(--mu-f-s); }
+.du-res .du-genes span { display: inline-flex; align-items: center; gap: 4px; }
+.du-gb { width: 40px; height: 40px; vertical-align: middle; }
+.du-rule .du-gb { float: left; margin: 0 10px 0 0; }
+.du-rule { overflow: hidden; }
+.mu-sheet-in p.du-rule { position: relative; min-height: 48px; padding-left: 54px; }
+.mu-sheet-in p.du-rule .du-gb { position: absolute; left: 0; top: 2px; float: none; margin: 0; }
+.du-chip .du-gi { width: 24px; height: 24px; margin: -4px 4px -4px -4px; vertical-align: middle; }
+.du-res .du-face { width: 48px; height: 48px; vertical-align: middle; margin-right: 8px; }
+.du-res .du-score { display: flex; justify-content: center; align-items: baseline; gap: 14px; font-family: var(--mu-fd); font-size: var(--mu-f-xxl); font-weight: 600; line-height: 1.1; }
+.du-res .du-score .du-me { color: var(--du-me-t); }
+.du-res .du-score .du-rv { color: var(--du-rv); }
+.du-res .du-bar { display: flex; height: 18px; margin: 10px 0 6px; border-radius: var(--mu-pill); overflow: hidden; background: var(--du-track); box-shadow: inset 0 -3px 0 var(--mu-hi); }
+.du-res .du-bar u { display: block; height: 100%; }
+.du-res .du-bar .du-me { background: var(--du-me); }
+.du-res p small { font-size: var(--mu-f-s); opacity: 0.7; }
+.du-res .du-run { margin: 6px 0; font-family: var(--mu-fd); font-size: var(--mu-f-m); }
+.du-res .du-run b { color: var(--du-gold); }
+.du-jefe .du-face { display: block; width: 72px; height: 72px; margin: 0 auto 4px; }
+.du-res .du-top { display: inline-block; margin: 4px 0 0; padding-left: 1.4em; text-align: left; font-size: var(--mu-f-s); }
+.du-res .du-top b { color: var(--du-me-t); font-family: var(--mu-fd); }
+.du-res .du-stars { margin: 2px 0 4px; color: var(--mu-gold); font-size: var(--mu-f-xl); letter-spacing: 0.1em; text-shadow: var(--mu-ol-gold); }
+.du-res .du-stars i { font-style: normal; color: var(--mu-cream2); text-shadow: none; }
+.du-res .du-stars small { font-family: var(--mu-fd); font-size: var(--mu-f-s); letter-spacing: 0; text-shadow: none; color: var(--du-gold); }
+/* == /S4 == */
+
+/* == S8 == */
+/* the weekend «Asalto» chip on the map (money.js): the city's shared goal, real numbers only */
+.mo-ev { left: var(--safe-l); top: calc(110px + var(--safe-t)); display: flex; align-items: center; gap: 8px; padding: 6px 12px 7px; border: 0;
+  border-radius: var(--mu-pill); background: linear-gradient(var(--mu-chip1), var(--mu-chip2)); color: var(--mu-white); font-family: var(--mu-fd); font-size: var(--mu-f-s); line-height: 1.1; text-align: left; box-shadow: var(--mu-chip-lit), var(--mu-drop); }
+.mo-ev[hidden] { display: none; }
+.mo-ev:active { transform: translateY(3px); }
+.mo-ev b { font-weight: 400; }
+.mo-ev-bar { position: relative; width: 84px; height: 10px; border-radius: var(--mu-pill); background: rgba(0, 0, 0, 0.4); overflow: hidden; }
+.mo-ev-bar u { position: absolute; inset: 0; transform: scaleX(0); transform-origin: 0 50%; background: var(--mu-gold); transition: transform 0.6s ease-out; }
+.mo-ev-ok .mo-ev-bar u { background: var(--mu-green); }
+.mo-ev-n { font-variant-numeric: tabular-nums; }
+/* == /S8 == */
+
+/* == S14 == */
+/* down in the street (light/walk.js): only the street, the button up and the words of a neighbour */
+.mu-s-walk .mu-ui > :not(.mu-walk-up):not(.mu-walk-cam):not(.mu-era):not(#toast):not(#sheet):not(.mu-load) { opacity: 0; visibility: hidden; transition: opacity 0.2s ease-out, visibility 0s 0.2s; }
+.mu-ui .mu-walk-up { height: 60px; border-radius: var(--mu-r-l); font-family: var(--mu-fd); font-weight: 400; font-size: 22px; line-height: 1; color: var(--mu-white); text-shadow: var(--mu-ol-teal); white-space: nowrap;
+  background: var(--mu-gloss), linear-gradient(var(--mu-teal-l), var(--mu-blue) 80%); box-shadow: inset 0 0 0 2px var(--mu-blue-d), inset 0 -6px 0 var(--mu-blue-d), var(--mu-drop); }   /* 1.9.0 L5: the face of every other button, whatever classes it wears */
+.mu-ui .mu-walk-up:active { filter: brightness(0.94); }
+.mu-ui .mu-walk-up { position: fixed; z-index: var(--mu-z-hud); left: 50%; bottom: calc(12px + var(--safe-b)); min-width: 210px; padding: 0 26px; flex: none; transform: translate(-50%, 90px); visibility: hidden; transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1), visibility 0s 0.28s; }
+/* 1.9.0 L9 F3: the street through the camera, over the way back up */
+.mu-ui .mu-walk-cam { position: fixed; z-index: var(--mu-z-hud); right: calc(14px + var(--safe-r, 0px)); bottom: calc(86px + var(--safe-b)); display: grid; place-items: center; width: 60px; height: 60px; padding: 0; border: 3px solid #f2a93b; border-radius: 20px; background: linear-gradient(#fff9ea, #f6ebd2); box-shadow: 0 4px 0 #c97f1e, 0 8px 16px rgba(20, 14, 40, 0.28); opacity: 0; visibility: hidden; transform: scale(0.8); transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.1), opacity 0.2s, visibility 0s 0.24s; }
+.mu-ui .mu-walk-cam[hidden] { display: none; }
+.mu-ui .mu-walk-cam svg { width: 36px; height: 36px; }
+.mu-s-walk .mu-ui > .mu-walk-cam.mu-open { opacity: 1; visibility: visible; transform: none; transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.1) 1.1s, opacity 0.2s 1.1s, visibility 0s 1.1s; }
+.mu-s-walk .mu-ui > .mu-walk-cam.mu-open:active { transform: translateY(3px); box-shadow: 0 1px 0 #c97f1e; transition: none; }
+/* the time the street is in (light/era.js): a small sign, the year and that it is imagined; a tap opens where it is changed */
+.mu-ui .mu-era { position: fixed; z-index: var(--mu-z-hud); left: 50%; top: calc(8px + var(--safe-t)); display: flex; flex-direction: column; align-items: center; min-width: 92px; min-height: 48px; padding: 5px 16px 7px; border: 3px solid #f2a93b; border-radius: 16px; background: linear-gradient(#fff9ea, #f6ebd2); box-shadow: 0 3px 0 #c97f1e, 0 8px 16px rgba(20, 14, 40, 0.28); color: #4a2c17; font: 600 22px/1 Fredoka, sans-serif; transform: translate(-50%, -120px); visibility: hidden; transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.3, 1), visibility 0s 0.26s; }
+.mu-ui .mu-era span { font-size: 13px; font-weight: 500; line-height: 1.2; }
+.mu-s-walk .mu-ui > .mu-era.mu-open { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.3, 1), visibility 0s; }
+.mu-ui .mu-walk-up.mu-open { transform: translate(-50%, 0); visibility: visible; transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1) 1.1s, visibility 0s 1.1s; }
+/* == /S14 == */
+
+/* == S12 == */
+/* teams + friends in the city (team.js): the team sheet, the rally rows, the morning report line, the fallback rail button */
+.tm-btn { left: var(--safe-l); top: calc(220px + var(--safe-t)); width: 44px; height: 44px; border-radius: var(--mu-r); background: var(--mu-cream); color: var(--mu-ink); box-shadow: inset 0 -4px 0 var(--mu-cream2); display: flex; align-items: center; justify-content: center; }
+.tm-n { position: absolute; right: -6px; top: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--mu-r-s); background: var(--mu-red-n); color: var(--mu-white); font-size: var(--mu-f-xs); line-height: 20px; display: none; }
+.tm-has .tm-n { display: block; }
+/* == /S12 == */
+
+/* == S9 == */
+/* «Tu pueblo» (towns.js): the build progress sheet, a thick rounded bar that fills while the server raises the streets */
+.tw-sheet { --tw-track: var(--mu-cream2); --tw-fill: var(--mu-blue); --tw-r: var(--mu-r); text-align: center; }
+.tw-sheet .tw-pg { padding: 4px 6px 8px; }
+.tw-sheet .tw-msg { margin: 6px 0 14px; font-size: var(--mu-f); }
+.tw-sheet .tw-bar { height: 18px; border-radius: var(--tw-r); background: var(--tw-track); overflow: hidden; }
+.tw-sheet .tw-fill { display: block; height: 100%; transform: scaleX(0); transform-origin: 0 50%; background: var(--tw-fill); transition: transform 0.4s ease-out; }
+.tw-sheet .tw-q { margin: 8px 0 0; font-size: var(--mu-f-s); font-variant-numeric: tabular-nums; opacity: 0.75; }
+.tw-sheet .tw-cr { margin: 14px 0 0; font-size: var(--mu-f-2xs); line-height: 1.35; color: var(--mu-mute); }
+/* == /S9 == */
+
+/* == v151 map == */
+/* 1.5.1: the rail folded, the purse that opens the shop */
+/* the rail: three discs and «Más» */
+.mu-ui .mu-rail .mu-rb.v151-num .mu-badge { display: block; background: var(--mu-cream-l); color: var(--mu-title); box-shadow: 0 0 0 2px var(--mu-title); }
+.mu-ui .mu-rail .mu-rb.v151-in { display: none; }
+.mu-ui .mu-rail .mu-rb .wo-n { display: none; }
+/* the purse opens the shop */
+body .mu-ui .mu-coins { pointer-events: auto; }
+.mu-ui .mu-coins::after { content: "+"; display: grid; place-items: center; width: 22px; height: 22px; margin: 0 -8px 0 8px; border-radius: var(--mu-round); background: var(--mu-cta-d); color: var(--mu-white); font-size: var(--mu-f-m); line-height: 1; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.2); }
+.fi-no-shop .mu-ui .mu-coins::after, .mu-s-duel .mu-ui .mu-coins::after { content: none; }
+/* a narrow phone: the coins and the city's name both fit (the whole pill still opens the shop) */
+@media (max-width: 440px) { .mu-ui .mu-coins::after { content: none; } .mu-ui .mu-coins { padding: 0 10px 2px 36px; font-size: var(--mu-f); } }
+@media (max-width: 340px) { .mu-top.mu-emb { padding-left: 52px; } .mu-top.mu-emb::before { width: 58px; height: 58px; margin-top: -31px; } }
+.mu-ui .mu-coins:active { transform: translateY(2px); }
+/* == /v151 map == */

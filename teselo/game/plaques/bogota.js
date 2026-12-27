@@ -1,0 +1,2 @@
+/* what each street is named after: tools/plaques */
+(window.TzPlaques = window.TzPlaques || {}).bogota = {"s":{"Avenida Jiménez":["Gonzalo Jiménez de Quesada fundó Bogotá; desde 1917 lleva su nombre esta avenida, trazada sobre un río.","Gonzalo Jiménez de Quesada founded Bogotá; this avenue, laid over a river, has had his name since 1917.","Gonzalo Jiménez de Quesada fundou Bogotá; esta avenida, traçada sobre um rio, tem seu nome desde 1917.","","https://es.wikipedia.org/wiki/Avenida_Jim%C3%A9nez",["el fundador de Bogotá","the founder of Bogotá","o fundador de Bogotá"]]}};

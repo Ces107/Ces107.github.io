@@ -1,0 +1,109 @@
+/* 1.6.1: what the small games wear, the same as the game around them (gamekit shell.css, gk-theme.css, mundo.css).
+   master: the game's own board · palette: its deep teal ground, cream paper with a gold edge, wooden frame, glossy green and
+   gold · type: GK Fredoka, outlined in the dark of the ground. Loaded last in every page: it only says colours and skins */
+/* the values the small games share (same names and numbers as gamekit's tokens.css, which these pages do not load) */
+:root { --r-2px: 2px; --z-90: 90;
+  --fs-2xl: 22px; --fs-3xl: 26px; --fs-md: 13px; --fs-xl: 18px; --r-2xl: 16px; --r-3xl: 18px;
+  --r-4xl: 22px; --r-round: 50%; --r-xl: 14px; --z-2: 2; --lab-amber-ink: #5a3500; --lab-brown: #5a4632;
+  --lab-clear: transparent; --lab-cream: #fffaf0; --lab-fs-17: 17px; --lab-fs-19: 19px; --lab-fs-20: 20px; --lab-fs-21: 21px;
+  --lab-fs-24: 24px; --lab-gold: #ffd479; --lab-gold-edge: #cf8410; --lab-ink: #33302b; --lab-mist: #c9d8dc; --lab-mist-2: #a9bfc5;
+  --lab-muted: #665b4a; --lab-no-paint: none; --lab-r-20: 20px; --lab-r-bar: 0 0 22px 22px; --z-0: 0; --z-1: 1; --lab-red: #e0533d; --lab-rust: #8f4a00; --lab-r-sheet: 22px 22px 0 0; --lab-same: currentColor;
+  --lab-sand: #cdb98f; --lab-white: #fff;
+}
+html { background: radial-gradient(130% 75% at 50% 0, #3a7583, #2c5a6a 72%); }
+body, body.pz { background: none; }
+
+/* 1.8.1: the wooden bar at the top, the one of a level and of every page of the game (shell.css .gk-hplate); the round buttons and the title stand on it */
+body::before { content: ""; position: fixed; z-index: var(--z-1); left: 0; right: 0; top: 0; height: calc(var(--safe-t) + 60px); border-radius: var(--lab-r-bar); pointer-events: none;
+  background: url("art/wood.webp"), linear-gradient(#c99559, #9c6a36); background-size: 256px 64px, auto; box-shadow: inset 0 -2px 0 rgba(255, 255, 255, .22), inset 0 -6px 0 #5e3d1c, 0 8px 10px -6px rgba(0, 0, 0, .45); }
+/* pages whose bar is not lifted over the rest: the wood goes under it */
+body.low::before { z-index: var(--z-0); }
+
+/* the plate under the board, the one the pieces of a level rest on: what the game says stands on it */
+.tray { border-radius: var(--lab-r-20); padding: 8px 16px; background: linear-gradient(#2f6070, #214856); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 0 0 3px #b8864c, 0 4px 0 3px #80562f, 0 12px 14px -6px rgba(8, 24, 32, .5); }
+p.tray:empty { background: none; box-shadow: none; }
+
+/* the round cream buttons at the top (back, again, search), 16 px from the glass */
+/* stylelint-disable selector-max-id -- a page of its own with fixed ids in its HTML, one of each; the script finds the same elements by them */
+#close svg, #back svg, .ib svg { width: 40px; height: 40px; padding: 8px; border-radius: var(--r-round); background: linear-gradient(#fffdf8, #f1e6cf); color: var(--lab-brown); stroke: var(--lab-brown); stroke-width: 3; box-shadow: 0 3px 0 #c3a97c, 0 6px 8px -4px rgba(0, 0, 0, .45); }
+#close:active svg, #back:active svg, .ib:active svg { transform: translateY(2px); box-shadow: 0 1px 0 #c3a97c; }
+.ib:active { opacity: 1; }
+.ib.sure { background: none; }
+.ib.sure svg { background: linear-gradient(#ffe58a, #ffc53a); box-shadow: 0 3px 0 #cf8410; }
+.full #close { background: none; }
+
+/* titles: white with the dark outline of the game's own titles, brown on the wood */
+#level, #count, #date, #whose, #name, header > #title, .pz-sum {
+  text-shadow: -1px -1px 0 #4a2c12, 1px -1px 0 #4a2c12, -1px 1px 0 #4a2c12, 1px 1px 0 #4a2c12, 0 3px 0 #4a2c12; }
+.full #level { background: none; padding: 0; }
+
+/* the one green button, and the gold one of an offer */
+button.go, .pz-go, #replay, #go:not(.quiet) { border-radius: var(--r-3xl); color: var(--lab-white);
+  background: linear-gradient(rgba(255, 255, 255, .4), rgba(255, 255, 255, .08)) top / 100% 46% no-repeat, linear-gradient(#78e07f, #34b352);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .4), inset 0 -3px 0 rgba(0, 0, 0, .12), 0 0 0 1.5px #1f7f39, 0 4px 0 1.5px #1f7f39, 0 10px 14px -7px rgba(0, 0, 0, .5); }
+.offer { border-radius: var(--r-2xl); padding: 5px 18px 6px; color: var(--lab-amber-ink);
+  background: linear-gradient(rgba(255, 255, 255, .4), rgba(255, 255, 255, .08)) top / 100% 46% no-repeat, linear-gradient(#ffe58a, #ffc53a);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .4), inset 0 -3px 0 rgba(0, 0, 0, .1), 0 0 0 1.5px #cf8410, 0 3px 0 1.5px #cf8410; }
+
+/* what comes up from the bottom is cream paper with a gold edge, as every sheet of the game; its words are dark */
+#low, #panel, #card, .paper, #end.paper { background: linear-gradient(#fffdf8, #f3e7cf); color: var(--lab-ink); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .7), 0 -4px 0 #f2b636, 0 -7px 0 #8a5310, 0 -18px 24px -8px rgba(8, 24, 32, .4); border-radius: var(--lab-r-sheet); }
+/* a WebView without :is() (Chrome 86 and 87) reads these two; every other one takes the same colours from the two below */
+#low #won, #panel #won, #card #won, .paper #won, #panel #what { color: var(--lab-rust); }
+#low #credit, #panel #high, #card #best, #card #crowd, #card #gone, .paper #small, .paper .plain { color: var(--lab-muted); }
+:is(#low, #panel, #card, .paper) :is(#won, #what) { color: var(--lab-rust); }
+:is(#low, #panel, #card, .paper) :is(#small, #high, #credit, #best, #crowd, #gone, .plain) { color: var(--lab-muted); }
+/* a sheet that waits below the screen shows no edge */
+#low.off, #panel.off, .lab-trace #end.paper:not(.trace-on) { box-shadow: none; }
+#card #stars i { width: 58px; height: 56px; border: 0; border-radius: 0; background: #d9c8a4; clip-path: polygon(50% 0, 65% 31%, 100% 37%, 75% 61%, 81% 97%, 50% 80%, 19% 97%, 25% 61%, 0 37%, 35% 31%); }
+#card #stars i.on { background: linear-gradient(#ffe48a, #ffbf3a 55%, #d98a12); }
+
+/* the second button is cream, never a word with a line under it */
+.plain, .pz-plain, #go.quiet { min-height: 46px; height: auto; padding: 6px 18px 8px; border-radius: var(--r-2xl); color: var(--lab-ink); text-decoration: none; text-shadow: none; font-size: var(--fs-xl);
+  background: linear-gradient(#fffaf0, #f5ead5); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .55), inset 0 -4px 0 rgba(0, 0, 0, .08), 0 4px 0 #cfc4b0, 0 9px 14px -8px rgba(0, 0, 0, .45); }
+#go.quiet { width: auto; }
+:is(#low, #panel, #card, .paper) .plain { color: var(--lab-ink); }
+.plain:active, .pz-plain:active, #go.quiet:active { opacity: 1; transform: translateY(3px); }
+/* stylelint-enable selector-max-id */
+
+/* 1.9.0: the one frame of the small games. Each page says its own scene on <html class="lab-<game>"> (art/scene-*.webp, painted once: small_art.html) */
+.lab-trace, .lab-year56, .lab-planes, .lab-radio, .lab-halves, .lab-nightly, .lab-predict, .lab-board { background: var(--lab-scene) center top / cover no-repeat, #6fb3c4; }
+.lab-trace { --lab-scene: url("art/scene-trace.webp"); }
+.lab-year56 { --lab-scene: url("art/scene-year56.webp"); }
+.lab-planes { --lab-scene: url("art/scene-planes.webp"); }
+.lab-radio { --lab-scene: url("art/scene-radio.webp"); }
+.lab-halves { --lab-scene: url("art/scene-halves.webp"); }
+.lab-nightly { --lab-scene: url("art/scene-nightly.webp"); }
+.lab-predict { --lab-scene: url("art/scene-predict.webp"); }
+.lab-board { --lab-scene: url("art/scene-board.webp"); }
+
+/* on the wood: what the round is worth, in the brown pill of the game's money */
+.lab-pill { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 11px 0 4px; border-radius: var(--lab-r-20); color: var(--lab-white); font-size: var(--lab-fs-17); line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap;
+  background: linear-gradient(#6d4420, #4a2c12); box-shadow: inset 0 2px 3px rgba(0, 0, 0, .45), 0 1px 0 rgba(255, 255, 255, .3); }
+.lab-pill::before, .lab-coins::before { content: ""; flex: none; width: 26px; height: 26px; background: url("art/coin.webp") center / contain no-repeat; }
+.lab-pill.lab-got { background: linear-gradient(#3f9a52, #22682f); }
+/* the coins of a panel: the coin and the number, large */
+.lab-coins { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.lab-coins[hidden], .lab-pill[hidden] { display: none; }
+.lab-coins::before { width: 34px; height: 34px; }
+
+/* the ribbon over a panel: teal, and gold for something won */
+.lab-ribbon { position: relative; width: max-content; max-width: calc(100% - 20px); margin: 0 auto; padding: 8px 30px 10px; font-size: var(--fs-2xl); line-height: 1.1; font-weight: 600; text-align: center; color: var(--lab-white);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .35); background: linear-gradient(#2d9a7a, #14594a); clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 50%, 100% 100%, 0 100%, 13px 50%); }
+.lab-ribbon.lab-gold { color: var(--lab-amber-ink); text-shadow: 0 1px 0 rgba(255, 255, 255, .5); background: linear-gradient(#ffe58a, #ffbf3a 60%, #e89a1c); }
+.lab-ribbon:empty { display: none; }
+/* the best so far, small, with the cup; when it has just been beaten it stands on gold */
+.lab-best { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 14px 3px 8px; border-radius: var(--lab-r-20); font-size: var(--lab-fs-17); color: var(--lab-brown); background: rgba(120, 80, 30, .12); }
+.lab-best::before { content: ""; flex: none; width: 24px; height: 24px; background: url("art/trophy.webp") center / contain no-repeat; }
+.lab-best.lab-new { color: var(--lab-amber-ink); background: linear-gradient(#ffe58a, #ffc53a); }
+.lab-best:empty, .lab-best[hidden] { display: none; }
+
+/* the pieces of a celebration (kit.js party, fly) */
+.lab-paper, .lab-coin { position: fixed; z-index: var(--z-90); pointer-events: none; }
+.lab-paper { width: 9px; height: 14px; margin: -7px 0 0 -4px; border-radius: var(--r-2px); }
+.lab-coin { width: 30px; height: 30px; margin: -15px 0 0 -15px; background: url("art/coin.webp") center / contain no-repeat; }
+.lab-nudge { animation: lab-nudge .9s ease-in-out 3; }
+@keyframes lab-nudge { 50% { transform: scale(1.06); } }
+
+/* every button goes down under the finger and comes back */
+button.go, .pz-go, [id="replay"], [id="go"], .plain, .pz-plain, .offer { transition: transform .12s ease-out; }
+@media (prefers-reduced-motion: reduce) { .lab-nudge { animation: none; } button.go, .pz-go, [id="replay"], [id="go"], .plain, .pz-plain, .offer { transition: none; } }
