@@ -218,7 +218,7 @@
       const G = B.game;
       if (taught || !G || !here || !G.can(side).pass || !note.hidden) return;
       const A = G.sides[side], O = G.sides[1 - side], can = (S, p) => { for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (p.cells.every((q) => r + q[0] < N && c + q[1] < N && S.board[(r + q[0]) * N + c + q[1]] === -1)) return true; return false; };
-      const l = [0, 1, 2].filter((i) => A.tray[i] && !A.tray[i].used), i = l.find((j) => !can(A, A.tray[j]) && can(O, A.tray[j])) ?? (moved > 3 ? l.find((j) => can(O, A.tray[j])) : undefined);
+      const l = [0, 1, 2].filter((i) => A.tray[i] && !A.tray[i].used), stuck = l.find((j) => !can(A, A.tray[j]) && can(O, A.tray[j])), i = stuck === undefined && moved > 3 ? l.find((j) => can(O, A.tray[j])) : stuck;
       if (i === undefined) return;
       taught = true;
       const s = board.slot(seen(i)), z = W.getBoundingClientRect(), h = el('i', 'du-hand'), x = s.x - z.left + s.w / 2, y = s.y - z.top + s.h / 2, to = (side === 0 ? W.clientWidth : 0) - x;
@@ -250,7 +250,7 @@
       if (!X || !X.key || !X.until) return;
       write({ id: X.id, key: X.key, until: X.until, side, face: mine, theirs, look, won, b, at: Date.now(), st: B && B.game ? B.state() : null, over: phase === 'end' });
     }
-    function greet() { X.say({ t: 'face', f: Math.max(0, mine) }); if (side === 0 && look) X.say({ t: 'look', v: look }); }
+    function greet() { X.say({ t: 'face', f: Math.max(0, mine) }); if (side === 0 && look && look.length) X.say({ t: 'look', v: look }); }
     function arrive() {
       const first = !met;
       here = met = true; back(); greet(); people();
@@ -274,6 +274,7 @@
       hush(); if (scene) scene.clean();
       tell(); boards(); board.block(false); save(); awake(true); people();
       const n = G.goal;
+      if (G.spent || G.ended()) return;                       // it comes back to a game that was already going on
       if (finals === 1) { together(n); return; }
       say(T('Completen ' + n + ' filas y columnas entre los dos', 'Fill ' + n + ' rows and columns between you', 'Completem ' + n + ' linhas e colunas a dois'), 2600);
     }
@@ -293,6 +294,7 @@
       if (phase === 'end') return;
       const G = B.game, at = Math.max(...G.sides.map((S) => (S.log.length ? R.read(S.log[S.log.length - 1]).w : 0)), now() - 1500) + 1800, my = finals;
       phase = 'end'; back(); hush(); board.block(true); track(how);
+      if (joined) joined();
       rows.forEach((i) => i.remove()); rows = [];
       if (side === 0 && how === 'won') won = Math.max(won, G.b + 1);
       save();
@@ -306,7 +308,7 @@
       street.style.height = Math.max(300, W.clientHeight - 196) + 'px';
       scene.size(); scene.house(G.s, at + 150);
       cue('fanfare'); buzz('win');
-      const line = side === 0 && o.prize ? o.prize(G.s) : '', store = o.store && side === 1 ? o.store(G.s) : null;
+      const line = o.prize ? o.prize(G.s, side) : '', store = o.store && side === 1 ? o.store(G.s) : null;
       const h = el('h2', '', G.cut ? T('¡Lo lograste!', 'You did it!', 'Você conseguiu!') : T('¡Ganaron los dos!', 'You both won!', 'Vocês dois ganharam!'));
       const kids = [h];
       if (line) kids.push(el('p', '', line));
@@ -337,7 +339,7 @@
       if (going || phase !== 'end') return;
       going = true;
       const lost = B.over !== 'won', n = lost ? B.game.b : (B.game.b + 1) % R.BOARDS.length;
-      E.wait(byMe && o.between ? o.between() : null, 120000, null, 'duo_between').catch(() => null).then(() => { going = false; if (dead) return; if (!here) { asked = 0; again(); return; } b = n; B.start(n, o.hq, rand()); });
+      E.wait(byMe && side === 0 && o.between ? o.between() : null, 120000, null, 'duo_between').catch(() => null).then(() => { going = false; if (dead) return; if (!here) { asked = 0; again(); return; } b = n; B.start(n, o.hq, rand()); });
     }
     function again() {   // the other one is not here any more: the door again, or home
       if (phase !== 'end' || !asked) return;
@@ -358,6 +360,7 @@
       return row;
     }
     const picture = () => { const p = el('div', 'du-pair du-big'), l = el('i'), r = el('i'); p.setAttribute('aria-hidden', 'true'); p.append(l, r); return p; };
+    const point = () => T('Que apunte aquí con la cámara. No hay que instalar nada.', 'Point their camera here. Nothing to install.', 'Aponte a câmera para cá. Não precisa instalar nada.');
     // the host's: the code the other one points at
     function door() {
       phase = 'door'; W.classList.remove('du-on', 'du-end'); W.classList.add('du-door');
@@ -365,11 +368,18 @@
       const q = el('div', 'du-qr'), c = el('canvas'), send = button('du-go', T('Enviar enlace', 'Send a link', 'Enviar link'), () => { if (!X.id || !o.share) return; track('share'); E.share(Promise.resolve(o.share(o.link(X.id))), 'duo').catch(() => null); });
       c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'QR'); q.append(c); door.c = c;
       send.disabled = true; door.send = send;
-      sheet([shut(), el('h1', '', T('Jugar los dos, ahora', 'Play together, right now', 'Jogar a dois, agora')), q, el('p', '', T('Que apunte aquí con la cámara. No hay que instalar nada.', 'Point their camera here. Nothing to install.', 'Aponte a câmera para cá. Não precisa instalar nada.')), faces(() => { if (X && here) greet(); }), send]);
-      code(); fit();
+      sheet([shut(), el('h1', '', T('Jugar los dos, ahora', 'Play together, right now', 'Jogar a dois, agora')), q, el('p', '', point()), faces(() => { if (X && here) greet(); }), send]);
+      code(); fit(); slow();
+    }
+    // a server that was asleep takes half a minute, and a phone may have no network: it is said, and it goes on trying
+    function slow() {
+      const p = card.querySelector('p');
+      later(() => { if (phase === 'door' && p && p.isConnected && X && !X.until) p.textContent = T('Buscando conexión…', 'Looking for a connection…', 'Procurando conexão…'); }, 7000);
     }
     function code() {
       if (!door.c || !X || !X.until) return;
+      const p = card.querySelector('p');
+      if (p && phase === 'door') p.textContent = point();
       const size = (root.TzDuoQr ? 37 : 1) * 8;
       door.c.width = door.c.height = size;
       try { root.TzDuoQr.paint(door.c.getContext('2d'), o.link(X.id), size); door.c.parentNode.classList.add('du-there'); } catch (e) { door.c.parentNode.hidden = true; }
@@ -378,7 +388,7 @@
     // the guest's: one touch (the browser gives its sound, the whole screen and a lit screen only after one)
     function hello() {
       phase = 'door'; W.classList.add('du-door');
-      sheet([picture(), el('h1', '', T('Jugar los dos, ahora', 'Play together, right now', 'Jogar a dois, agora')), el('p', '', T('Un tablero en cada teléfono. Lo que no te cabe, pásalo al otro.', 'A board on each phone. What doesn’t fit yours, push to the other.', 'Um tabuleiro em cada celular. O que não cabe no seu, passe para o outro.')), faces(() => null), button('du-go', T('Jugar', 'Play', 'Jogar'), (x) => { x.classList.add('du-wait'); x.textContent = T('Un momento', 'One moment', 'Um momento'); if (o.full) o.full(); connect(); })]);
+      sheet([picture(), el('h1', '', T('Jugar los dos, ahora', 'Play together, right now', 'Jogar a dois, agora')), el('p', '', T('Un tablero en cada teléfono. Lo que no te cabe, pásalo al otro.', 'A board on each phone. What doesn’t fit yours, push to the other.', 'Um tabuleiro em cada celular. O que não cabe no seu, passe para o outro.')), faces(() => null), button('du-go', T('Jugar', 'Play', 'Jogar'), (x) => { x.classList.add('du-wait'); x.textContent = T('Un momento', 'One moment', 'Um momento'); if (o.full) o.full(); connect(); slow(); })]);
       fit();
     }
     function bare(words, fresh) {
@@ -467,7 +477,7 @@
     streets(); people(); track('open');
     if (k) { won = k.won || won; mine = Number.isInteger(k.face) ? k.face : mine; if (k.st) { phase = 'play'; } else door(); connect(k); } else if (o.id) hello(); else { door(); connect(); }
     fit();
-    return { close, el: W, get table() { return B; }, get thread() { return X; }, get board() { return board; }, get scene() { return scene; }, get side() { return side; }, get phase() { return phase; } };
+    return { close, back: leave, say: (m) => say(m, 2200), el: W, get table() { return B; }, get thread() { return X; }, get board() { return board; }, get scene() { return scene; }, get side() { return side; }, get phase() { return phase; } };
   }
   root.TzDuo = { open, kept, forget: () => write(null), WHO };
 })(window);

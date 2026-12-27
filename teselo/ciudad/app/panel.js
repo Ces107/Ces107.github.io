@@ -110,7 +110,7 @@
   }
 
   // ---------------- numbers that count ----------------
-  const num = (n) => Math.round(n).toLocaleString(M.EN ? 'en' : 'es');
+  const num = (n) => Math.round(n).toLocaleString(M.EN ? 'en' : 'es', { useGrouping: 'always' });
   const runs = new WeakMap();
   function count(e, from, to, ms, pre) {
     if (!e) return;

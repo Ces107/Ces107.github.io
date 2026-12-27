@@ -258,7 +258,7 @@
     return s;
   }
   const blockName = (k) => (k.names && k.names[0]) || T('Manzana ', 'Block ', 'Quarteirão ') + (k.i + 1);
-  const dareUrl = (k) => WEB + '?city=' + encodeURIComponent(sv.city) + '&block=' + k.i;
+  const dareUrl = (k) => WEB + 'r/' + (/^[a-z]+$/.test(sv.city) ? sv.city + '/' : '') + '?city=' + encodeURIComponent(sv.city) + '&block=' + k.i;
   const playUrl = (src) => PLAY + '&referrer=utm_source%3D' + src;
   function portal() {
     const Sh = host().GamekitShare;   // gamekit meta/share.js: 'native' | 'web' | 'portal' (no store links there)

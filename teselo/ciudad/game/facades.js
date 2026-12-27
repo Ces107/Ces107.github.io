@@ -2,7 +2,7 @@
  * One table and one painter for the player's street (street.js, street-facades.js) and for the city (mundo/shops.js, mundo/scape.js).
  *   window.TzFacades = {
  *     LIST, info(id), name(id, lang)
- *     on()                      HQ city.street.facades.on, and a phone whose body is not 'light'
+ *     on()                      HQ city.street.facades.on, and a phone whose body is not 'light'; pale(): the same, and it is
  *     shown(id)                 it may be offered (ONLY_ART below)
  *     owned(id, e)              the player may put it on a house of the finished block e: free, its level won, or of that country
  *     price(e, i, id)           coins for the house i of the block e; 0 = free. all(e, n, id): the whole block of n houses
@@ -14,6 +14,8 @@
  *                               long and high, sun, lit }     roof(g, p, up, o): its roof, p = the outline on the ground, o.iso
  *     thumb(id, w, h, hue)      a small flat picture of it, for a list. house(id, w, h, { lit, ground, px }): an own one whole, with the floors and columns of its photograph
  *     mask(id)                  canvas or picture 512 x 512: only its lit panes, the rest transparent (mundo/light)
+ *     here(ids, ms)             null: the small pictures of these façades are here; else a promise, answered when they come or after ms
+ *     makes(g, a, z, up, o)     of a wall(): what makes its pictures, one call each (a painter with pauses, street.js)
  *     ready(fn)                 fn() each time a painted picture has come } (tile gives the stand-in drawn here until then)
  * Painted pictures: art/facade/<id>.webp (512 x 512), <id>-g.webp (512 x 128), <id>-n.webp (512 x 512, only the lit panes, the rest
  * transparent): coord/v190/loops/L2-art.md. An id goes into ART when its three files are there, and never before.
@@ -163,10 +165,9 @@
   // inside «Ciudad» (an iframe) the game is the parent page
   function game() { try { return root.parent && root.parent.TzCity ? root.parent : root; } catch (e) { return root; } }   // a portal's page around ours cannot be read
   function conf() { const C = game().TzCity; return C && C.cfg ? { ...PRICES, ...C.cfg('city.street.facades', PRICES) } : { ...PRICES }; }
-  function on() {
-    const Q = game().GamekitQuality;
-    return !!root.document && conf().on !== false && !(Q && Q.body && Q.body() === 'light');
-  }
+  const weak = () => { const Q = game().GamekitQuality; return !!(Q && Q.body && Q.body() === 'light'); };
+  const on = () => !!root.document && conf().on !== false && !weak();
+  const pale = () => !!root.document && conf().on !== false && weak();   // a light phone: only the colours of the façades (street.js tones)
   const levelOf = (id) => { const n = WON.findIndex((x) => x.id === id); return n < 0 ? 0 : FROM + n * (Math.trunc(Number(conf().every)) || 8); };
   // the façade that the level n gives, or null
   const wonBy = (n) => { const x = WON.find((y) => levelOf(y.id) === n); return x && shown(x.id) ? x : null; };
@@ -777,19 +778,57 @@
   const waits = [], pics = {}, master = new Map(), small = new Map(), MOST = 48;
   const folder = () => (/\/(mundo|ciudad\/app)\//.test(root.location.pathname) ? '../' : '') + 'art/facade/';
   let told = 0;
-  function came() { clearTimeout(told); told = setTimeout(() => { for (const f of waits) f(); }, 60); }   // several at once: one repaint
+  function came() { clearTimeout(told); told = setTimeout(() => { [...waits].forEach((f) => f()); }, 60); }   // several at once: one repaint
+  // read off the page's own time as far as the browser can: drawn the first time, it is already a picture
+  function load(src, ok, no) {
+    const im = new root.Image();
+    im.onload = () => { if (im.decode) im.decode().then(ok, ok); else ok(); };
+    im.onerror = no || null;
+    im.src = src;
+    return im;
+  }
+  // one that fails keeps the stand-in
   function art(id) {
     if (!ART.includes(id)) return null;
     let p = pics[id];
     if (!p) {
-      p = pics[id] = { left: 3 };       // one that fails keeps the stand-in
-      for (const [k, tail] of [['tile', ''], ['strip', '-g'], ['mask', '-n']]) {
-        const im = p[k] = new root.Image();
-        im.onload = () => { p.left--; if (!p.left) { drop(id); came(); } };
-        im.src = folder() + id + tail + '.webp';
-      }
+      p = pics[id] = { left: 3 };
+      const one = () => { p.left--; if (!p.left) { drop(id); came(); } };
+      for (const [k, tail] of [['tile', ''], ['strip', '-g'], ['mask', '-n']]) p[k] = load(folder() + id + tail + '.webp', one);
     }
     return p.left ? null : p;
+  }
+  // the two sizes a phone uses for a block come made (tools/facade_small.py), the six in one small picture: SHEET = where each one is.
+  // A house seen near asks for the large ones, and has these until they come. A page without the file (web_parcel.py) goes to the large ones
+  const SHEET = { tile: { 128: [0, 0], 64: [256, 0] }, mask: { 128: [128, 0], 64: [256, 64] }, strip: { 128: [320, 0], 64: [320, 32] } }, sheets = {};
+  function sheet(id) {
+    if (!ART.includes(id)) return null;
+    let x = sheets[id];
+    if (!x) {
+      x = sheets[id] = { here: false, none: false };
+      x.im = load(folder() + id + '-s.webp', () => { x.here = true; drop(id); came(); }, () => { x.none = true; art(id); });
+    }
+    return x;
+  }
+  function cut(im, part, k) {
+    const w = k < 128 ? 64 : 128, low = part === 'strip' ? 4 : 1, at = SHEET[part][w], K = Math.max(w, k), c = canvas(K, K / low), t = c.getContext('2d');
+    if (t) t.drawImage(im, at[0], at[1], w, w / low, 0, 0, K, K / low);
+    return k < w ? half(c, w, w / low, k) : c;
+  }
+  // the piece `part` of a façade, k px wide
+  function piece(id, part, k) {
+    const x = sheet(id);
+    if (x && x.here && (k <= 128 || !art(id))) return cut(x.im, part, k);
+    return half(whole(id, part), S, part === 'strip' ? GH : S, k);
+  }
+  // the pictures of these façades are here (or never will be): a promise, at most ms
+  function here(ids, ms) {
+    const all = () => ids.every((id) => { const x = sheet(id); return !x || x.here || x.none; });
+    if (all()) return null;
+    return root.TzEnds.wait(new Promise((ok) => {
+      const f = () => { if (all()) { waits.splice(waits.indexOf(f), 1); ok(true); } };
+      waits.push(f);
+    }), ms || 700, false);
   }
   function drop(id) { for (const m of [master, small]) for (const k of [...m.keys()]) if (k.startsWith(id + '|')) m.delete(k); }
   // the last ones used stay
@@ -832,7 +871,7 @@
   const LIT = { none: 0, few: 0.1, dim: 0.2, bright: 0.6 };   // how many windows have their light on
   function litAt(hour) { if (hour === undefined || hour === null) return 'none'; if (hour >= 19) return 'bright'; return hour < 7 ? 'few' : 'none'; }
   function lights(t, id, hue, k, part) {
-    const m = keep(small, [id, 'n', k].join('|'), MOST, () => half(whole(id, 'mask'), S, S, k)), w = k / 3, h = k / 2;
+    const m = keep(small, [id, 'n', k].join('|'), MOST, () => piece(id, 'mask', k)), w = k / 3, h = k / 2;
     const seed = [...(id + hue)].reduce((n, x) => n + x.codePointAt(0), 0);
     box(t, 0, 0, k * 2, k * 2, 'rgba(36,26,70,.1)');
     for (let r = 0; r < 4; r++) for (let i = 0; i < 6; i++) if (rnd(seed + r * 29 + i * 7) < part) t.drawImage(m, (i % 3) * w, (r % 2) * h, w, h, i * w, r * h, w, h);
@@ -842,7 +881,7 @@
     return keep(small, [id, 't', hue, k, lit].join('|'), MOST, () => {
       const c = canvas(k * n, k * n), t = c.getContext('2d');
       if (!t) return c;
-      const im = keep(small, [id, 'p', k].join('|'), MOST, () => half(whole(id, 'tile'), S, S, k));
+      const im = keep(small, [id, 'p', k].join('|'), MOST, () => piece(id, 'tile', k));
       for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) t.drawImage(im, a * k, b * k, k, k);
       wash(t, k * n, k * n, washOf(id, hue));
       if (n > 1) lights(t, id, hue, k, LIT[lit]);
@@ -854,17 +893,20 @@
     return keep(small, [id, 'g', hue, k].join('|'), MOST, () => {
       const c = canvas(k, k / 4), t = c.getContext('2d');
       if (!t) return c;
-      t.drawImage(half(whole(id, 'strip'), S, GH, k), 0, 0, k, k / 4);
+      t.drawImage(keep(small, [id, 'h', k].join('|'), MOST, () => piece(id, 'strip', k)), 0, 0, k, k / 4);
       wash(t, k, k / 4, washOf(id, hue));
       return c;
     });
   }
   // the wash's own arithmetic (multiply): a wall too narrow for a window has the colour of the one beside it
+  const tints = new Map();
   function tint(id0, hue) {
-    const id = known(id0), w = info(id).wall[0], k = washOf(id, hue);
-    if (!k) return w;
-    const c = rgb(k[0]);
-    return hex(rgb(w).map((v, i) => v * (1 - k[1]) + v * c[i] / 255 * k[1]));
+    const id = known(id0), key = id + '|' + hue, had = tints.get(key);
+    if (had) return had;
+    const w = info(id).wall[0], k = washOf(id, hue), c = k && rgb(k[0]), t = k ? hex(rgb(w).map((v, i) => v * (1 - k[1]) + v * c[i] / 255 * k[1])) : w;
+    if (tints.size > 400) tints.clear();
+    tints.set(key, t);
+    return t;
   }
   function roofOf(id) { const r = info(known(id)).roof; return { kind: r[0], col: r[1] }; }
 
@@ -874,16 +916,31 @@
   function band(g, a, z, y0, y1, c) { g.fillStyle = c; g.beginPath(); g.moveTo(a[0], a[1] - y0); g.lineTo(z[0], z[1] - y0); g.lineTo(z[0], z[1] - y1); g.lineTo(a[0], a[1] - y1); g.closePath(); g.fill(); }
   const COL_M = 2.9, FLOOR_M = 3.4;    // metres of a window's column and of a floor
   function scaleOf(g) { const m = g.getTransform ? g.getTransform() : null; return m ? Math.hypot(m.a, m.b) || 1 : 1; }
+  // how many columns and floors a wall has, and the size its pictures are asked for; k 0: too narrow for a window
+  function measure(g, a, z, up, o) {
+    const mine = own(o.id), [cols, fl] = o.grid || [o.m < 1.7 ? 0 : Math.max(1, Math.round(o.m / (mine ? mine.colM : COL_M))), Math.max(1, Math.round(o.hm / FLOOR_M))];
+    const fh = up / fl, dx = z[0] - a[0], q = scaleOf(g), px = Math.max(dx / (cols || 1) * 3, fh * 2) * q;
+    return { cols, fl, fh, dx, px, k: cols && dx * q / cols > 1.4 ? sizeFor(px) : 0 };
+  }
+  const tileOf = (o, px) => tile(o.id, o.hue, undefined, { px, lit: o.lit || 'none' });
+  // what makes the pictures of a wall, one call each, for a painter with pauses (street.js)
+  function makes(g, a, z, up, o) {
+    const { fl, px, k } = measure(g, a, z, up, o);
+    if (!k) return [];
+    const low = () => strip(o.id, o.hue, { px });
+    return fl > 1 ? [() => tileOf(o, px), low] : [low];
+  }
   function wall(g, a, z, up, o) {
-    const mine = own(o.id), cols = o.m < 1.7 ? 0 : Math.max(1, Math.round(o.m / (mine ? mine.colM : COL_M))), fl = Math.max(1, Math.round(o.hm / FLOOR_M)), fh = up / fl, dx = z[0] - a[0], dy = z[1] - a[1], q = scaleOf(g), tone = tint(o.id, o.hue);
+    const { cols, fl, fh, dx, px, k } = measure(g, a, z, up, o), dy = z[1] - a[1], tone = tint(o.id, o.hue);
     band(g, a, z, 0, up, tone);
-    if (cols && dx * q / cols > 1.4) {
-      const px = Math.max(dx / cols * 3, fh * 2) * q, k = sizeFor(px), w = cols * k / 3;
+    if (k) {
+      const w = cols * k / 3;
       const lay = (c, top, sy, h) => { g.save(); g.transform(dx / w, dy / w, 0, sy, a[0], a[1] - top); g.fillStyle = pattern(g, c); g.fillRect(0, 0, w, h); g.restore(); };
-      if (fl > 1) lay(tile(o.id, o.hue, undefined, { px, lit: o.lit || 'none' }), up, fh / (k / 2), (fl - 1) * k / 2);
+      if (fl > 1) lay(tileOf(o, px), up, fh / (k / 2), (fl - 1) * k / 2);
       lay(strip(o.id, o.hue, { px }), fh, fh / (k / 4), k / 4);
     }
     band(g, a, z, 0, up, SH + (o.sun ? '.03)' : '.3)'));
+    if (o.grid) return;                         // seen whole, with its own relief (block-art.js trim)
     const e = Math.min(up * 0.06, fh * 0.16);   // the eaves: a light edge and the shadow under it
     band(g, a, z, up - e * 2.1, up - e, SH + '.2)');
     band(g, a, z, up - e, up, o.sun ? mix(tone, '#ffffff', 0.55) : mix(tone, '#c9b4a4', 0.4));
@@ -900,12 +957,12 @@
   }
   // p: the outline on the ground (screen px), up px high. o = { id, hue, iso: [a, b, c, d] px on the screen of a metre east and north }
   function roof(g, p, up, o) {
-    const r = roofOf(o.id), w = washOf(known(o.id), o.hue), col = w ? mix(r.col, w[0], w[1] * 0.7) : r.col, iso = o.iso, m = Math.hypot(iso[0], iso[1]), rim = Math.max(0.8, m * 0.42);
+    const r = roofOf(o.id), w = washOf(known(o.id), o.hue), col = o.col || (w ? mix(r.col, w[0], w[1] * 0.7) : r.col), iso = o.iso, m = Math.hypot(iso[0], iso[1]), rim = Math.max(0.8, m * 0.42) * (o.col ? 0.72 : 1);
     const line = () => { g.beginPath(); p.forEach((q, i) => { if (i) g.lineTo(q[0], q[1] - up); else g.moveTo(q[0], q[1] - up); }); g.closePath(); };
     g.save(); g.lineJoin = 'round';
     const rims = () => { if (o.sides) { g.beginPath(); for (const i of o.sides) { g.moveTo(p[i - 1][0], p[i - 1][1] - up); g.lineTo(p[i][0], p[i][1] - up); } } else line(); };   // sides: a roof with a courtyard (mundo/houses.js)
     line(); g.fillStyle = col; g.fill(); g.clip();
-    if (m * scaleOf(g) > 2.2) { g.save(); g.transform(iso[0] / 32, iso[1] / 32, iso[2] / 32, iso[3] / 32, p[0][0], p[0][1] - up); g.fillStyle = pattern(g, cover(r.kind, col)); g.fillRect(-9000, -9000, 18000, 18000); g.restore(); }
+    if (m * scaleOf(g) > 2.2) { g.save(); const n = o.col ? 20 : 32; g.globalAlpha = o.col ? 0.42 : 1; g.transform(iso[0] / n, iso[1] / n, iso[2] / n, iso[3] / n, p[0][0], p[0][1] - up); g.fillStyle = pattern(g, cover(r.kind, col)); g.fillRect(-9000, -9000, 18000, 18000); g.restore(); }
     // the low wall round it: its shadow falls to the right and down, then its light top
     g.save(); g.translate(rim * 0.8, rim * 0.9); rims(); g.strokeStyle = SH + '.3)'; g.lineWidth = rim * 2.6; g.stroke(); g.restore();
     rims(); g.strokeStyle = mix(tint(o.id, o.hue), '#ffffff', 0.5); g.lineWidth = rim * 2; g.stroke();
@@ -934,5 +991,5 @@
     onPic(f) { if (!waits.includes(f)) waits.push(f); }
   };
   root.addEventListener('gk:trim', () => { master.clear(); small.clear(); cards.clear(); });   // away from the game: made again on the way back
-  root.TzFacades = { ...RULES, ART, tile, strip, mask: (id) => whole(known(id), 'mask'), tint, roofOf, wall, roof, thumb, house, bit, litAt, sizeFor, ready: (f) => { if (!waits.includes(f)) waits.push(f); } };
+  root.TzFacades = { ...RULES, pale, ART, tile, strip, here, mask: (id) => whole(known(id), 'mask'), tint, roofOf, wall, makes, roof, thumb, house, bit, litAt, sizeFor, ready: (f) => { if (!waits.includes(f)) waits.push(f); } };
 })(typeof window !== 'undefined' ? window : globalThis);

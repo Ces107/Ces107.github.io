@@ -12,12 +12,13 @@
   'use strict';
   const M = window.M;
   M.loaded.push('towns');
-  const KEEP = 4, MAX_CHARS = 300000, POLL_MS = 2500, POLL_MAX_MS = 6 * 60 * 1000;
+  const KEEP = 4, MAX_CHARS = 700000, POLL_MS = 2500, POLL_MAX_MS = 6 * 60 * 1000;
   const TOWN = /^g\d{1,11}$/;
   const T = (es, en, pt) => M.T(es, en, pt);
   const credit = '© OpenStreetMap contributors · Overture Maps Foundation · GeoNames';
   const mem = {};   // id -> data, this session
   const ASK_MORE = 864e5;   // a town whose missing houses the server does not know yet: asked again after a day
+  const MAPS = 3;           // this phone knows the towns made again (gamekit-api app/city_grown.py ASKS): it asks for the newest map. 1.8.x said 2
   const int = (v) => (Number.isFinite(+v) ? Math.trunc(+v) : 0);
 
   // ---------------- the index of my towns: sv.towns = {idx: {id: {name, cc, n, at}}} ----------------
@@ -98,7 +99,7 @@
   }
   const notBuilt = (e) => e && e.status === 404;
   function fetchData(id) {
-    return call('GET', '/v1/city/data/' + id, {}).then((d) => {
+    return call('GET', '/v1/city/data/' + id, { v: MAPS }).then((d) => {
       if (!d || !d.K || !d.B) throw Object.assign(new Error('bad data'), { why: 'fail' });
       return more(id, d);
     });
@@ -106,7 +107,7 @@
   /* a town built before 1.9.0 lacks its houses round a courtyard. The town never changes (its block numbers are in saves): those houses come
      apart and stay in this phone's copy as d.h, which houses.js puts in as k.more. d.ha = when the server last had no answer. Never fails */
   function more(id, d) {
-    if (d.h || Date.now() - (d.ha || 0) < ASK_MORE) return Promise.resolve(d);
+    if (int(d.v) >= 2 || d.h || Date.now() - (d.ha || 0) < ASK_MORE) return Promise.resolve(d);   // made since 1.9.0: it has them all
     return call('GET', '/v1/city/more/' + id, {}).then((j) => {
       if (j && Array.isArray(j.h)) d.h = j.h; else d.ha = Date.now();
       return d;
@@ -114,7 +115,24 @@
   }
   // an old copy opens at once, as it is; its missing houses are asked for behind it and are there the next time it opens
   function later(id, d) {
-    if (d.h || Date.now() - (d.ha || 0) < ASK_MORE) return;
+    renew(id, d).then((done) => { if (!done) houses(id, d); });
+  }
+  /* a town made before with too few blocks is made again on the server (Sagunto had 10): the new map has all of the old one with the same
+     numbers, and more. Asked for once a day behind the game; it is there the next time the town opens. -> true when it has come */
+  function renew(id, d) {
+    if (Date.now() - (d.va || 0) < ASK_MORE) return Promise.resolve(false);
+    return call('GET', '/v1/city/ver/' + id, {}).then((j) => {
+      d.va = Date.now();
+      if (int(j && j.v) <= (int(d.v) || 1)) { keep(id, d); return false; }
+      return fetchData(id).then((x) => { const ok = same(d, x); if (ok) { x.va = Date.now(); keep(id, x); } return ok; });
+    }).catch(() => false);
+  }
+  // every block that could be played is where it was, with the same number: my blocks are saved by it
+  function same(d, x) {
+    return x.K.length >= d.K.length && d.K.every((k, i) => !k.pc || (!!x.K[i].pc && x.K[i].x0 === k.x0 && x.K[i].y0 === k.y0 && x.K[i].cells.length === k.cells.length));
+  }
+  function houses(id, d) {
+    if (int(d.v) >= 2 || d.h || Date.now() - (d.ha || 0) < ASK_MORE) return;
     more(id, d).then(() => { if (d.h || d.ha) keep(id, d); });
   }
 

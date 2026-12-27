@@ -54,7 +54,7 @@
   function dayBump(place) { const D = day(); D.rw[place] = (D.rw[place] || 0) + 1; M.saveSoon(); }
   const ftueDone = () => !M.ftue || M.ftue.step === 'done';
   const cityId = () => (M.sv && M.sv.city) || '';
-  const fmt = (n) => Math.round(n).toLocaleString(M.EN ? 'en' : 'es');
+  const fmt = (n) => Math.round(n).toLocaleString(M.EN ? 'en' : 'es', { useGrouping: 'always' });
   const COIN = '<i class="me-c"></i>';
   function safe(fn, d) {
     try { return fn(); } catch (e) {

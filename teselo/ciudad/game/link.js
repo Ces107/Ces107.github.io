@@ -6,12 +6,15 @@
  *       ayuda     { id: the slip } or { text: the board, no server }     ayuda/?s=ID            ayuda/#TEXT    (outside r/: see dos)
  *       2027      { text: TzCard.pack(), lang, y }                       2027/#TEXT   2027/en/#TEXT   (y: another year)
  *       casa      { text: TzGift.pack(), lang, c, b, f, h }              r/casa/#TEXT  r/house/  r/rua/
- *       regalo    { text, lang, c, b, f, h }                             r/casa/#regalo=TEXT
- *       calle     { c, b } a street of the game's cities                 r/?city=c&block=b
+ *       regalo    { text: TzPack.pack(), lang } a parcel for a day       regalo/#regalo=TEXT   regalo/en/   regalo/pt/   (outside r/: see dos. Its own
+ *                                                                        address, because the preview of a message is that of the address)
+ *       calle     { c, b } a street of the game's cities                 r/CITY/?city=c&block=b
  *       nivel     { code } a player's level                              ?nivel=CODE
- *       par       { code } a block to build with somebody                r/?calle=CODE
+ *       par       { code, lang } a block to build with somebody          r/juntos/?calle=CODE    r/together/   r/junto/
  *       dos       { id: ten signs } two phones, one street               dos/#ID   (outside r/: a game older than 1.9.0 opens every r/ and would show nothing)
- *       reto      { text, code } a challenge                             r/?reto=TEXT
+ *       tres      { c, b } the first block, built in the browser (front.js)   the game on the web
+ *       reto      { text, code, lang } a challenge                       r/reto/?reto=TEXT    r/challenge/   r/desafio/
+ *     An address of its own for each kind and language, because the picture and the words of a message are those of its address. Their pages: tools/web_city.py
  *       web, replay, calles, ciudad...: any other word, letters and signs up to 20: a store address only, url = the game on the web
  *     What the store carries to the first start (Google gives it back once): c-b, c-b-FACEh, a code or a slip's id. NEVER a street outside the
  *     game's cities: c is checked, and without it nothing goes. o.hl = the language of the store's page (web pages only)
@@ -24,12 +27,14 @@
 (function (root) {
   'use strict';
   const WEB = 'https://cesio.es/teselo/', PKG = 'io.github.ces107.teselo', PLAY = 'https://play.google.com/store/apps/details?id=' + PKG;
-  const KINDS = ['ayuda', '2027', 'regalo', 'casa', 'calle', 'nivel', 'par', 'dos'];
+  const KINDS = ['ayuda', '2027', 'regalo', 'casa', 'calle', 'nivel', 'par', 'dos', 'tres'];
   // the kinds with a page of their own in Google Play (Play Console, custom store listings, by link). Google shows the main one for a word it does
   // not know, so a word may be here before its page is there
   const LISTED = ['casa', 'regalo', 'ayuda', '2027'];
+  const PAIRS = { es: 'juntos', en: 'together', pt: 'junto' }, DARE = { es: 'reto', en: 'challenge', pt: 'desafio' };
   const HOUSE = { es: 'casa', en: 'house', pt: 'rua' }, CARD = { es: '', en: 'en/', pt: 'pt/' };
-  const CODE = /^[2-9A-HJKMNP-Z]{6}$/, SLIP = /^[2-9A-HJKMNP-Z]{10}$/, TEXT = /^[\w-]{4,4000}$/, CITY = /^[a-z]{2,16}$/, FACE = /^[a-z]{3,16}$/;
+  // PAIR: the letters of an invitation (gamekit-api app/city_pair.py LETTERS)
+  const PAIR = /^[A-HJKMNP-Z]{8}$/, CODE = /^[2-9A-HJKMNP-Z]{6}$/, SLIP = /^[2-9A-HJKMNP-Z]{10}$/, TEXT = /^[\w-]{4,4000}$/, CITY = /^[a-z]{2,16}$/, FACE = /^[a-z]{3,16}$/, PARCEL = /^[\w-]{7}[2-9A-HJKMNP-Z]{10}$/;   // PARCEL: parcel-scene.js TEXT
   const block = (b) => { const n = Number(b); return Number.isInteger(n) && n >= 0 && n < 100000 ? n : -1; };
   const up = (s) => String(s || '').toUpperCase();
   const text = (s) => (TEXT.test(String(s || '')) ? String(s) : '');
@@ -42,18 +47,19 @@
     if (kind === 'ayuda') return SLIP.test(up(o.id)) ? WEB + 'ayuda/?s=' + up(o.id) : hash('ayuda/');
     if (kind === '2027') return hash((Number.isInteger(o.y) ? o.y : 2027) + '/' + (CARD[o.lang] === undefined ? CARD.en : CARD[o.lang]));
     if (kind === 'casa') return hash('r/' + (HOUSE[o.lang] || HOUSE.en) + '/');
-    if (kind === 'regalo') return WEB + 'r/' + (HOUSE[o.lang] || HOUSE.en) + '/' + (t ? '#regalo=' + t : '');
+    if (kind === 'regalo') return WEB + 'regalo/' + (CARD[o.lang] === undefined ? CARD.en : CARD[o.lang]) + (t ? '#regalo=' + t : '');
     if (kind === 'dos') return WEB + 'dos/' + (SLIP.test(up(o.id)) ? '#' + up(o.id) : '');
-    if (kind === 'calle') return c && b >= 0 ? WEB + 'r/?city=' + c + '&block=' + b : WEB;
-    if (kind === 'par') return CODE.test(up(o.code)) ? WEB + 'r/?calle=' + up(o.code) : WEB;
+    if (kind === 'calle') return c && b >= 0 ? WEB + 'r/' + c + '/?city=' + c + '&block=' + b : WEB;
+    if (kind === 'par') return PAIR.test(up(o.code)) ? WEB + 'r/' + (PAIRS[o.lang] || PAIRS.en) + '/?calle=' + up(o.code) : WEB;
     if (kind === 'nivel') return CODE.test(up(o.code)) ? WEB + '?nivel=' + up(o.code) : WEB;
-    if (kind === 'reto') return o.text ? WEB + 'r/?reto=' + encodeURIComponent(String(o.text)) : WEB;
+    if (kind === 'reto') return o.text ? WEB + 'r/' + (DARE[o.lang] || DARE.en) + '/?reto=' + encodeURIComponent(String(o.text)) : WEB;
     return WEB;
   }
   // what the first start is told: never more than this
   function content(kind, o) {
     if (kind === 'ayuda') return SLIP.test(up(o.id)) ? up(o.id) : '';
-    if (kind === 'par' || kind === 'nivel') return CODE.test(up(o.code)) ? up(o.code) : '';
+    if (kind === 'par' || kind === 'nivel') return (kind === 'par' ? PAIR : CODE).test(up(o.code)) ? up(o.code) : '';
+    if (kind === 'regalo' && PARCEL.test(String(o.text || ''))) return String(o.text);   // the parcel itself: it has no place and no name, and it is what they install for
     if (kind === 'dos') return '';                                // the room is over by the time they have installed
     const c = city(o.c), b = block(o.b), h = Number(o.h);
     if (!c || b < 0) return '';
@@ -78,14 +84,14 @@
       return t ? { kind: 'ayuda', text: t } : null;
     }
     if (/\/teselo\/dos\//.test(s)) { const id = up(at(new RegExp('[?&]s=([A-Za-z0-9]{10})' + end)) || at(/#([A-Za-z0-9]{10})$/)); return SLIP.test(id) ? { kind: 'dos', id } : null; }
-    let t = text(at(/#regalo=([\w-]+)$/));
+    let t = text(at(/[?&#]regalo=([\w-]+)(?:[&#]|$)/));   // ?regalo=: from the page's «Ya tengo Teselo»
     if (t) return { kind: 'regalo', text: t };
     t = text(at(/\/20\d\d\/(?:(?:en|pt)\/)?(?:index\.html)?(?:\?[^#]*)?#([\w-]+)$/) || at(/#feliz=([\w-]+)$/));
     if (t) return { kind: '2027', text: t };
     t = text(at(/\/r\/(?:casa|house|rua)\/(?:index\.html)?(?:\?[^#]*)?#([\w-]+)$/) || at(/\/r\/(?:casa|house|rua)\/(?:index\.html)?\?(?:[^#]*&)?k=([\w-]+)/) || at(/#casa=([\w-]+)$/));
     if (t) return { kind: 'casa', text: t };
-    t = up(at(new RegExp('[?&]calle=([A-Za-z0-9]{6})' + end)));
-    if (CODE.test(t)) return { kind: 'par', code: t };
+    t = up(at(new RegExp('[?&]calle=([A-Za-z]{8})' + end)));
+    if (PAIR.test(t)) return { kind: 'par', code: t };
     t = up(at(new RegExp('[?&#]nivel=([A-Za-z0-9]{6})' + end)) || at(/^teselo:\/\/nivel\/([A-Za-z0-9]{6})/i));
     if (CODE.test(t)) return { kind: 'nivel', code: t };
     if (/[?&]reto=[^&#]/.test(s) || /^teselo:\/\/reto\//i.test(s)) return { kind: 'reto' };
@@ -103,8 +109,9 @@
     if (k !== 'reto' && !KINDS.includes(k)) return null;
     const c = String(a.content || ''), out = { kind: k };
     if (k === 'dos') return out;
+    if (k === 'regalo' && PARCEL.test(c)) { out.text = c; return out; }
     if (k === 'ayuda') { if (SLIP.test(up(c))) out.id = up(c); return out; }
-    if (k === 'par' || k === 'nivel') { if (CODE.test(up(c))) out.code = up(c); return out; }
+    if (k === 'par' || k === 'nivel') { if ((k === 'par' ? PAIR : CODE).test(up(c))) out.code = up(c); return out; }
     const m = /^([a-z]{2,16})-(\d{1,5})(?:-([a-z]{3,16})([0-5])?)?$/.exec(c), q = m && street(m[1], m[2]);
     if (q) { out.c = q.c; out.b = q.b; if (m[3]) { out.f = m[3]; out.h = Number(m[4]) || 0; } }
     return out;

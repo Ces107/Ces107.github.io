@@ -251,7 +251,7 @@
     host.append(box);
 
     function lightNow() {
-      const at = new Date(), hour = x.hour === undefined ? at.getHours() : x.hour;
+      const at = new Date(root.TzHour ? root.TzHour.at() : Date.now()), hour = x.hour === undefined ? at.getHours() : x.hour;
       if (x.hour !== undefined) at.setHours(hour, 0, 0, 0);
       return { hour, L: Z.light({ at: at.getTime(), hour, ll: x.hour === undefined && d.C.ll ? d.C.ll : null }) };
     }
@@ -547,7 +547,7 @@
   // one house by itself, on its bit of pavement
   const ONE = { h: 12.5, p: [[0, 0], [13, 0], [13, 9], [0, 9], [0, 0]] };
   function alone(w, h, f, hue) {
-    const r = Math.min(3, root.devicePixelRatio || 1), s = sheet(w, h, r, 'tz-ga-c'), g0 = shape(ONE, hue), v = R.view(g0, w * 0.86, h * 0.9), hour = new Date().getHours();
+    const r = Math.min(3, root.devicePixelRatio || 1), s = sheet(w, h, r, 'tz-ga-c'), g0 = shape(ONE, hue), v = R.view(g0, w * 0.86, h * 0.9), hour = root.TzHour ? root.TzHour.hour() : new Date().getHours();
     v.bs[0].col = COLOURS[hue] || COLOURS[0];
     s.g.translate((w - (v.w || w * 0.86)) / 2, h * 0.96 - (v.h || h * 0.9));
     const q = v.ground;

@@ -38,12 +38,12 @@
      above, from the horizon and back from the ground, glow = the horizon on the sun's side, far = the mist at the end of the city */
   const DAY = { key: [2.75, 2.42, 1.9], up: [0.40, 0.52, 0.80], side: [0.33, 0.38, 0.52], low: [0.30, 0.24, 0.17], glow: [0.10, 0.09, 0.07], far: linOf('#cfe6f3'), zen: linOf('#5fa5e6'), hor: linOf('#e4f1fa') };
   const GOLD = { key: [3.6, 2.2, 1.2], up: [0.33, 0.34, 0.50], side: [0.25, 0.235, 0.34], low: [0.25, 0.16, 0.12], glow: [0.22, 0.10, 0.05], far: linOf('#f3a987'), zen: linOf('#6f6fc0'), hor: linOf('#ffb67a') };
-  const NIGHT = { key: [0.24, 0.30, 0.48], up: [0.087, 0.105, 0.177], side: [0.054, 0.066, 0.130], low: [0.045, 0.044, 0.068], glow: [0.0, 0.0, 0.0], far: linOf('#22376e'), zen: linOf('#0c1638'), hor: linOf('#263d78') };
+  const NIGHT = { key: [0.13, 0.17, 0.33], up: [0.045, 0.058, 0.125], side: [0.036, 0.046, 0.104], low: [0.045, 0.044, 0.068], glow: [0.0, 0.0, 0.0], far: linOf('#22376e'), zen: linOf('#0c1638'), hor: linOf('#263d78') };
   const SAT = [1.04, 0.95, 0.86];   // how much colour is left: by day, at dusk, at night
   const CLOUD = { cloud: 0.55, fog: 0.7, rain: 0.85, storm: 1, snow: 0.6 };
   function hour(ms) {
     // while the street goes to another time (light/era.js) the light runs down to dusk, or up to it at night, and back
-    const s = sun(ms || Date.now()), dusk = LT.era ? LT.era.dusk() : 0, real = s.el / RAD, el = dusk ? real + ((real > 0 ? -3.4 : 3) - real) * dusk : real, th = (M.look && M.look.th) || { winA: 0 }, kind = (M.look && M.look.wx && M.look.wx.kind) || '';
+    const s = sun(ms || (M.look && M.look.clock ? M.look.clock() : Date.now())), dusk = LT.era ? LT.era.dusk() : 0, real = s.el / RAD, el = dusk ? real + ((real > 0 ? -3.4 : 3) - real) * dusk : real, th = (M.look && M.look.th) || { winA: 0 }, kind = (M.look && M.look.wx && M.look.wx.kind) || '';
     const n = smooth((-2.6 - el) / 5), g = (1 - n) * smooth((15 - el) / 11), wc = CLOUD[kind] || 0, o = {};
     for (const k of Object.keys(DAY)) o[k] = mix(mix(DAY[k], GOLD[k], g), NIGHT[k], n);
     // clouds: less sun, a greyer and brighter sky

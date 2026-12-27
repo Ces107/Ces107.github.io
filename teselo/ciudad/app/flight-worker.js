@@ -7,6 +7,7 @@
  *   -> { t: 'names', bmp }              the names of its avenues, for the height where the camera stands still
  *   -> { t: 'all' }                     nothing more to paint: the flight can start
  *   -> { t: 'no', why }                 it cannot be made: the game shows the block on its own ground
+ *   -> { off: 1, bmp }                  before all of these: a red point painted here, so the game knows that it arrives (game/off.js); owed-worker.js too
  * The places are painted by the game's own painter (game/street-scene.js). Data: © OpenStreetMap contributors. */
 'use strict';
 self.window = self;
@@ -32,6 +33,16 @@ self.document = {
   documentElement: { dataset: {}, classList: { contains: () => false } }, addEventListener() {}, removeEventListener() {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [],
   createElement: () => { const c = new OffscreenCanvas(1, 1); c.style = {}; c.setAttribute = () => {}; c.remove = () => {}; return c; }
 };
+// the first answer: a red point. The page looks whether it arrives (game/off.js)
+let red = null;
+try {
+  const c = self.document.createElement('canvas');
+  c.width = c.height = 2;
+  const t = c.getContext('2d');
+  t.fillStyle = '#f00'; t.fillRect(0, 0, 2, 2);
+  red = c.transferToImageBitmap();
+} catch (e) { /* a worker without a canvas: it says so */ }
+self.postMessage({ off: red ? 1 : 0, bmp: red }, red ? [red] : []);
 for (const name of ['CanvasRenderingContext2D', 'OffscreenCanvasRenderingContext2D']) {
   const X = self[name];
   if (!X) continue;

@@ -21,7 +21,7 @@
     paveD: ['#dccba7', '#e8b67c', '#56659a', 0.6], plaza: ['#ecd6ad', '#f0c08a', '#66769f', 0.6], water: ['#62c3e6', '#7fbccb', '#1f4a86', 0.15], shore: ['#e2f7fc', '#ffe6c4', '#6f95d0', 0.3],
     mark: ['#ffffff', '#fff2e2', '#a9b9e6', 0], yard: ['#e3d3b4', '#eabf92', '#5b699a', 0.7]
   };
-  const MINE = [['#4c8fe6', '#83b2ee'], ['#ffb938', '#ffce74'], ['#f26d57', '#f69989'], ['#2cb597', '#6bcbb6'], ['#86c63f', '#aad779']];   // b.mine: the player's other blocks (street-shops.js)
+  const MINE = [['#e0b184', '#c9623b'], ['#d9987a', '#b65138'], ['#ead09c', '#d37545'], ['#cf8f76', '#a84a36'], ['#e3bd9a', '#c25a3a']];  // b.mine: the player's other blocks, brick and red tiles among the quiet ones (street-shops.js)
   const flat = (x, y) => [x * RC - y * RS, (x * RS + y * RC) * TC];
   const depth = (p) => p[0] * RS + p[1] * RC, across = (p) => p[0] * RC - p[1] * RS;   // down the screen, and along it
 
@@ -69,7 +69,7 @@
       return p.length > 1 && x0 < x + r && x1 > x - r && y0 < y + r && y1 > y - r ? p : null;
     };
     const set = (l) => (l || []).map((q) => cut(q, 0)).filter(Boolean);
-    return { ways: G.r.map((q) => ({ w: q[0], p: cut(q, 2) })).filter((q) => q.p), green: set(G.g), square: set(G.s), water: set(G.w) };
+    return { ways: G.r.map((q) => ({ w: q[0], p: cut(q, 2) })).filter((q) => q.p), green: set(G.g), square: set([...(G.s || []), ...(G.a || [])]), water: set(G.w) };
   }
 
   // ---------------- the light ----------------
@@ -97,27 +97,131 @@
     if (!L) return p[0];
     let c = mix(mix(p[0], p[1], L.gold * 0.75), p[2], L.k);
     if (L.snow) c = mix(c, L.k > 0.5 ? '#a9b7dc' : '#f7fafc', p[3]);
+    c = mix(c, DEEP, L.k * FAR);
     if (L.grey) c = mix(c, L.k > 0.5 ? '#26345c' : '#8f9aa8', L.grey * (L.wet && (name === 'road' || name === 'pave') ? 0.34 : 0.2));
     return c;
   }
   // a colour that is lit by day, at this hour
-  const at = (c, L) => (L ? mix(mix(mix(c, '#ff9a5c', L.gold * 0.16), '#2a3570', L.k * 0.6), '#8f9aa8', L.grey * 0.18 * (1 - L.k)) : c);
-  const veil = (L) => (L.k > 0.03 ? 'rgba(18,22,74,' + (L.k * 0.42).toFixed(3) + ')' : '');
+  const at = (c, L) => (L ? mix(mix(mix(c, '#ff9a5c', L.gold * 0.16), '#1c2552', L.k * 0.8), '#8f9aa8', L.grey * 0.18 * (1 - L.k)) : c);
+  // NIGHT, one rule (L10 I5): the streets around go down into the dark, the walls of the block go darker and bluer but keep their colour, its windows,
+  // shops and lamps are the light there is. DUSK multiplies: a white wall by it is the colour of a wall in the moonlight
+  const DUSK = '#7882bd', DEEP = '#10173a', FAR = 0.42;
   let spare = null;                                           // the lit windows of the block painted last
   function over(g, f, draw, quick) {
     const L = f.light;
     if (!L) { draw(g, f.hour); return; }
     draw(g, L.hour);
     if (L.k < 0.03 && L.gold < 0.05 && !L.grey) return;
-    const lit = L.k > 0.25 && g.getTransform ? (quick && spare && spare.of === g ? spare : windows(g, draw)) : null;
+    air(g, f, L.k > 0.25 && g.getTransform ? (quick && spare && spare.of === g ? spare : windows(g, draw)) : null);
+  }
+  // the same a piece at a time (work.js): draw(g, hour) gives the pieces. The lights come on at the end
+  function* overBy(g, f, draw) {
+    const L = f.light;
+    yield* draw(g, L ? L.hour : f.hour);
+    if (!L || (L.k < 0.03 && L.gold < 0.05 && !L.grey)) return;
+    let c = null;
+    if (L.k > 0.25 && g.getTransform) {
+      c = root.document.createElement('canvas');              // its own: `spare` may be asked for by another picture meanwhile
+      const t = c.getContext('2d');
+      c.width = g.canvas.width; c.height = g.canvas.height;
+      try {
+        t.setTransform(g.getTransform());
+        for (const x of draw(t, 12)) yield x && 'light';
+        only(t, g);
+        yield;
+        air(g, f, c);
+        rest(); spare = c; spare.of = g;                      // only now: a page that closes empties `spare`, and this picture still needed it
+      } finally { if (spare !== c) c.width = c.height = 0; }
+      return;
+    }
+    air(g, f, null);
+  }
+  // a block of two says with two colours who raised each house: a lighter night on it, or the yellow is no longer yellow
+  const twoLight = (L, e) => (L && e && e.who !== undefined ? { ...L, k: L.k * 0.5 } : L);
+  // the same for one colour: a wall painted in it needs no air over it (mundo/owed-worker.js)
+  function wallAt(c, L) {
+    const m = rgb(mix('#ffffff', DUSK, L.k)), g = rgb(mix(c, '#ff8a46', L.gold > 0.05 ? L.gold * 0.16 * (1 - L.k * 0.6) : 0));
+    return '#' + g.map((x, i) => Math.round(x * m[i] / 255).toString(16).padStart(2, '0')).join('');
+  }
+  // the colour of the hour over what is painted, and the lit windows on it
+  function air(g, f, lit) {
+    const L = f.light;
+    if (!L) return;
     g.save();
     g.globalCompositeOperation = 'source-atop';
     const wash = (c) => { g.fillStyle = c; g.fillRect(-f.w, -f.h, f.w * 3, f.h * 3); };
     if (L.gold > 0.05) wash('rgba(255,138,70,' + (L.gold * 0.16 * (1 - L.k * 0.6)).toFixed(3) + ')');
     if (L.grey) wash('rgba(120,132,150,' + (L.grey * 0.16 * (1 - L.k)).toFixed(3) + ')');
-    if (veil(L)) wash(veil(L));
+    if (L.k > 0.03) moon(g, L);
     if (lit) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, L.k * 1.2); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(lit, 0, 0); }
     g.restore();
+  }
+  // the colour of the night over what is painted on g and nowhere else (a multiply over nothing would paint its own colour)
+  let film = null;
+  function moon(g, L) {
+    if (!film) film = root.document.createElement('canvas');
+    const t = film.getContext('2d');
+    film.width = g.canvas.width; film.height = g.canvas.height;
+    t.fillStyle = mix('#ffffff', DUSK, L.k); t.fillRect(0, 0, film.width, film.height);
+    t.globalCompositeOperation = 'destination-in'; t.drawImage(g.canvas, 0, 0);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.drawImage(film, 0, 0); g.restore();
+    film.width = film.height = 0;
+  }
+  // what stands on the block, as it is seen: where the light of the ground cannot be
+  // what is painted on t stays on the block's pavement: its outline and the stone round it (street.js slab)
+  const SLAB = 11;
+  function within(t, ring) {
+    const m = root.document.createElement('canvas'), c = m.getContext('2d');
+    m.width = t.canvas.width; m.height = t.canvas.height;
+    c.setTransform(t.getTransform());
+    c.lineJoin = 'round'; c.lineWidth = SLAB; c.beginPath(); trace(c, ring); c.fill(); c.stroke();
+    t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'destination-in'; t.drawImage(m, 0, 0); t.restore();
+    m.width = m.height = 0;
+  }
+  function erase(t, bs) {
+    const quad = (l) => { t.beginPath(); trace(t, l); t.fill(); };
+    t.globalCompositeOperation = 'destination-out'; t.fillStyle = '#000';
+    for (const p of bs.flatMap((b) => b.polys.map((q) => ({ q, up: b.up })))) {
+      quad(p.q); quad(p.q.map((c) => [c[0], c[1] - p.up]));
+      p.q.forEach((a, i) => { const z = p.q[(i + 1) % p.q.length]; quad([a, z, [z[0], z[1] - p.up], [a[0], a[1] - p.up]]); });
+    }
+    t.globalCompositeOperation = 'source-over';
+  }
+  // the light on the pavement before the walls that look at the street: wide and warm under each shop (open(i)), smaller at each door, and low all along
+  // the wall. It ends at the kerb, and it does not climb the houses: there is a faint touch of it on their first metre. l = where the walls are
+  // (shopfronts.js spots), on the block's own measure
+  const EASE = [[0, 1], [0.2, 0.86], [0.4, 0.55], [0.6, 0.26], [0.8, 0.07], [1, 0]];   // no edge that the eye can find
+  function pools(g, f, l, open) {
+    const L = f.light, v = f.v, k = v.w / 150, front = root.TzStreet && root.TzStreet.pave && root.TzStreet.pave.front;
+    if (!L || L.k < 0.2) return;
+    if (!film) film = root.document.createElement('canvas');
+    const t = film.getContext('2d'), rows = l.map((p, i) => ({ p, i })).filter((x) => x.p && !(front && !front(v, x.p)));
+    film.width = g.canvas.width; film.height = g.canvas.height;
+    t.setTransform(g.getTransform()); t.translate(f.ox, f.oy); t.scale(f.k, f.k);
+    const pool = (x, y, slope, r, a) => {
+      const c = t.createRadialGradient(0, 0, 0, 0, 0, r);
+      for (const [at, n] of EASE) c.addColorStop(at, 'rgba(255,' + Math.round(172 + 26 * n) + ',' + Math.round(88 + 32 * n) + ',' + (a * n).toFixed(3) + ')');
+      t.save(); t.transform(1, slope, 0, 0.62, x, y); t.fillStyle = c; t.fillRect(-r, -r, 2 * r, 2 * r); t.restore();
+    };
+    const c = v.ground.reduce((m, q) => [m[0] + q[0] / v.ground.length, m[1] + q[1] / v.ground.length], [0, 0]);
+    v.ground.forEach((a, i) => {                                 // low and even, all along the two sides that are seen
+      const z = v.ground[(i + 1) % v.ground.length], dx = z[0] - a[0], dy = z[1] - a[1], n = Math.ceil(Math.hypot(dx, dy) / (3 * k));
+      if (Math.abs(dx) < 0.1 || (c[1] - a[1]) * Math.sign(dx) * dx > (c[0] - a[0]) * Math.sign(dx) * dy) return;   // the centre is under it: a side of behind
+      for (let m = 0; m < n; m++) pool(a[0] + dx * (m + 0.5) / n, a[1] + dy * (m + 0.5) / n - k, 0, 12 * k, 0.085 * L.k);
+    });
+    for (const { p, i } of rows) {
+      const w = Math.max(1, p.z[0] - p.a[0]), dy = p.z[1] - p.a[1], shop = open(i), u = shop ? 0.5 : 0.3 + (i * 37 % 40) / 100;
+      pool(p.a[0] + w * u, p.a[1] + dy * u + 1.2 * k, dy / w, shop ? Math.max(12 * k, w * 0.66) : 9 * k, (shop ? 0.8 : 0.42) * L.k);
+    }
+    within(t, v.ground);
+    erase(t, v.bs);
+    for (const { p, i } of rows) {
+      const h = p.h * 0.4, c = t.createLinearGradient(0, 0, 0, -h), a = (open(i) ? 0.16 : 0.08) * L.k, w = Math.max(1, p.z[0] - p.a[0]);
+      c.addColorStop(0, 'rgba(255,190,110,' + a.toFixed(3) + ')'); c.addColorStop(1, 'rgba(255,190,110,0)');
+      t.save(); t.transform(1, (p.z[1] - p.a[1]) / w, 0, 1, p.a[0], p.a[1]); t.fillStyle = c; t.fillRect(0, -h, w, h); t.restore();
+    }
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(film, 0, 0); g.restore();
+    film.width = film.height = 0;
   }
   // what the block has at night and not at noon, as light
   function windows(g, draw) {
@@ -127,11 +231,21 @@
     c.width = g.canvas.width; c.height = g.canvas.height;    // (sets everything back, and clears it)
     t.setTransform(g.getTransform());
     draw(t, 12);
+    only(t, g);
+    return c;
+  }
+  function only(t, g) {
+    const c = t.canvas;
+    if (!film) film = root.document.createElement('canvas');
+    const n = film.getContext('2d');
+    film.width = c.width; film.height = c.height;                // both on black first: the difference of two see-through pixels that are the same is not nothing
+    n.fillStyle = '#000'; n.fillRect(0, 0, c.width, c.height); n.drawImage(g.canvas, 0, 0);
     t.setTransform(1, 0, 0, 1, 0, 0);
-    t.globalCompositeOperation = 'difference'; t.drawImage(g.canvas, 0, 0);
+    t.globalCompositeOperation = 'destination-over'; t.fillStyle = '#000'; t.fillRect(0, 0, c.width, c.height);
+    t.globalCompositeOperation = 'difference'; t.drawImage(film, 0, 0);
+    film.width = film.height = 0;
     t.globalCompositeOperation = 'multiply'; t.fillStyle = '#a6ff33'; t.fillRect(0, 0, c.width, c.height);   // blue glass -> yellow light: what is left of it is the warm part
     t.globalCompositeOperation = 'destination-in'; t.drawImage(g.canvas, 0, 0);   // where the block is not there is nothing: a multiply over nothing paints its own colour
-    return c;
   }
   function rest() { if (spare) { spare.width = spare.height = 0; spare.of = null; } }   // the page has closed
 
@@ -182,7 +296,7 @@
   function glow(g, f, mine, L) {
     g.save();
     g.globalCompositeOperation = 'lighter';
-    for (const [m, a] of [[9, 0.05], [6, 0.06], [3.4, 0.08], [1.4, 0.08]]) { g.strokeStyle = 'rgba(255,176,84,' + (a * L.k).toFixed(3) + ')'; g.lineWidth = m * 2 * f.z; g.stroke(mine); }
+    for (let m = 9; m > 0.5; m -= 0.6) { g.strokeStyle = 'rgba(255,176,84,' + (0.018 * L.k).toFixed(4) + ')'; g.lineWidth = m * 2 * f.z; g.stroke(mine); }   // many faint ones: no step is seen
     for (const [x, y] of f.lamps || []) {
       const q = f.P(x, y), r = 7.5 * f.z;
       g.save(); g.translate(q[0], q[1]); g.scale(1, TC);
@@ -282,9 +396,37 @@
       g.fillStyle = sunny ? 'rgba(80,60,60,.1)' : 'rgba(66,46,72,.28)'; g.fill();
       if (up * z > 7) holes(g, l, m, up * z * TS, dark, b.n + i);
     }
-    g.beginPath(); trace(g, top); g.fillStyle = L && L.snow ? mix(roof, dark > 0.5 ? '#a9b7dc' : '#ffffff', 0.75) : roof; g.fill();
+    const tile = L && L.snow ? mix(roof, dark > 0.5 ? '#a9b7dc' : '#ffffff', 0.75) : roof;
+    g.beginPath(); trace(g, top); g.fillStyle = tile; g.fill();
+    if (root.TzBlockArt && !b.flat && !sides && z > 0.8) relief(g, f, b, up, low, top, tile, wall, a > 0);
     if (sides) { g.beginPath(); for (const i of sides) { g.moveTo(top[i - 1][0], top[i - 1][1]); g.lineTo(top[i][0], top[i][1]); } }   // no line along the cut
     g.strokeStyle = 'rgba(255,255,255,' + (0.5 - 0.32 * dark).toFixed(2) + ')'; g.lineWidth = Math.max(0.8, 0.3 * z); g.stroke();
+  }
+  // a little more than a box: two slopes with their ridge, or the shade of the parapet and the end of the stairs. Two or three colours, no windows more
+  function relief(g, f, b, up, low, top, tile, wall, turn) {
+    const z = f.z, e0 = b.p[0], e1 = b.p[b.p.length - 1], n = top.length - (e0[0] === e1[0] && e0[1] === e1[1] ? 1 : 0), fill = (l, c) => { g.beginPath(); trace(g, l); g.fillStyle = c; g.fill(); }, len = (i, j) => Math.hypot(b.p[i][0] - b.p[j][0], b.p[i][1] - b.p[j][1]);
+    const c = [];                                             // its corners
+    for (let i = 0; i < n; i++) { const p = b.p[(i || n) - 1], q = b.p[i], r = b.p[(i + 1) % n], x = (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]), l = len((i || n) - 1, i) * len(i, (i + 1) % n); if (l > 0.2 && Math.abs(x) > 0.2 * l) c.push(i); }
+    if (c.length === 4 && b.n % 3) {
+      const k = len(c[0], c[1]) + len(c[2], c[3]) < len(c[1], c[2]) + len(c[3], c[0]) ? 0 : 1, q = [0, 1, 2, 3].map((i) => c[(i + k) % 4]), wide = Math.min(len(q[0], q[1]), len(q[2], q[3])), h = Math.min(3, wide * 0.2) * z * TS;
+      const like = (s, t) => s < t * 1.35 && t < s * 1.35;
+      if (wide > 4 && wide < 22 && like(len(q[0], q[1]), len(q[2], q[3])) && like(len(q[1], q[2]), len(q[3], q[0]))) {
+        const T = q.map((i) => top[i]), e = (s, t) => [(s[0] + t[0]) / 2, (s[1] + t[1]) / 2 - h], r0 = e(T[0], T[1]), r1 = e(T[2], T[3]), y = (l) => l.reduce((s, o) => s + o[1], 0) / l.length;
+        const l = [[T[1], T[2], r1, r0], [T[3], T[0], r0, r1], [T[0], T[1], r0], [T[2], T[3], r1]].sort((s, t) => y(s) - y(t));
+        for (const o of l) { const left = o.length === 4 ? (o[0][0] + o[1][0]) / 2 < (r0[0] + r1[0]) / 2 : 0; fill(o, o.length === 3 ? wall : tile); fill(o, o.length === 3 ? 'rgba(66,46,72,.16)' : left ? 'rgba(255,244,214,.2)' : 'rgba(92,44,60,.16)'); }
+        g.strokeStyle = 'rgba(255,246,226,.4)'; g.lineWidth = Math.max(0.7, 0.3 * z); g.beginPath(); g.moveTo(r0[0], r0[1]); g.lineTo(r1[0], r1[1]); g.stroke();
+        return;
+      }
+    }
+    const d = 1.1 * z;                                        // a flat roof lies a little lower than its edge
+    g.beginPath();
+    for (let i = 0; i < n; i++) { const p = top[i], q = top[(i + 1) % n]; if ((q[0] > p[0]) === turn && Math.abs(q[0] - p[0]) > z) trace(g, [p, q, [q[0], q[1] + d], [p[0], p[1] + d]]); }
+    g.fillStyle = 'rgba(70,46,72,.15)'; g.fill();
+    if (b.n % 2 || !inside(b.p, b.m[0], b.m[1]) || gapTo(b.p, b.m[0], b.m[1]) < 3.4) return;
+    const P = (x, y, u) => f.P(b.m[0] + x, b.m[1] + y, up + u), s = 1.7, box = [[-s, -s], [s, -s], [s, s], [-s, s]], H = 2.4;
+    fill(box.map(([x, y]) => { const q = P(x, y, 0); return [q[0] + 1.6 * z, q[1] + 0.5 * z]; }), 'rgba(52,40,84,.16)');
+    for (let i = 0; i < 4; i++) { const p = box[i], q = box[(i + 1) % 4], a = P(p[0], p[1], 0), e = P(q[0], q[1], 0); if (a[1] + e[1] < 2 * P(0, 0, 0)[1]) continue; const l = [a, e, P(q[0], q[1], H), P(p[0], p[1], H)]; fill(l, wall); fill(l, (e[0] - a[0]) * (e[1] - a[1]) > 0 ? 'rgba(80,60,60,.08)' : 'rgba(66,46,72,.26)'); }
+    fill(box.map(([x, y]) => P(x * 1.15, y * 1.15, H)), wall);
   }
   // a row of small windows on a low wall; at night one of each four has its light on
   function holes(g, a, z, up, dark, seed) {
@@ -382,5 +524,5 @@
     h.addColorStop(0, 'rgba(' + c + ',.96)'); h.addColorStop(0.35, 'rgba(' + c + ',.5)'); h.addColorStop(1, 'rgba(' + c + ',0)');
     g.fillStyle = h; g.fillRect(0, 0, G.W, G.hz + d);
   }
-  root.TzScene = { sky, skyOf, haze, warm, frame, place, around, ground, houses, light, over, rest, depth, across, hue };
+  root.TzScene = { sky, skyOf, haze, warm, frame, place, around, ground, houses, light, over, overBy, wallAt, twoLight, air, pools, rest, depth, across, hue };
 })(window);

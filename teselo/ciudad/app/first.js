@@ -102,11 +102,12 @@
     return 45 * ((Number(o.lvl) || 1) - 1 + 2 * (Number(o.floors) || 0));
   }
   const pick = () => (M.ftue && M.ftue.step === 'duel' ? first() : best());   // the tour's duel: always its own block
+  const notSite = (k) => k.i !== M.site;   // the plot where their own building is going up (street.js city)
   function best() {
-    let free = M.freeBlocks(), held = null;
-    if (!free.length) { free = M.play.filter((k) => !M.own(k) && !M.blockStyle(k).mine); held = heldBy; }
+    let free = M.freeBlocks().filter(notSite), held = null;
+    if (!free.length) { free = M.play.filter((k) => !M.own(k) && !M.blockStyle(k).mine && notSite(k)); held = heldBy; }
     if (!free.length) return null;   // the whole city is mine
-    const mine = M.play.filter((k) => M.own(k)).map(M.mid), from = mine.length ? mine : [M.ctr], w = wins();
+    const last = M.entry && M.entry.block ? M.entry.block() : null, mine = (last ? [last] : M.play.filter((k) => M.own(k))).map(M.mid), from = mine.length ? mine : [M.ctr], w = wins();   // beside the last one they built: the city opens there
     let to = null, bs = Infinity;
     for (const k of free) {
       const m = M.mid(k), d = Math.min(...from.map((p) => Math.hypot(m[0] - p[0], m[1] - p[1]))) + dread(k, w) + (held ? held(k) : 0);
@@ -119,7 +120,7 @@
   function beside() {
     const mine = M.entry && M.net ? M.entry.block() : null;
     if (!mine) return null;
-    const m = M.mid(mine), all = M.net.near(mine).filter((k) => k.pc && !M.own(k)), free = new Set(M.freeBlocks());
+    const m = M.mid(mine), all = M.net.near(mine).filter((k) => k.pc && !M.own(k) && notSite(k)), free = new Set(M.freeBlocks());
     const far = (k) => { const q = M.mid(k); return Math.hypot(q[0] - m[0], q[1] - m[1]) + dread(k, 0) + (free.has(k) ? 0 : 1e4 + heldBy(k)); };
     return all.reduce((a, k) => (a && far(a) <= far(k) ? a : k), null);
   }
@@ -427,11 +428,11 @@
   function ringNow() {
     const tag = !!(M.entry && M.entry.points && M.entry.points());   // its bubble on the map says the same as the line over the foot: one of the two
     if (tag !== tagged) { tagged = tag; document.body.classList.toggle('ft-tag', tag); }
-    if (btK && M.scene === 'map' && M.entry && M.entry.ring && !M.entry.points() && !M.own(btK) && !document.body.classList.contains('ft-quiet') && document.body.classList.contains('ft-lv')) M.entry.ring(M.g, btK);
+    if (btK && M.scene === 'map' && M.entry && M.entry.ring && !M.entry.points() && !M.own(btK) && document.body.classList.contains('ft-lv')) M.entry.ring(M.g, btK);
     return false;
   }
 
-  M.first = { calm, foot, level, count, shows, pick, first, where, wins, days, next: () => next(), bye, paint, reveal: () => reveal(false) };
+  M.first = { calm, foot, level, count, shows, pick, first, cur: () => (toured() ? cur : null), where, wins, days, next: () => next(), bye, paint, reveal: () => reveal(false) };
 
   // ---------- wiring ----------
   M.on('boot', () => {

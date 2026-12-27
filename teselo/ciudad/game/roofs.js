@@ -24,7 +24,7 @@
 
   // ================ the rules (no page) ================
   const info = (id) => BY[id] || null;
-  const name = (id, lang) => { const x = BY[id]; if (!x) return ''; if (lang === 'pt') return x.pt; return lang === 'es' ? x.es : x.en; };
+  const name = (id, lang) => { const x = BY[id]; if (!x) { return ''; } if (lang === 'pt') { return x.pt; } return lang === 'es' ? x.es : x.en; };
   function game() { try { return root.parent && root.parent.TzCity ? root.parent : root; } catch (e) { return root; } }   // inside «Ciudad» (an iframe) the game is the parent page
   const conf = () => { const C = game().TzCity; return (C && C.cfg && C.cfg('city.street.roofs', { on: true })) || {}; };
   function on() { const Q = game().GamekitQuality; return !!root.document && conf().on !== false && !(Q && Q.body && Q.body() === 'light'); }
@@ -62,7 +62,7 @@
     return !p.some((q) => { const dx = q[0] - x, dy = q[1] - y; return Math.abs(dx * c + dy * s) < W && Math.abs(dy * c - dx * s) < D; });
   }
   function place(polys, id) {
-    const x = BY[id], p = x && polys.slice().sort((a, b) => area(b) - area(a))[0];
+    const x = BY[id], p = x && [...polys].sort((a, b) => area(b) - area(a))[0];
     if (!p || p.length < 3 || area(p) < x.least) return null;
     let bl = 0, a0 = 0;
     p.forEach((q, i) => { const r = p[(i + 1) % p.length], l = Math.hypot(r[0] - q[0], r[1] - q[1]); if (l > bl) { bl = l; a0 = Math.atan2(r[1] - q[1], r[0] - q[0]); } });
@@ -79,7 +79,7 @@
     return null;
   }
   const seen = new WeakMap();                                     // shapes() of a block -> { 'house id': its place }
-  const polysOf = (g, i) => g.l[i].slice(2).map((l) => { const p = []; for (let k = 0; k + 1 < l.length; k += 2) p.push([l[k] / 10, l[k + 1] / 10]); return p; });
+  const polysOf = (g, i) => g.l[i].slice(2).map((l) => { const p = []; for (let k = 0; k + 1 < l.length; k += 2) { p.push([l[k] / 10, l[k + 1] / 10]); } return p; });
   function fits(g, i, id) {
     if (!g || !g.l || !g.l[i] || !BY[id]) return null;
     if (!seen.has(g)) seen.set(g, {});
@@ -253,7 +253,7 @@
         s.box(x - 0.36, y - 0.3, x + 0.36, y + 0.24, 0.42, 0.55, c, 0); s.quad([x - 0.36, y + 0.24, 0.5], [x + 0.36, y + 0.24, 0.5], [x + 0.36, y + 0.4, 1.15], [x - 0.36, y + 0.4, 1.15], c, 0); s.box(x - 0.3, y - 0.22, x - 0.22, y + 0.2, 0.12, 0.42, '#4a4560', 0); s.box(x + 0.22, y - 0.22, x + 0.3, y + 0.2, 0.12, 0.42, '#4a4560', 0);
       }
       s.box(-0.35, 2.75, 0.35, 3.25, 1.0, 1.4, '#4a4560', 0); s.tube(0, 3.0, 0.12, 1.0, 0.06, 0.06, '#4a4560', 0, 5); s.ball(0, 2.72, 1.2, 0.13, 0.13, '#dff0ff', 2, 0, 0, 0);
-      s.box(3.0, 1.5, 3.9, 2.4, 0.4, 1.3, '#e0563f', 0, 0, '#fff8ea'); s.box(2.9, 1.4, 4.0, 2.5, 2.1, 2.3, '#fff8ea', 0); for (const [x, y] of [[3.0, 1.5], [3.85, 1.5], [3.0, 2.35], [3.85, 2.35]]) s.box(x, y, x + 0.06, y + 0.06, 1.3, 2.1, '#fff8ea', 0); s.ball(3.45, 1.95, 1.45, 0.34, 0.24, '#fff0b8', 2, 0, 0.2, 3);
+      s.box(3.0, 1.5, 3.9, 2.4, 0.4, 1.3, '#e0563f', 0, 0, '#fff8ea'); s.box(2.9, 1.4, 4.0, 2.5, 2.1, 2.3, '#fff8ea', 0); for (const [x, y] of [[3.0, 1.5], [3.85, 1.5], [3.0, 2.35], [3.85, 2.35]]) { s.box(x, y, x + 0.06, y + 0.06, 1.3, 2.1, '#fff8ea', 0); } s.ball(3.45, 1.95, 1.45, 0.34, 0.24, '#fff0b8', 2, 0, 0.2, 3);
     },
     observatorio(s, move, open) {
       slab(s, 'observatorio', '#e3d3b4');
@@ -304,7 +304,7 @@
     const c = Math.cos(a), q = Math.sin(a), P = (u, v, z) => [x + u * c - v * q, y + u * q + v * c, z], col = ['#e8443f', '#f2b13a', '#3f8fc4'][i];
     const box = (u0, v0, u1, v1, z0, z1, k, top) => { const A = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; for (let j = 0; j < 4; j++) { const m = A[j], n = A[(j + 1) % 4]; s.quad(P(m[0], m[1], z0), P(n[0], n[1], z0), P(n[0], n[1], z1), P(m[0], m[1], z1), k, 0); } s.quad(P(u0, v0, z1), P(u1, v0, z1), P(u1, v1, z1), P(u0, v1, z1), top || k, 0); };
     box(-0.78, -0.46, 0.78, 0.46, 0.3, 0.5, '#3a3546');
-    if (i) { box(-0.74, -0.44, 0.74, 0.44, 0.5, 1.05, col, i === 1 ? '#5a4038' : '#fff3d6'); if (i === 1) for (const u of [-0.4, 0.05, 0.42]) { const p = P(u, 0, 1.12); s.ball(p[0], p[1], p[2], 0.24, 0.2, '#4a3a3c', 0, 0, 0.2, 1); } return; }
+    if (i) { box(-0.74, -0.44, 0.74, 0.44, 0.5, 1.05, col, i === 1 ? '#5a4038' : '#fff3d6'); if (i === 1) { for (const u of [-0.4, 0.05, 0.42]) { const p = P(u, 0, 1.12); s.ball(p[0], p[1], p[2], 0.24, 0.2, '#4a3a3c', 0, 0, 0.2, 1); } } return; }
     box(-0.72, -0.44, -0.12, 0.44, 0.5, 1.5, col, '#3a3546'); box(-0.12, -0.32, 0.74, 0.32, 0.5, 1.05, col, '#ef6a58');
     const p = P(0.45, 0, 0); s.tube(p[0], p[1], 1.0, 1.55, 0.11, 0.17, '#3a3546', 0, 8, '#1f1b28');
     const f = P(0.8, 0, 0.8); s.ball(f[0], f[1], f[2], 0.13, 0.13, '#fff0b8', 2, 0, 0, 0);
@@ -325,7 +325,7 @@
     let v = shades.get(key);
     if (v) return v;
     const p = rgb(c), q = k < 1 ? [58, 32, 72] : [255, 255, 255], t = k < 1 ? (1 - k) * 0.95 : Math.min(0.6, k - 1);
-    v = 'rgb(' + p.map((x, i) => Math.round(x + (q[i] - x) * t)).join() + ')';
+    v = 'rgb(' + p.map((x, i) => Math.round(x + (q[i] - x) * t)).join(',') + ')';
     shades.set(key, v);
     return v;
   }
@@ -347,7 +347,7 @@
       tube(x, y, z0, z1, r0, r1, col, k, n, lid) {
         const at = (i, r, z) => { const a = i / n * 6.2832; return [x + Math.cos(a) * r, y + Math.sin(a) * r, z]; }, tilt = r0 > r1 ? Math.min(0.95, (r0 - r1) / (z1 - z0 + 0.01) * 0.6) : 0;
         if (z1 - z0 > 0.02) for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * 6.2832, c = Math.sqrt(1 - tilt * tilt); face([at(i, r0, z0), at(i + 1, r0, z0), at(i + 1, r1, z1), at(i, r1, z1)], col, k, [Math.cos(a) * c, Math.sin(a) * c, tilt]); }
-        if (lid) { const p = []; for (let i = 0; i < n; i++) p.push(at(i, r1, z1)); face(p, lid, k, [0, 0, 1]); }
+        if (lid) { const p = []; for (let i = 0; i < n; i++) { p.push(at(i, r1, z1)); } face(p, lid, k, [0, 0, 1]); }
       },
       ball(x, y, z, rx, rz, c, k) { l.push({ b: [x, y, z, rx, rz], c, k: k || 0, o: l.length, m: [x, y, z], top: z + rz }); }
     };
@@ -388,6 +388,31 @@
       if (u > 1.4) { g.strokeStyle = g.fillStyle; g.lineWidth = 0.5; g.stroke(); }   // no hairline between two faces
     }
   }
+  // any other small solid told to s, painted as the twelve are (block-art.js): key = its name, kept for the next time
+  const others = new Map(), stamps = new Map();
+  root.addEventListener('gk:trim', () => stamps.clear());
+  function solid(g, key, tell, cx, cy, u, a) {
+    let l = others.get(key);
+    if (!l) { const s = keeper(); tell(s); l = s.l; if (others.size > 60) { others.clear(); } others.set(key, l); }
+    stamp(g, key, l, 3.4, cx, cy, u, a, {});
+  }
+  // a block has the same few things many times, and is painted many times: each is painted once at its size and turn. r = metres from its middle to its side
+  function stamp(g, key, l, r, cx, cy, u, a, o) {
+    const m = g.getTransform ? g.getTransform() : null, q = m && !m.b && !m.c ? m.a : 0;
+    if (!q || u * q * r > 260) { draw(g, l, cx, cy, u, a, o); return; }
+    const k = [key, Math.round(u * q * 8), Math.round(a * 60), o.night || 0].join('|');
+    let c = stamps.get(k);
+    if (!c) {
+      const W = Math.ceil(u * q * r), H = Math.ceil(u * q * (r * 0.62 + Math.max(...l.map((f) => f.top)) * TS)), D = Math.ceil(u * q * (r * 0.62 + 0.8));
+      c = doc.createElement('canvas'); c.width = W * 2; c.height = H + D; c.at = [W, H];
+      const t = c.getContext('2d');
+      if (!t) return;
+      draw(t, l, W, H, u * q, a, o);
+      if (stamps.size > 160) stamps.clear();
+      stamps.set(k, c);
+    }
+    g.drawImage(c, cx - c.at[0] / q, cy - c.at[1] / q, c.width / q, c.height / q);
+  }
   // where the thing of the house i stands in the view v: { cx, cy, u, a } px, or null
   function spot(v, i, id) {
     const q = v.g && fits(v.g, i, id), b = v.bs[i];
@@ -399,12 +424,36 @@
   let alive = null;                                               // { e, l: [houses] }: their moving part is drawn by the street page
   const live = (e, l) => { alive = e && l && l.length ? { c: e.c, b: e.b, l } : null; };
   const isDark = (h) => h !== undefined && (h >= 19 || h < 7), late = (h) => h === undefined || h >= 22 || h < 6;
+  // no two pools of a street are the same one: another shape, other colours, the other way round. 0 = the one of the list (roofs.js THINGS)
+  const poolOf = (e, i) => (i * 5 + (Number(e.b) || 0)) % 6;
+  const POOLS = [null, ['#d6a06c', '#e8bd8a', '#2f9fc0', '#fff8ea', '#f2c14a', '#3f7fc4'], ['#eef0ea', '#ffffff', '#ffb938', '#ef5b4c', '#fff3e0', '#ff8f6b'], ['#e6c9a2', '#fff4dc', '#7bbf8a', '#f39ab0', '#2cb597', '#ffd98a'], ['#c98a6a', '#e9b48a', '#ef5b4c', '#3f7fc4', '#fffaf0', '#7a6bc0'], ['#dfe6e4', '#fffaf0', '#7a6bc0', '#ffb938', '#f39ab0', '#4f8fb8']], ways = [];
+  function pool(n) {
+    if (ways[n]) return ways[n];
+    const k = keeper(), m = n % 2 ? -1 : 1, X = (p) => [p[0] * m, p[1], p[2]], [deck, rim, sun1, sun2, bed1, bed2] = POOLS[n];
+    const s = { quad: (a, b, c, d, col, q) => k.quad(X(a), X(b), X(c), X(d), col, q), tri: (a, b, c, col, q) => k.tri(X(a), X(b), X(c), col, q), tube: (x, ...l) => k.tube(x * m, ...l), ball: (x, ...l) => k.ball(x * m, ...l), box: (x0, y0, x1, y1, ...l) => (m > 0 ? k.box(x0, y0, x1, y1, ...l) : k.box(-x1, y0, -x0, y1, ...l)) };
+    slab(s, 'piscina', deck);
+    const water = (r, z, c) => {
+      if (n === 1 || n === 4) { for (const [x, y, q] of [[-2.6, -0.5, 2.1], [-0.5, 0.6, 1.8]]) s.tube(x, y, z - 0.02, z, q + r, q + r, c, 2, 22, c); }   // two rounds
+      else if (n === 2) { s.tube(-1.6, 0, z - 0.02, z, 2.7 + r, 2.7 + r, c, 2, 26, c); }                                                                          // one round
+      else if (n === 3) { flat(s, -4.4 - r, -2.4 - r, -2.0 + r, 2.4 + r, z, c, 2); flat(s, -4.4 - r, 0.2 - r, 1.2 + r, 2.4 + r, z, c, 2); }                       // an L
+      else flat(s, -4.4 - r, -1.3 - r, 4.4 + r, 1.9 + r, z, c, 2);                                                                                                 // long and narrow
+    };
+    water(0.42, 0.16, rim); water(0, 0.18, '#1fa6dc'); water(-0.32, 0.2, '#37c3f0');
+    for (const [x, y, w] of n === 5 ? [[-3.4, 0, 1.3], [-0.6, 0.9, 1.6], [2, -0.3, 1.2]] : n === 3 ? [[-3.9, -1.2, 1.2], [-3.5, 1.2, 1.5], [-0.9, 1.5, 1.2]] : [[-3.2, -0.5, 1.2], [-1.4, 0.8, 1.3], [-2.4, 0.3, 0.9]]) flat(s, x, y, x + w, y + 0.13, 0.22, '#a6ecff', 2);
+    if (n === 5) { sunshade(s, -3.2, -2.5, 1.15, sun1); sunshade(s, 2.9, -2.5, 1.15, sun2); for (const x of [-1.7, -0.6, 0.6, 1.6]) lounger(s, x, -2.35, x < 0 ? bed1 : bed2); }
+    else { sunshade(s, 3.7, n === 2 ? 1.6 : -1.9, 1.35, sun1); if (n !== 2) { sunshade(s, 3.6, 1.3, 1.15, sun2); } lounger(s, 2.7, -1.6, bed1); lounger(s, 3.0, 0.9, bed2); if (n !== 1) lounger(s, 4.2, 2.1, bed2); }
+    if (n === 2 || n === 4) { pot(s, 4.4, -2.7, 0.55, 1, '#ff8fb0'); pot(s, 2.0, 2.8, 0.45, 2, '#ffd24a'); }
+    pot(s, -4.8, 2.9, 0.4, n, n % 2 ? '#ffd24a' : ''); pot(s, -4.8, -2.9, 0.42, n + 1, '#ef5b4c');
+    return (ways[n] = k.l);
+  }
   // the roof of one house, painted with it so that the houses before it cover it
   function house(g, v, i, e, hour) {
     const id = on() ? of(e, i) : '', p = id ? spot(v, i, id) : null;
     if (!p) return;
     const goes = !!alive && alive.c === e.c && alive.b === e.b && alive.l.includes(i), open = id === 'observatorio' ? late(hour) : undefined;
-    draw(g, faces(id, goes && (id === 'tren' || id === 'ropa') ? false : undefined, open), p.cx, p.cy, p.u, p.a, { night: isDark(hour) ? 1 : 0 });
+    const way = id === 'piscina' ? poolOf(e, i) : 0;
+    const still = goes && (id === 'tren' || id === 'ropa');
+    stamp(g, [id, way, still, open].join(','), way ? pool(way) : faces(id, still ? false : undefined, open), Math.hypot(BY[id].w, BY[id].d) / 2 + 1.2, p.cx, p.cy, p.u * (id === 'piscina' ? 0.9 : 1), p.a, { night: isDark(hour) ? 1 : 0 });
   }
   /* over a picture that is already dark (street-shops.js): the water of a pool, the screen, the bulbs, and the light they give around */
   const GLOW = { piscina: ['70,215,255', 0.62], cine: ['190,215,255', 0.6], terraza: ['255,196,104', 0.62], observatorio: ['255,214,140', 0.4], tren: ['255,214,140', 0.22] };
@@ -415,7 +464,8 @@
       if (!p || hidden(v, i, p)) continue;
       g.save();
       g.globalAlpha = Math.min(1, k * 1.1);
-      draw(g, faces(id, undefined, id === 'observatorio' ? late(hour) : undefined), p.cx, p.cy, p.u, p.a, { night: 1, only: 2 });
+      const way = id === 'piscina' ? poolOf(e, i) : 0;
+      draw(g, way ? pool(way) : faces(id, undefined, id === 'observatorio' ? late(hour) : undefined), p.cx, p.cy, p.u * (id === 'piscina' ? 0.9 : 1), p.a, { night: 1, only: 2 });
       g.globalAlpha = 1; g.globalCompositeOperation = 'lighter';
       const r = p.at.w * p.u * 0.8, y = p.cy - (id === 'cine' ? 1.6 : 0.2) * p.u, c = g.createRadialGradient(0, 0, 0, 0, 0, r), [col, a] = GLOW[id];
       c.addColorStop(0, 'rgba(' + col + ',' + (a * k * 0.55).toFixed(3) + ')'); c.addColorStop(0.45, 'rgba(' + col + ',' + (a * k * 0.24).toFixed(3) + ')'); c.addColorStop(1, 'rgba(' + col + ',0)');
@@ -466,7 +516,7 @@
   function patch(id, a, u, dark) {
     const x = BY[id];
     if (!x || x.w * u < 8) return null;
-    const big = 2 ** Math.min(4, Math.ceil(Math.log2(u * 1.2))), t = Math.round(a / 0.2618), d = Math.round((dark || 0) * 3), key = [id, t, big, d].join();
+    const big = 2 ** Math.min(4, Math.ceil(Math.log2(u * 1.2))), t = Math.round(a / 0.2618), d = Math.round((dark || 0) * 3), key = [id, t, big, d].join(',');
     let q = patches.get(key);
     if (!q) {
       if (patches.size > 60) patches.clear();
@@ -511,5 +561,5 @@
     }
     return out;
   }
-  root.TzRoofs = { rules: RULES, LIST, info, name, on, price, of, paid, put, cost, place, fits, corner, inCity, mesh, house, lights, live, free, movers, patch, wagon, thumb, spot, conf };
+  root.TzRoofs = { rules: RULES, LIST, info, name, on, price, of, paid, put, cost, place, fits, corner, inCity, mesh, solid, house, lights, live, free, movers, patch, wagon, thumb, spot, conf };
 })(typeof window !== 'undefined' ? window : globalThis);

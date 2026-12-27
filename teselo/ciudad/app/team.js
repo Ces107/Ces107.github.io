@@ -488,7 +488,7 @@
     const where = cityName(city()), what = blockName(k);
     const line = T('Juega conmigo en ' + where + ': ' + what + ' está libre, al lado de la mía. ¿La ganas en Teselo?',
       'Play with me in ' + where + ': ' + what + ' is free, next to mine. Can you win it in Teselo?');
-    const url = WEB + '?city=' + encodeURIComponent(city()) + '&block=' + k.i;
+    const url = WEB + 'r/' + (/^[a-z]+$/.test(city()) ? city() + '/' : '') + '?city=' + encodeURIComponent(city()) + '&block=' + k.i;
     Promise.resolve(S2.share({ text: line + '\n' + url, toast: (m) => M.toast(m, 2200), copied: T('Enlace copiado', 'Link copied') }))
       .catch((e) => M.report('team:share', e));
     track('team_invite', { city: city() });

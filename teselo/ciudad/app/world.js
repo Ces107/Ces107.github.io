@@ -115,7 +115,7 @@
     const lms = landmarks();
     if (!lms.length) return;
     W.seeded[city] = 1;
-    enqueue('seed', '/v1/city/seed', { city, cc: M.cc, lms, play: M.play.map((k) => k.i) });
+    enqueue('seed', '/v1/city/seed', { v: 3, city, cc: M.cc, lms, play: M.play.map((k) => k.i) });
   }
   function pending(i) { return W.q.some((x) => x.kind === 'claim' && x.b.city === sv.city && x.b.block === i); }
   // a block won on this phone the server never heard of (1.4.0 kept them on the phone only, or a claim that gave up):
@@ -169,7 +169,7 @@
     const n = claimN;
     mapBusy = true;
     lastMap = Date.now();
-    M.call('GET', '/v1/city/map', { city }).then((j) => {
+    M.call('GET', '/v1/city/map', { city, v: 3 }).then((j) => {
       mapBusy = false;
       if (claimN !== n) { syncMap(true); return; }   // this map may be older than a claim answered meanwhile
       if (j && j.owners) applyMap(city, j);

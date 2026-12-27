@@ -219,7 +219,7 @@
   // ---------------- the game says which ----------------
   function game() { try { return window.parent !== window ? window.parent.TzEra || null : window.TzEra || null; } catch (e) { return null; } }   // another origin: always today
   function read(atOnce) { const G = game(); if (G) set(G.now(), atOnce); }
-  LT.era = { set, now, of, step, drive, dusk, noLines: () => (u < 0.5 ? was : cur) === 1 || (u < 0.5 ? was : cur) === 3, id: () => IDS[cur], n: () => cur, read };
+  LT.era = { meshes, set, now, of, step, drive, dusk, noLines: () => (u < 0.5 ? was : cur) === 1 || (u < 0.5 ? was : cur) === 3, id: () => IDS[cur], n: () => cur, read };
   const G = game();
   if (G && G.hear) G.hear((id) => { if (document.hidden || !LT.on) read(true); else set(id); });
   M.on('city:loaded', () => { waysOf = null; read(true); });

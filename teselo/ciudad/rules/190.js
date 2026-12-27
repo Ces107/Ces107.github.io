@@ -2708,10 +2708,10 @@
   const OUT = new Set(['daily', 'elog', 'keep', 'floors', 'rid', 'rday', 'failB', 'mlog', 'boss', 'done', 'over', 'won', 'stuck', 'outOfMoves', 'exploded', 'stars', 'trayLog']);
   const KEYS = new Set(('v rs ra pd pp rf rn seed board score combo sinceClear lastClearMove trayNo moves lines continued level gems gemsGot movesLeft boostersUsed combo3 special mx iceGot ' +
     'paws petS tray s c u a id goal type target pool same open bias help stuck safe calm feel assist ddaH rare pxm difficulty xm cont bm head gb st pm pet back px ' +
-    'line at more max rescues fit e r o ot p pc pn k dry late full gap j jn jt hand zap fav fam paw give every imp room got zc n cap ' +
+    'line at more max rescues fit e r o ot p pc pn k dry late full gap j jn jt hand zap fav fam paw give every imp on room got zc n cap ' +
     'facEvery facT boom cut fired ice vine bomb clock bolt fog hp mosaic pad key spin balloon belt mosGot balGot').split(' '));
   const WORDS = new Set(('lines score gems ice mosaic balloons facil normal dificil superdificil ' + C.SHAPES.map((x) => x.name).filter((x, i, a) => a.indexOf(x) === i).join(' ') +
-    ' coins blast mix bomb moves small line square big corner none').split(' '));
+    ' coins blast mix helper bomb moves small nobig line square big corner none clear multi combo').split(' '));
   const LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
   const grid = (a) => Array.isArray(a) && a.length === N2 && a.every((v) => Number.isInteger(v) && v >= -1 && v < 51);
   // 64 numbers as letters, each with how many times it repeats: 'A12C3'

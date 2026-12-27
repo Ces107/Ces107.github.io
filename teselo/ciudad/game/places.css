@@ -1,0 +1,25 @@
+/* Teselo 1.9.0 L8 I4: the small games as places in the street (game/places.js) */
+.tz-stv-m.tz-pl-m { z-index: 0; }   /* under every «+», door and mark that was there before */
+.tz-pl-sky { position: absolute; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; }
+.tz-stv-pick .tz-pl-sky { visibility: hidden; }
+.tz-pl-plane, .tz-pl-shade { position: absolute; top: 0; left: 0; display: grid; width: 64px; height: 64px; margin: 0; padding: 0; border: 0; background: none; place-items: center; }
+.tz-pl-plane { cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+.tz-pl-shade { opacity: .22; }
+.tz-pl-shade[hidden] { display: none; }
+.tz-pl-say { position: absolute; right: 76px; left: 16px; display: flex; flex-direction: column; box-sizing: border-box; width: fit-content; max-width: 340px; min-height: 56px; margin: 0 auto; padding: 9px 18px 12px; border: 2px solid #f2a93b; border-radius: 18px; background: linear-gradient(#fff9ea, #f6ebd2); box-shadow: 0 4px 0 #c97f1e, 0 10px 18px rgb(74 44 23 / .3); color: #4a2c17; font-family: var(--font-d, "GK Fredoka"); line-height: 1.15; text-align: center; gap: 3px; pointer-events: auto; }   /* beside the clock of the sky */
+.tz-pl-say > b { font-weight: 400; font-size: 17px; text-wrap: balance; }
+.tz-pl-say > small { font-size: 14px; }
+
+.tz-pl-radio { text-align: center; }
+.tz-pl-name { display: block; min-height: 26px; margin: 2px 48px 0; color: #4a2c17; font-weight: 400; font-size: 22px; font-family: var(--font-d); line-height: 1.15; text-wrap: balance; }
+.tz-pl-radio > .tz-pl-from { min-height: 20px; margin: 4px 0 12px; color: #4a2c17; font-size: 14px; font-family: var(--font-d); }
+.tz-pl-row { display: flex; align-items: stretch; gap: 10px; }
+.tz-pl-next { flex: 1; min-height: 56px; }
+.tz-pl-map { flex: none; overflow: hidden; width: 74px; height: 60px; padding: 0; border: 2px solid #f2a93b; border-radius: 16px; background: #fff9ea; box-shadow: 0 4px 0 #c97f1e; cursor: pointer; }
+.tz-pl-map:active { box-shadow: 0 1px 0 #c97f1e; transform: translateY(3px); }
+.tz-pl-map > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tz-pl-wait > .tz-pl-name::before { display: inline-block; width: 44px; height: 14px; background: radial-gradient(circle, #c97f1e 0 5px, transparent 5.6px) 0 0 / 14.6px 14px; animation: tz-pl-wait 1s ease-in-out infinite; content: ''; }
+.tz-pl-wait > .tz-pl-name { font-size: 0; }
+.tz-pl-wait > .tz-pl-from { visibility: hidden; }
+@keyframes tz-pl-wait { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .tz-pl-wait > .tz-pl-name::before { animation: none; } }

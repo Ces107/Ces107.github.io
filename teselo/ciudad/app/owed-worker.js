@@ -2,9 +2,11 @@
  *   <- { t: 'hood', city, C, G, more, blocks: [{ b: block of the city, g: its shapes (street.js), up: houses that stand, old: 1 = they were there already }], w, h, dpr, top, foot, pics }
  *   -> { t: 'hood', base, sheet, houses: [[x, y, w, h on the sheet (px), X, Y on the picture, middle X, foot Y, depth, block]], blocks: [{ x, y, w, flag: [x, y], pts }], z }
  *   -> { t: 'no', why }
+ * sheet: the houses in the flat colour of a piece, on their way; brick: the same ones in the same places as they are once they stand, walls and tiles (L10 I4).
  * base = the streets, the houses of others and the player's plots, empty; sheet = each of the new houses by itself, with what stands before it cut out
  * of it, so that laid in the order of `depth` they are where the city has them. Painters: flight-worker.js, game/street-scene.js, game/street.js (its
  * rules only). Data: © OpenStreetMap contributors. */
+/* global Z, PICS, load, flat, inside, near2, plant, grid, sheet, cars, rest, haze, out, post, oops */   // from flight-worker.js
 'use strict';
 importScripts('flight-worker.js');
 
@@ -24,6 +26,15 @@ function shape(g, low, up) {
   const run = (p) => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; const l = a < 0 ? [...p].reverse() : p; l.forEach((q, i) => { if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); };   // one turn for all, so that they add up
   run(low); run(low.map((q) => [q[0], q[1] - up]));
   low.forEach((q, i) => { const n = low[(i + 1) % low.length]; run([q, n, [n[0], n[1] - up], [q[0], q[1] - up]]); });
+}
+
+// from this high a house is two colours, its wall and its roof: those of the real façades
+const BRICK = [['#e0b184', '#c9623b'], ['#d9987a', '#b65138'], ['#ead09c', '#d37545'], ['#cf8f76', '#a84a36'], ['#e3bd9a', '#c25a3a']];
+function brick(R, g, h, lit, L) {
+  const [wall, roof] = BRICK[(h.i * 2 + h.n) % BRICK.length];
+  R.house(g, { ...h.b, col: Z.wallAt(wall, L) }, h.x.v, lit, null);
+  g.fillStyle = Z.wallAt(roof, L);
+  for (const p of h.b.polys) { g.beginPath(); p.forEach((q, i) => { if (i) g.lineTo(q[0], q[1] - h.b.up); else g.moveTo(q[0], q[1] - h.b.up); }); g.closePath(); g.fill(); }
 }
 
 async function hood(o) {
@@ -55,9 +66,12 @@ async function hood(o) {
   }
   const s = sheet(f, o.dpr), g = s.g, into = (x, fn) => { g.save(); g.translate(x.ox, x.oy); g.scale(x.k, x.k); fn(); g.restore(); };
   Z.ground(g, f, near); cars(g, f, all);
-  for (const x of views) into(x, () => R.LAYERS.slice(0, 2).forEach((l) => l[1](g, x.v, { up: x.old ? x.v.bs.length : 0, whole: false, e: null, hour: 9 })));
+  const plots = sheet(f, o.dpr), p0 = plots.g;               // the player's plots on their own sheet: the light of the hour goes over them alone
+  for (const x of views) { p0.save(); p0.translate(x.ox, x.oy); p0.scale(x.k, x.k); R.LAYERS.slice(0, 2).forEach((l) => l[1](p0, x.v, { up: x.old ? x.v.bs.length : 0, whole: false, e: null, hour: 9 })); p0.restore(); }
+  Z.air(p0, f, null);
+  g.drawImage(plots.c, 0, 0, f.w, f.h);
   await rest();
-  const none = R.lights(9), houses = [], placed = [];
+  const none = R.lights(9), lit = R.lights(f.hour), houses = [], placed = [];
   views.forEach((x, n) => x.v.bs.forEach((b, i) => {
     if (i >= x.up) return;
     const m = middle(pairs(x.g.l[i][2])), h = { x, n, i, b, z: Z.depth([x.g.o[0] + m[0] / 10, x.g.o[1] + m[1] / 10]) };
@@ -65,7 +79,7 @@ async function hood(o) {
   }));
   // the houses of others and those that were the player's already, from the far ones to the near ones
   const back = near.map((b) => ({ z: Z.depth(b.m), b })).concat(placed.map((h) => ({ z: h.z, h }))).sort((p, q) => p.z - q.z), line = Z.depth(f.mid);
-  for (const p of back) if (p.h) into(p.h.x, () => R.house(g, p.h.b, p.h.x.v, none, null)); else Z.houses(g, f, [p.b], p.z > line);
+  for (const p of back) if (p.h) into(p.h.x, () => brick(R, g, p.h, lit, f.light)); else Z.houses(g, f, [p.b], p.z > line);
   haze(g, f, o, C, all.land);
   await rest();
 
@@ -81,28 +95,32 @@ async function hood(o) {
     h.X = X; h.Y = Y; X += h.w + GAP; row = Math.max(row, h.h);
     h.mid = [(c[0] + c[2]) / 2, c[3]];
   }
-  const t = new OffscreenCanvas(SHEET, Math.max(4, Y + row + GAP)), q = t.getContext('2d', { willReadFrequently: true });
-  for (const h of houses) {
+  const lay = (one) => {
+    const t = new OffscreenCanvas(SHEET, Math.max(4, Y + row + GAP)), q = t.getContext('2d', { willReadFrequently: true });
+    for (const h of houses) piece(q, h, one);
+    return t;
+  };
+  const piece = (q, h, one) => {
     const x = h.x;
     q.save();
     q.beginPath(); q.rect(h.X, h.Y, h.w, h.h); q.clip();
     q.setTransform(r, 0, 0, r, h.X - h.box[0] * r, h.Y - h.box[1] * r);
-    q.save(); q.translate(x.ox, x.oy); q.scale(x.k, x.k); R.house(q, h.b, x.v, none, null); q.restore();
+    q.save(); q.translate(x.ox, x.oy); q.scale(x.k, x.k); one(q, h); q.restore();
     q.globalCompositeOperation = 'destination-out'; q.fillStyle = '#000';
     for (const p of before) {
       if (p.z <= h.z || p.box[0] > h.box[2] || p.box[2] < h.box[0] || p.box[1] > h.box[3] || p.box[3] < h.box[1]) continue;
       for (const l of p.low) { q.beginPath(); shape(q, l, p.up); q.fill('nonzero'); }
     }
     q.restore();
-  }
-  const base = out(s), pic = out({ c: t });
+  };
+  const base = out(s), pic = out({ c: lay((q, h) => R.house(q, h.b, h.x.v, none, null)) }), stood = out({ c: lay((q, h) => brick(R, q, h, lit, f.light)) });
   Z.rest();
-  post({ t: 'hood', base, sheet: pic, z,
+  post({ t: 'hood', base, sheet: pic, brick: stood, z,
     houses: houses.map((h) => [h.X, h.Y, h.w, h.h, h.box[0], h.box[1], h.mid[0], h.mid[1], h.z, h.n]),
     blocks: views.map((x) => {
       const p = x.v.ground.map((u) => [u[0] * x.k + x.ox, u[1] * x.k + x.oy]), gx = p.map((u) => u[0]), gy = p.map((u) => u[1]), top = x.v.bs.reduce((m, b) => (b.m[1] - b.up < m.m[1] - m.up ? b : m));
       return { x: (Math.min(...gx) + Math.max(...gx)) / 2, y: (Math.min(...gy) + Math.max(...gy)) / 2, w: Math.max(...gx) - Math.min(...gx), h: Math.max(...gy) - Math.min(...gy), flag: [top.m[0] * x.k + x.ox, (top.m[1] - top.up) * x.k + x.oy], pts: p };
-    }) }, [base, pic]);
+    }) }, [base, pic, stood]);
 }
 const flights = self.onmessage;
 self.onmessage = (e) => { if (e.data && e.data.t === 'hood') hood(e.data).catch(oops); else flights(e); };

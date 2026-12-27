@@ -1,7 +1,7 @@
 /* Teselo 1.9.0 L8 F1: the board alone, played with a finger, for a page that is not the game: the web page of «¿Lo ganas tú?» (/r/ayuda), the street
  * of two phones (/r/dos), the replay inside the game and the picture that is sent. It looks as the game's own (the tiles, wells and pieces that ride
  * on them are ui.js's recipes) and knows no rule: it paints the game it is given and hands it the moves.
- *   TzAskBoard.art({ pics: { ice: url... }, paths: { key: svg path... } })   the pictures of what rides on a tile. Without them: plain shapes, never an error
+ *   TzAskBoard.art({ pics: { ice: url... }, paths: { key: svg path... }, tiles: [seven colours, the player's skin] })   the pictures of what rides on a tile. Without them: plain shapes, never an error
  *   TzAskBoard.can(game)               every thing on this board has a look here
  *   TzAskBoard.paint(g, game, L)       the board at L { bx, by, cell, dpr } (and its tray in L.slots), still
  *   TzAskBoard.ready()                 a promise: the pictures are here (or will not come)
@@ -15,7 +15,8 @@
 (function (root) {
   'use strict';
   const N = 8, STONE = 7, WALL = 8, FACTORY = 9, LOCK = 10;
-  const TILES = ['#7fb3a3', '#86a8d8', '#e5b567', '#e39a85', '#a99bd8', '#d98fb0', '#9cc27a'], ROCK = '#8b95a3', BOARD = '#2a5566', WELL = '#214554', WOOD = '#b8864c';
+  let TILES = ['#1fa99a', '#5590f0', '#eb9600', '#ef7444', '#9873ee', '#ec5a92', '#5aae3c'];   // the skin of a new player (config.js 'vivid')
+  const ROCK = '#8b95a3', BOARD = '#2a5566', WELL = '#214554', WOOD = '#b8864c';
   const MC = { ice: '#cdeefa', iceEdge: '#6fb8dd', vine: '#4c9f4f', bomb: '#343a46', hot: '#e0533d', fuse: '#6b7280', clock: '#f0b429', clockBg: '#3b6fb5', bolt: '#ffd23f',
     wall: '#a39484', factory: '#8a94a3', chain: '#6e7480', mosaic: '#e0a82e', pad: '#b07a2a', key: '#f5c542', balloon: '#ec4f5e', spin: '#5d6f8c' };
   const OVER = ['ice', 'vine', 'bomb', 'clock', 'bolt', 'key', 'balloon'];
@@ -232,6 +233,7 @@
   }
 
   function setArt(o) {
+    if (o && Array.isArray(o.tiles) && o.tiles.length === TILES.length && o.tiles.join() !== TILES.join()) { TILES = [...o.tiles]; sprites.clear(); }
     Object.assign(art.paths, (o && o.paths) || {});
     Object.entries((o && o.pics) || {}).forEach(([k, u]) => { if (!u || art.pics[k]) return; art.pics[k] = u; const im = new root.Image(); im.src = u; art.img[k] = im; });
   }

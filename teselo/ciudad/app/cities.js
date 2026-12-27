@@ -126,7 +126,7 @@
     const c = BY[id];
     if (c) return cityName(c);
     const t = town(id);
-    return (t && t.name && t.name(id)) || (TOWN.test(id) ? T('Otro pueblo', 'Another town', 'Outra cidade') : id);
+    return (t && t.name && t.name(id)) || (M.B && M.B.townName && M.B.townName(id)) || (TOWN.test(id) ? T('Otro pueblo', 'Another town', 'Outra cidade') : id);
   }
   const has = (id) => !!BY[id] || !!town(id);
   // under the name: how many blocks of it are mine, or how many it has
@@ -362,7 +362,13 @@
   const FIND_MS = 450, MIN_Q = 3;
   function pick(id, nm) {
     if (M.closeSheet) M.closeSheet();
-    if (id !== (M.sv && M.sv.city) || !M.C) load(id, null, nm ? { name: nm } : undefined);
+    if (id !== (M.sv && M.sv.city) || !M.C) load(id, (cid) => { if (cid === id) bring(id); }, nm ? { name: nm } : undefined);
+  }
+  // 1.9.0 L10 «Change city»: a city chosen in this list where they have no block: may their building come here? (game/move.js answers and does it)
+  function bring(id) {
+    const own = (M.sv && M.sv.own && M.sv.own[id]) || {}, q = M.B && M.B.moveAsk && !Object.values(own).some((o) => o && o.on) ? M.B.moveAsk(id, name(id)) : null;
+    if (!q || (M.scene !== 'map' && M.scene !== undefined)) return;
+    M.sheet('<h2>' + esc(q.title) + '</h2><p>' + esc(q.text) + '</p>', [q.yes && [esc(q.yes), 'g', () => { M.closeSheet(); M.B.moveOpen(id, name(id), () => load(id)); }], [esc(q.no), 'w']], { cls: 'ci-bring' });
   }
   function picker() {
     const html = '<h2>' + esc(T('Ciudades', 'Cities', 'Cidades')) + '</h2><div class="ci-pk">' +

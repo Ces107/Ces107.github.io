@@ -28,7 +28,7 @@
 .tz-gs-sign > span { display: block; overflow: hidden; padding: 5px 14px 6px; border-radius: 6px; background: linear-gradient(#2b62b4, #1d4a93); color: #fff; font: 400 17px/1.15 var(--font-d, "GK Fredoka", system-ui, sans-serif); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 .tz-gs-long > span { padding: 5px 10px 6px; font-size: 14px; }
 .tz-gs-line { display: flex; align-items: center; justify-content: center; min-height: 2.3em; margin: 0; font: 400 clamp(22px, 6.8vw, 30px)/1.15 var(--font-d, "GK Fredoka", system-ui, sans-serif); text-align: center; text-wrap: balance; }
-.tz-gs-by { font: 500 11px/1.2 system-ui, sans-serif; color: #7a5a3c; }
+.tz-gs-by { font: 500 13px/1.2 system-ui, sans-serif; color: #7a5a3c; }
 .tz-gs > .tz-gs-by { position: absolute; right: 8px; bottom: 5px; padding: 1px 6px; border-radius: 6px; background: rgb(255 249 234 / .8); }
 @media (max-height: 600px) { .tz-gs-letter { gap: 8px; padding-top: 28px; } .tz-gs-line { min-height: 0; font-size: 21px; } }
 .tz-gs-van { position: absolute; z-index: 1; height: auto; pointer-events: none; will-change: transform; filter: drop-shadow(0 5px 3px rgb(30 22 10 / .35)); }

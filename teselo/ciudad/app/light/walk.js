@@ -13,7 +13,7 @@
   const cfg = () => { try { return !(M.B && M.B.cfg && M.B.cfg('city.walk', true) === false); } catch (e) { return true; } };
   const still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const W = LT.walk = { on: false, may: cfg };
-  let P = [], loop = false, s = 0, v = 0, yaw = 0, dir = 1, fly = null, pan = null, last = 0, k0 = null, until = 0, men = [], btn = null, view = null, poll = 0;
+  let P = [], loop = false, s = 0, v = 0, yaw = 0, dir = 1, fly = null, pan = null, last = 0, k0 = null, until = 0, men = [], btn = null, cam = null, view = null, poll = 0;
 
   // ---------------- the way ----------------
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -166,21 +166,24 @@
     let who = [];
     try { who = S ? (S.state().nb || {}).who || [] : []; } catch (e) { who = []; }
     men = out;
+    // the free doors of a block, the nearest to the way first; q: metres along the wall from its middle
+    const doors = (k, q) => E.houses.filter((o) => o.b.k === k).map((o) => LT.wallOf(o)).filter(Boolean).map((w) => {
+      const x = w.x + w.n[0] * 1.7 + w.u[0] * q, y = w.y + w.n[1] * 1.7 + w.u[1] * q;
+      return { d: Math.min(...Q.filter((p, j) => j % 4 === 0).map((p) => Math.hypot(p[0] - x, p[1] - y))), x, y, n: w.n, wx: w.x + w.n[0] * 0.16 - w.u[0] * 2, wy: w.y + w.n[1] * 0.16 - w.u[1] * 2 };
+    }).filter((p) => p.d <= 45 && !out.some((m) => Math.hypot(m.x - p.x, m.y - p.y) < 4)).sort((a, b) => a.d - b.d);
+    // the people born in the street, whoever the day is about first, three a block (1.9.0 L9 F1: game/life.js); then the neighbours
+    const F = up('TzLife');
+    for (const e of recs()) {
+      const k = M.C.K[e.b];
+      let l = [];
+      try { l = F && k && M.own(k) ? F.at(e).filter((r) => r.age > 0 && F.face(r.id)).sort((a, b) => b.score - a.score).slice(0, 3) : []; } catch (x) { l = []; }
+      for (const r of l) { const p = doors(k, -3)[0]; if (p && out.length < 9) out.push({ x: p.x, y: p.y, n: p.n, id: r.id, life: r, pic: F.face(r.id).replace(/^.*\/|\.webp$/g, '') }); }
+    }
     for (const [i, id] of who) {
-      const e = recs().find((x) => x.i === i), k = e && M.C.K[e.b];
-      if (!k || !M.own(k)) continue;
-      let best = null;
-      for (const o of E.houses) {
-        if (o.b.k !== k) continue;
-        const w = LT.wallOf(o);
-        if (!w) continue;
-        const x = w.x + w.n[0] * 1.7 + w.u[0] * 3, y = w.y + w.n[1] * 1.7 + w.u[1] * 3, d = Math.min(...Q.filter((q, j) => j % 4 === 0).map((q) => Math.hypot(q[0] - x, q[1] - y)));
-        if (!best || d < best.d) best = { d, x, y, n: w.n, wx: w.x + w.n[0] * 0.16 - w.u[0] * 2, wy: w.y + w.n[1] * 0.16 - w.u[1] * 2 };
-      }
-      if (!best || best.d > 45) continue;
-      out.push({ x: best.x, y: best.y, n: best.n, id, win: id === 'twins' });
-      const q = out[out.length - 1];
-      if (q.win) { q.x = best.wx; q.y = best.wy; }
+      const e = recs().find((x) => x.i === i), k = e && M.C.K[e.b], p = k && M.own(k) ? doors(k, 3)[0] : null;
+      if (!p) continue;
+      const win = id === 'twins';
+      out.push({ x: win ? p.wx : p.x, y: win ? p.wy : p.y, n: p.n, id, win });
     }
   }
   function greet(id) {
@@ -271,6 +274,7 @@
     button();
     M.go('walk');
     M.kick();
+    plane();
     return true;
   };
   W.up = () => {
@@ -280,13 +284,29 @@
     fly = { t0: performance.now(), ms: still ? 1 : 1100, up: true };
     pan = null; v = 0;
     if (btn) btn.classList.remove('mu-open');
+    if (cam) cam.classList.remove('mu-open');
     M.kick();
   };
+  // 1.9.0 L8 I4: the airliner that is over this city now, once a walk, along its own heading (game/places.js: nobody is made up)
+  let skyT = 0, skyOff = null;
+  function plane() {
+    clearTimeout(skyT); if (skyOff) skyOff(); skyOff = null;
+    skyT = setTimeout(() => {
+      const X = up('TzPlaces');
+      if (!W.on || fly || !X || !X.sky) return;
+      try {
+        skyOff = X.sky(document.body, M.sv.city, { w: M.W, top: 70, foot: Math.max(150, M.H * 0.3), z: 5, flat: 0.45,
+          dir: (trk) => { const a = facing(s), c = Math.cos(yaw), n = Math.sin(yaw), f = [a[0] * c - a[1] * n, a[0] * n + a[1] * c], x = -f[1] * Math.sin(trk * Math.PI / 180) - f[0] * Math.cos(trk * Math.PI / 180), d = Math.hypot(x, 0.14); return [x / d || 1, -0.14 / d]; } });
+      } catch (e) { M.report('walk plane', e); }
+    }, 2600);
+  }
   W.end = () => {
     if (!W.on) return;
+    clearTimeout(skyT); if (skyOff) skyOff(); skyOff = null;
     W.on = false; fly = pan = view = null; men = [];
     document.body.classList.remove('mu-s-walk');
     if (btn) btn.classList.remove('mu-open');
+    if (cam) cam.classList.remove('mu-open');
     LT.life.end();
     E.gather = null; E.last = null;
     M.go('map');
@@ -301,7 +321,17 @@
       try { document.fonts.load('400 22px "GK Fredoka"').catch(() => {}); } catch (e) { /* old WebView */ }
     }
     btn.textContent = T('Volver al mapa', 'Back to the map', 'Voltar ao mapa');
-    requestAnimationFrame(() => btn.classList.add('mu-open'));
+    // 1.9.0 L9 F3: this street through the camera, where the player is (the page is the game's: game/here.js)
+    const X = up('TzHere'), here = !!X && !!k0 && X.can(W.rec(k0));
+    if (here && !cam) {
+      cam = document.createElement('button');
+      cam.type = 'button'; cam.className = 'mu-walk-cam';
+      cam.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#4a2c17" d="M11.5 6h9l2 3.5H27a3 3 0 0 1 3 3V24a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V12.500a3 3 0 0 1 3-3h4.500z"/><circle cx="16" cy="17.500" r="6.500" fill="#fffdf4"/><circle cx="16" cy="17.500" r="3.800" fill="#e0704f"/></svg>';
+      cam.addEventListener('click', () => { const Y = up('TzHere'), e = k0 && W.rec(k0); if (!W.on || fly || !Y || !e) return; v = 0; Y.open(e); });
+      document.getElementById('ui').append(cam);
+    }
+    if (cam) { cam.hidden = !here; cam.setAttribute('aria-label', T('Ver mi calle aquí', 'See my street here', 'Ver minha rua aqui')); }
+    requestAnimationFrame(() => { btn.classList.add('mu-open'); if (cam) cam.classList.add('mu-open'); });
   }
   /* the button of one of my blocks (meta.js) -> [label, class, what it does] or null */
   W.button = (k) => {
@@ -317,7 +347,7 @@
     let best = null;
     const look = (x, y, z, size, f) => { const p = px(x, y, z); if (!p || p[2] > 75) return; const r = Math.max(30, size * M.W * 0.75 / p[2]); if (Math.hypot(p[0] - X, p[1] - Y) < r && (!best || p[2] < best.w)) best = { w: p[2], f }; };
     for (const q of E.fronts || []) if ((view.eye[0] - q.x) * q.n[0] + (view.eye[1] - q.y) * q.n[1] > 0) look(q.x, q.y, 2.2, 4, () => { const e = W.rec(q.k); if (e) W.page(e); });
-    for (const q of men) look(q.x, q.y, q.win ? 7.2 : 1.1, 1.8, () => greet(q.id));
+    for (const q of men) look(q.x, q.y, q.win ? 7.2 : 1.1, 1.8, () => (q.life ? up('TzLife').open(q.id) : greet(q.id)));
     return best && best.f;
   }
   M.scenes.walk = {

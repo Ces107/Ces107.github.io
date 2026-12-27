@@ -121,7 +121,7 @@
   const blocks = () => { const st = S(), id = cityId(); if (!st.b[id]) { st.b[id] = {}; } return st.b[id]; };
   const rec = (i) => blocks()[i] || null;
   const isMine = (k) => { const x = typeof k === 'number' ? K(k) : k; return !!(x && M.own && M.own(x)); };
-  const fmt = (n) => Math.round(n).toLocaleString(M.EN ? 'en' : 'es');
+  const fmt = (n) => Math.round(n).toLocaleString(M.EN ? 'en' : 'es', { useGrouping: 'always' });   // 1.240: Spanish leaves the point out of four figures
   const heads = (v) => Math.ceil(1.3 * (v || 0));   // the defender's head start in squares: the same sum as duel.js defence()
   const r5 = (n) => Math.max(5, Math.round(n / 5) * 5);
   const pad = (n) => (n < 10 ? '0' : '') + n;
@@ -1441,9 +1441,14 @@
     const ks = g.map((k) => k.i);
     DIS.push({ id, ks, c, hull: hull(corners), col: DCOL[id % DCOL.length], name: districtName(ks), key: String(hash(ks.join(','))) });
   }
+  // a town made again (gamekit-api app/city_grow.py): its first blocks keep their districts, the ones that came with each version (k.e)
+  // make their own. The server does the same sum (city_index.geometry)
   function makeDistricts() {
     DIS = []; dOf = []; dFull = [];
-    const p = M.play || [];
+    const p = M.play || [], age = (k) => k.e || 0;
+    for (const e of [...new Set(p.map(age))].sort((a, b) => a - b)) districtsOf(p.filter((k) => age(k) === e));
+  }
+  function districtsOf(p) {
     if (p.length < 4) return;
     const n = p.length >= 16 ? Math.max(4, Math.min(6, Math.round(p.length / 7))) : Math.max(1, Math.floor(p.length / 4));
     const as = kmeans(p.map(cen), n), groups = [];

@@ -66,6 +66,7 @@ svg { width: 22px; height: 22px; fill: var(--mu-cc); flex: none; }
 
 /* small coloured numbers on cream, dark enough to read (index.html's plain green and gold were under 3:1) */
 .mu-ui .fi-nx .fi-c { color: var(--mu-orange-d); }
+.ft-lv .mu-ui .fi-nx { display: none; }   /* one call at the foot, the green one: what comes next is the first row of «Más» */
 
 /* back on the map after a duel: the plate comes from the top, the discs from the right, «Jugar» from below */
 @media (prefers-reduced-motion: no-preference) {
@@ -273,6 +274,8 @@ body.mu-s-duel .mu-wx { display: none; }   /* out of the duel whole: hidden as t
 /* under the picture of the last visit (game/city-picture.js): the buttons come up as it goes */
 .mu-kept .mu-ui > :not(.mu-load) { opacity: 0; }
 .mu-keptout .mu-ui > :not(.mu-load) { transition: opacity 0.2s ease-out; }
+.mu-asleep .mu-ui { visibility: hidden; }   /* under Inicio (city.home.live) */
+.mu-homing .mu-ui > * { opacity: 0; pointer-events: none; transition: opacity 0.16s ease-out; }   /* 1.9.0 L8 I2: down to the block of Inicio */
 .mu-load.mu-out { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.2s ease-out, visibility 0s 0.2s; }
 .mu-load.mu-out i { animation-play-state: paused; }
 .mu-sign .mu-x { z-index: calc(var(--mu-z-load) + 1); }
@@ -541,11 +544,17 @@ html { --me-round: 50%; --me-r-xs: 3px; }
 
 /* == S14 == */
 /* down in the street (light/walk.js): only the street, the button up and the words of a neighbour */
-.mu-s-walk .mu-ui > :not(.mu-walk-up):not(.mu-era):not(#toast):not(#sheet):not(.mu-load) { opacity: 0; visibility: hidden; transition: opacity 0.2s ease-out, visibility 0s 0.2s; }
+.mu-s-walk .mu-ui > :not(.mu-walk-up):not(.mu-walk-cam):not(.mu-era):not(#toast):not(#sheet):not(.mu-load) { opacity: 0; visibility: hidden; transition: opacity 0.2s ease-out, visibility 0s 0.2s; }
 .mu-ui .mu-walk-up { height: 60px; border-radius: var(--mu-r-l); font-family: var(--mu-fd); font-weight: 400; font-size: 22px; line-height: 1; color: var(--mu-white); text-shadow: var(--mu-ol-teal); white-space: nowrap;
   background: var(--mu-gloss), linear-gradient(var(--mu-teal-l), var(--mu-blue) 80%); box-shadow: inset 0 0 0 2px var(--mu-blue-d), inset 0 -6px 0 var(--mu-blue-d), var(--mu-drop); }   /* 1.9.0 L5: the face of every other button, whatever classes it wears */
 .mu-ui .mu-walk-up:active { filter: brightness(0.94); }
 .mu-ui .mu-walk-up { position: fixed; z-index: var(--mu-z-hud); left: 50%; bottom: calc(12px + var(--safe-b)); min-width: 210px; padding: 0 26px; flex: none; transform: translate(-50%, 90px); visibility: hidden; transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1), visibility 0s 0.28s; }
+/* 1.9.0 L9 F3: the street through the camera, over the way back up */
+.mu-ui .mu-walk-cam { position: fixed; z-index: var(--mu-z-hud); right: calc(14px + var(--safe-r, 0px)); bottom: calc(86px + var(--safe-b)); display: grid; place-items: center; width: 60px; height: 60px; padding: 0; border: 3px solid #f2a93b; border-radius: 20px; background: linear-gradient(#fff9ea, #f6ebd2); box-shadow: 0 4px 0 #c97f1e, 0 8px 16px rgba(20, 14, 40, 0.28); opacity: 0; visibility: hidden; transform: scale(0.8); transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.1), opacity 0.2s, visibility 0s 0.24s; }
+.mu-ui .mu-walk-cam[hidden] { display: none; }
+.mu-ui .mu-walk-cam svg { width: 36px; height: 36px; }
+.mu-s-walk .mu-ui > .mu-walk-cam.mu-open { opacity: 1; visibility: visible; transform: none; transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.1) 1.1s, opacity 0.2s 1.1s, visibility 0s 1.1s; }
+.mu-s-walk .mu-ui > .mu-walk-cam.mu-open:active { transform: translateY(3px); box-shadow: 0 1px 0 #c97f1e; transition: none; }
 /* the time the street is in (light/era.js): a small sign, the year and that it is imagined; a tap opens where it is changed */
 .mu-ui .mu-era { position: fixed; z-index: var(--mu-z-hud); left: 50%; top: calc(8px + var(--safe-t)); display: flex; flex-direction: column; align-items: center; min-width: 92px; min-height: 48px; padding: 5px 16px 7px; border: 3px solid #f2a93b; border-radius: 16px; background: linear-gradient(#fff9ea, #f6ebd2); box-shadow: 0 3px 0 #c97f1e, 0 8px 16px rgba(20, 14, 40, 0.28); color: #4a2c17; font: 600 22px/1 Fredoka, sans-serif; transform: translate(-50%, -120px); visibility: hidden; transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.3, 1), visibility 0s 0.26s; }
 .mu-ui .mu-era span { font-size: 13px; font-weight: 500; line-height: 1.2; }

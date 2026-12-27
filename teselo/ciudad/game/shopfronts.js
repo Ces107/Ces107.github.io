@@ -75,7 +75,16 @@
   }
   const LEAST = 0.055;   // of the block's width: a narrower piece of wall is no shop
   // bs = the houses of view() (street.js), back to front -> for each one { a, z, h, sun } or null: no wall of it can be seen
+  // asked many times for the same view: kept while its houses are as high as they were
+  const known = new WeakMap();
   function spots(bs) {
+    const key = bs.length + ' ' + bs.reduce((a, b) => a + (b ? b.up : 0), 0), had = known.get(bs);
+    if (had && had.key === key) return [...had.l];
+    const l = find(bs);
+    known.set(bs, { key, l });
+    return [...l];
+  }
+  function find(bs) {
     const xs = bs.flatMap((b) => b.polys.flat().map((q) => q[0])), wide = Math.max(...xs) - Math.min(...xs);
     return bs.map((b, i) => {
       const before = bs.slice(i + 1);

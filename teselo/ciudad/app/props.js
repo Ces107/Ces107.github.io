@@ -22,7 +22,7 @@
   if (!M) return;
   const PR = M.props = M.props || {};
   /* HQ may tune it: live config 'city.props' (M.B.cfg) */
-  const CFG = { on: true, cars: 18, people: 14, trees: 240, parks: 620, yards: 200, lamps: 90, lamps3d: 420, liveMs: 15000, fps: 30, carNight: 0.45 };
+  const CFG = { on: true, cars: 18, people: 14, trees: 240, parks: 620, yards: 200, lamps: 90, lamps3d: 420, liveMs: 5000, fps: 30, carNight: 0.45 };
   PR.cfg = CFG;
   PR.making = () => !!job;   // the trees and people of this city are not all in place yet (core.js jobNext)
   const kick = () => { if (M.kick) M.kick(); };
@@ -762,9 +762,13 @@
       }
     }, Math.round(1000 / Math.max(5, CFG.fps)));
   }
+  // a phone that saves battery (game/rest.js, of the page this one is in)
+  function saving() {
+    try { return !!window.parent.TzRest.poor(); } catch (e) { return false; }   // opened by itself: nobody to ask
+  }
   function wake(ms) {
-    if (reduce || !CFG.on || M.body === 'light') return;   // nothing moves in the street there
-    liveUntil = Math.max(liveUntil, performance.now() + (ms || (M.light && M.light.on ? 20000 : CFG.liveMs)));
+    if (reduce || !CFG.on || M.body === 'light' || saving()) return;   // nothing moves in the street there
+    liveUntil = Math.max(liveUntil, performance.now() + (ms || CFG.liveMs));   // 1.9.0 L10 I7.6: five seconds after the last touch the city is still, in either light
     pump();
   }
 

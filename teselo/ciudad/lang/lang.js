@@ -426,6 +426,7 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = Lang;
   else {
     root.GamekitLang = Lang;
+    (root.GK_PT || []).splice(0).forEach(function (f) { f.call(root); });   // 1.9.0 L10 I1: the words of words-pt.js, read before this file and only in Portuguese (build.py)
     follow();
     watch(root);
   }

@@ -131,7 +131,7 @@
   // HOUR = COL at night, DAY at noon, between them at dawn and dusk (theme())
   const OLD = !!M.old;                   // core.js: this phone, or HQ, has the map of 1.8.1 (scape.js, end of file): its colours and heights
   const WAYS = [
-    { day: { near: '#a5d679', far: '#b9e28f', idle: '#f1dfc0', free: '#fff6e2', boss: '#ffc53a' }, night: ['#2d6e6c', '#378077'], tiles: ['#4c8fe6', '#ffb938', '#f26d57', '#2cb597', '#86c63f', '#a07bea'] },
+    { day: { near: '#d6c39f', far: '#e0d0ae', idle: '#f1dfc0', free: '#fff6e2', boss: '#ffc53a' }, night: ['#2f3a62', '#35406a'], tiles: ['#4c8fe6', '#ffb938', '#f26d57', '#2cb597', '#86c63f', '#a07bea'] },
     { day: { near: '#a9bcbf', far: '#cbe3ee', idle: '#93abb7', free: '#fbeccd', boss: '#f3bf55' }, night: ['#14304a', '#335a8c'], tiles: ['#86a8d8', '#e5b567', '#e39a85', '#7fb3a3', '#9cc27a', '#a99bd8'] },
   ];
   const WAY = WAYS[Number(OLD)], DAY = WAY.day;
@@ -199,7 +199,7 @@
     const cr = document.getElementById('c');   // the weather's licence (CC BY 4.0) wants its credit next to OSM's
     if (cr) cr.textContent = k && !WX.forced ? '© OpenStreetMap · MET Norway' : '© OpenStreetMap';
     TH.key = '';
-    theme(Date.now());
+    theme(L.clock());
     kick();
   }
   function wxFetch() {
@@ -227,6 +227,8 @@
     const id = String(cityId || (M.sv && M.sv.city) || '').toLowerCase();
     return SPOT[id] || SPOT[id.replace(/[^a-z]/g, '')] || null;
   }
+  // the moment the whole game paints (C30, game/hour.js TzHour): the picture of Inicio and the city never have two hours. The page alone: the phone's clock
+  L.clock = () => { let P = null; try { P = window.parent.TzHour; } catch (e) { P = null; } return P ? P.at() : Date.now(); };
   L.force = null;    // a number = the sun's elevation in degrees (to look at the night by day: M.look.force = -20; M.kick())
   function sunElev(ms) {
     if (typeof L.force === 'number') return L.force;
@@ -297,7 +299,7 @@
   }
   L.tintLit = tintLit;
   /* look at another hour now: M.look.force = -20 (night) / 2 (sunset) / null (the real sun); then M.look.retheme() */
-  L.retheme = () => { TH.key = ''; theme(Date.now()); kick(); };
+  L.retheme = () => { TH.key = ''; theme(L.clock()); kick(); };
   /* the player's blocks are painted per building (b.c, the trencadís colour, set by core at load): keep the day colour in
      b.c0 and write the hour's into b.c, once per theme change (a few times an hour at most) */
   function retint(C1) {
@@ -828,15 +830,32 @@
   let myK = -1;
   function readMe() {
     const m = M.me ? M.me() : null;                 // core's me() never throws (the bridge call is guarded there)
-    ME.nick = String((m && m.nick) || '').slice(0, 16);
+    const nick = String((m && m.nick) || '').slice(0, 16);
+    if (nick !== ME.nick) kick();       // it may come when the map is already still
+    ME.nick = nick;
     const c = M.meta && M.meta.colour ? M.meta.colour() : '';
     ME.col = isHex(c) ? c : '';
     ME.cloth = M.meta && M.meta.skin ? clothOf(M.meta.skin()) : 0;
   }
-  // the player's tallest block on screen (clear of the HUD), or -1
+  // L10 I6: one flag of theirs, on the last block they built; and nobody else's name until their block is touched or the camera is near
+  const NEAR_Z = 1.9;
+  let asked = -1;
+  const quietFlag = (i) => i !== myK && i !== asked && !L.nearBy();
+  L.nearBy = () => ((M.cam && M.cam.z) || 1) >= NEAR_Z;   // names of others are read from here on (the boss of the day's too: duel.js)
+  function mine1() { const k = M.entry && M.entry.block ? M.entry.block() : null; return k && kMine[k.i] ? k.i : -1; }
+  // theirs stands from the moment the city opens: only the plank above and the foot below are in its way. A notice that comes and goes over the map
+  // (L.clear) took the flag away, and with the map at rest nothing painted it again
+  const mineFits = (x, y) => x >= 16 && x <= M.W - 60 && y >= 170 && y <= M.H - 158;
+  // that block when it is on the screen (clear of the HUD); with none built by levels, the tallest one of theirs; or -1
   function myBest(W, H) {
     let best = -1, bh = 0;
     if (!ME.nick) return -1;
+    const last = mine1();
+    if (last >= 0) {
+      if (kTopB[last] < 0) return -1;
+      const q = pin(kTop[last * 3], kTop[last * 3 + 1], kTop[last * 3 + 2] * kH[last]);
+      return mineFits(q[0], q[1]) ? last : -1;
+    }
     for (let i = 0; i < NK; i++) {
       const h = kH[i] + (i === myK ? 0.5 : 0);   // the banner stays where it is unless another block is clearly taller
       if (!kMine[i] || kTopB[i] < 0 || h <= bh) continue;
@@ -854,9 +873,9 @@
     cand.length = 0;
     myK = myBest(W, H);
     for (let i = 0; i < NK; i++) {
-      if ((!kFlag[i] && i !== myK) || kTopB[i] < 0) continue;
+      if ((!kFlag[i] && i !== myK) || kTopB[i] < 0 || quietFlag(i)) continue;
       const q = pin(kTop[i * 3], kTop[i * 3 + 1], kTop[i * 3 + 2] * (kH[i] || 0.22));
-      if (!L.clear(q[0], q[1])) continue;   // never under the rail or the bands
+      if (i !== myK && !L.clear(q[0], q[1])) continue;   // never under the rail or the bands (theirs was asked in myBest)
       cand.push(i, q[0], q[1], Math.hypot(q[0] - cx, q[1] - cy) - flagBonus(i));
     }
   }
@@ -920,8 +939,17 @@
   // the picture at the pole end: a sponsored free block's logo, my robot's face on my banner, else the block's face
   function flagFace(i, sp) {
     if (sp && !kOwn[i]) return spLogo(sp);
+    if (i === myK) { const me = mePic(); if (me) return me; }
     const fk = i === myK ? ME.face : kFace[i];
     return fk ? img('robots/' + fk) : null;
+  }
+  // the player's own picture, the one Inicio has at its top
+  function mePic() {
+    if (ME.pic === undefined) {
+      ME.pic = '';
+      try { const D = window.parent.document, e = D && window.parent !== window && D.querySelector('.gk-av img, .gk-avf img'); ME.pic = (e && e.src) || ''; } catch (x) { M.report('flag picture', x); }
+    }
+    return ME.pic ? imgUrl(ME.pic) : null;
   }
   function flagCloth(i, sp) {
     if (sp && !kOwn[i]) return 2;                              // a business: the square cloth
@@ -940,7 +968,9 @@
     const [extra, lift] = flagRoom(cr, face, cloth);
     const full = Math.min(170, measure(M.g, txt)), top = y - 34, w = full + 18 + extra;
     // near the rail the cloth flies to the left of its pole; it turns back only with room to spare
-    const left = x + w > M.W - (was && was.left ? 104 : 80);
+    let room = was && was.left ? 104 : 80;
+    if (i === myK && y > M.H * 0.3) room = 14;               // theirs is the only one: below the rail it has the whole width
+    const left = x + w > M.W - room;
     if (left && x - w < 10) return false;                    // no room on either side: a name squeezed or cut says nothing
     const r0 = left ? x - w - 4 : x - 6, r1 = top - lift, r2 = left ? x + 6 : x + w + 4, r3 = y + (sp ? 14 : 2);
     if (overlaps(r0, r1, r2, r3, got) || (JR.on && r0 < JR.x + 30 && r2 > JR.x - 30 && r1 < JR.y + 16 && r3 > JR.y - 54)) return false;
@@ -1557,12 +1587,17 @@
   // 1.8.C (CITY-HOME.md): on the map only the news, when there are any, and «Más», one sheet with everything else
   const calm = () => !!(M.first && M.first.calm && M.first.calm());
   const full = () => { const r = btns.rent; return !!r && r.classList.contains('me-full') && !r.classList.contains('me-off'); };
+  const boxOf = (n) => { const e = isOn(n) ? document.querySelector(BOXES[n][0]) : null; return e && !e.hidden && e.childElementCount > 0 ? e : null; };
+  // what «Más» holds now, in its order: the one list of the disc and of its sheet. A row leads somewhere: a disc that its module has put away, or a box with nothing in it, is none
+  function moreRows() {
+    const discs = Object.keys(btns).filter((n) => n !== 'more' && isOn(n) && !btns[n].classList.contains('me-off') && !btns[n].hidden && !btns[n].disabled);
+    return [...(calm() && M.first.cur && M.first.cur() ? ['next'] : []), ...discs.sort((a, b) => (ORDER[a] || 9) - (ORDER[b] || 9)), ...Object.keys(BOXES).filter(boxOf)];
+  }
   function foldAll() {
-    const all = Object.keys(btns).filter((n) => n !== 'more' && isOn(n)), bell = btns.bell && btns.bell.querySelector('.wo-n'), news = !!bell && (Number.parseInt(bell.textContent, 10) || 0) > 0;
+    const all = moreRows(), bell = btns.bell && btns.bell.querySelector('.wo-n'), news = !!bell && (Number.parseInt(bell.textContent, 10) || 0) > 0;
     inMore = all;
-    for (const n of Object.keys(btns)) btns[n].classList.toggle('v151-in', n !== 'more' && !(n === 'bell' && news && all.includes('bell')));
+    for (const n of Object.keys(btns)) btns[n].classList.toggle('v151-in', n === 'more' ? !all.length : !(n === 'bell' && news && all.includes('bell')));
     if (all.length && !btns.more) L.btn({ ...MORE, own: 1 });
-    if (btns.more) btns.more.classList.toggle('v151-in', !all.length);
     const got = all.some((n) => COLLECT.has(n) && btns[n].classList.contains('mu-has')) || (all.includes('rent') && full());
     plainNum('bell', news ? Number.parseInt(bell.textContent, 10) : 0);
     if (btns.more) { btns.more.classList.toggle('mu-has', got); btns.more.classList.toggle('mu-dot', got); btns.more.classList.remove('v151-num'); }
@@ -1597,23 +1632,30 @@
     rent: ['Lo que pagan tus manzanas', 'What your blocks pay', 'O que seus quarteirões pagam'], rules: ['Cambian cada día', 'They change every day', 'Mudam todo dia'], event: ['Dura unos días', 'It lasts a few days', 'Dura alguns dias'] };
   const BOXES = { rules: ['#rules', 'Reglas de hoy', 'Today\'s rules', 'Regras de hoje'], event: ['.mo-ev', 'Evento', 'Event', 'Evento'] };
   function allSheet() {
+    const esc = M.esc, rows = moreRows(), step = rows.includes('next') ? M.first.cur() : null, names = rows.filter((n) => !BOXES[n] && n !== 'next'), boxes = rows.filter((n) => BOXES[n]);
+    if (!rows.length) { foldAll(); return; }   // what there was has gone since the disc was drawn
     M.first.count('more');
-    const esc = M.esc, names = inMore.filter((n) => n !== 'rent' || !btns.rent.classList.contains('me-off')).sort((a, b) => (ORDER[a] || 9) - (ORDER[b] || 9)), boxes = Object.keys(BOXES).filter((n) => { const e = isOn(n) && document.querySelector(BOXES[n][0]); return !!e && !e.hidden && e.childElementCount > 0; });
     const row = (n, pic, word, num, got) => '<button type="button" class="v151-tile ft-tile" data-rail="' + n + '"><img src="' + pic + '" alt="" draggable="false"><span>' + esc(word) + (num ? '<em>' + esc(num) + '</em>' : '') + '<small>' + (LINE[n] ? T(...LINE[n]) : '') + '</small></span>' + (got ? '<i class="ft-dot"></i>' : '') + '</button>';
     const mine = names.map((n) => {
       const b = btns[n], w = b.querySelector('.mu-rb-w'), im = b.querySelector('img.mu-rb-art');
       return row(n, (im && im.getAttribute('src')) || (n === 'giant' && M.giant && M.giant.pic) || artUrl(ART_OF[n] || 'city/flag'), WORD[n] ? T(...WORD[n]) : (w && w.textContent) || b.getAttribute('aria-label') || '', tileNum(n), (COLLECT.has(n) && b.classList.contains('mu-has')) || (n === 'rent' && full()));
     });
     const rest = boxes.map((n) => { const im = document.querySelector(BOXES[n][0] + ' img'); return row(n, (im && im.getAttribute('src')) || artUrl('city/gift'), T(...BOXES[n].slice(1)), '', false); });
-    const d = M.sheet('<h2>' + T('Más', 'More', 'Mais') + '</h2><div class="v151-tiles ft-tiles">' + mine.concat(rest).join('') + '</div>', [], { cls: 'v151-moresheet' });
+    if (step) {   // what to do next and what it pays: the first row (on the map it was a second call over the green button)
+      const sum = step.pay ? '+' + step.pay : String(step.cost || ''), pay = sum && sum + ' ' + T('monedas', 'coins', 'moedas'), n = step.of > 1 && step.n !== undefined ? step.n + '/' + step.of : '';
+      mine.unshift('<button type="button" class="v151-tile ft-tile" data-rail="next"><img src="' + artUrl(step.art) + '" alt="" draggable="false"><span>' + esc(step.text) + (n ? '<em>' + n + '</em>' : '') + '<small>' + pay + '</small></span></button>');
+    }
+    const d = M.sheet('<h2>' + T('Más', 'More', 'Mais') + '</h2><div class="v151-tiles ft-tiles">' + [...mine, ...rest].join('') + '</div>', [], { cls: 'v151-moresheet' });
     if (!d) return;
     for (const b of d.querySelectorAll('.ft-tile')) {
       b.addEventListener('click', (ev) => {
         ev.stopPropagation();
         if (M.sfx) M.sfx('tap');
         M.closeSheet();
-        const n = b.dataset.rail, to = BOXES[n] ? document.querySelector(BOXES[n][0]) : btns[n];
-        if (to) to.click();
+        const n = b.dataset.rail;
+        let to = btns[n];
+        if (BOXES[n]) to = document.querySelector(BOXES[n][0]);
+        if (n === 'next') step.go(); else if (to) to.click();
       });
     }
   }
@@ -1662,6 +1704,12 @@
     try { if (news) new MutationObserver(waitNums).observe(news, { childList: true }); } catch (e) { /* the 'hud' event counts them */ }
     for (const n of Object.keys(pendingBadge)) { L.badge(n, pendingBadge[n]); delete pendingBadge[n]; }
     try { new MutationObserver(railFold).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* the 'hud' event folds it */ }
+    // what foldAll itself writes is thrown away (takeRecords): it writes classes on this same rail, and a class written again as it was is also news
+    try { const eye = new MutationObserver(() => {
+      if (!calm()) return;
+      foldAll();
+      eye.takeRecords();
+    }); eye.observe(rail, { attributes: true, attributeFilter: ['class'], subtree: true }); } catch (e) { /* the 'hud' event folds it */ }   // the rent comes and goes by itself
     railFold();
   }
   function adoptAll(ui) {
@@ -1980,11 +2028,12 @@
     M.on('boot', () => {
       mountHud(); keepHookLast();
     });
-    M.on('city:loaded', (d) => { cityId = (d && d.id) || cityId; xmasOn = holidays(); prepCity(); TH.key = ''; theme(Date.now()); emblem(); intro((M.sv && M.sv.city) || cityId); wxLayer(); if (!WX.forced) { WX.at = 0; wxApply(''); wxFetch(); } kick(); });
+    M.on('city:loaded', (d) => { cityId = (d && d.id) || cityId; xmasOn = holidays(); prepCity(); TH.key = ''; theme(L.clock()); emblem(); intro((M.sv && M.sv.city) || cityId); wxLayer(); if (!WX.forced) { WX.at = 0; wxApply(''); wxFetch(); } kick(); });
     M.on('block:won', (d) => { const k = kOf(d); if (k && k.i < NK) kWon[k.i] = 1; });
     M.on('block:lost', (d) => { const k = kOf(d); if (k && k.i < NK) puff(k.i); });
-    M.on('tick:minute', () => { if (theme(Date.now())) kick(); });
-    M.on('resume', () => { TH.key = ''; theme(Date.now()); kick(); });
+    M.on('tick:minute', () => { if (theme(L.clock())) kick(); });
+    M.on('block:tap', (e) => { asked = e && e.k ? e.k.i : -1; });
+    M.on('resume', () => { TH.key = ''; theme(L.clock()); kick(); });
     M.on('resize', () => { gradKey = ''; });
     M.on('sheet:open', palette);
     M.on('sheet:open', sheetDress);
@@ -2004,6 +2053,6 @@
     M.on('meta:network', readNet);   // a face, roofs or a flag bought in S3's shop
     M.on('robot:chip', robotFace);
   }
-  theme(Date.now());
+  theme(L.clock());
   if (Array.isArray(M.loaded)) M.loaded.push('look');
 })();

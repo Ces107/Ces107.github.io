@@ -97,7 +97,7 @@
 .me-week { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 4px; }
 .me-week > i { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-height: clamp(72px, 12vh, 86px); padding: 5px 2px 6px; border-radius: var(--sk-r16); background: var(--sk-row); box-shadow: inset 0 0 0 2px var(--sk-line), 0 3px 0 var(--sk-line); font-style: normal; }
 .me-week > i:nth-child(7) { grid-column: span 2; }
-.me-week small { font-size: 0.75rem; line-height: 1.1; color: var(--mu-mute); }
+.me-week small { font-size: 0.8125rem; line-height: 1.1; color: var(--mu-mute); }
 .me-week b { font-size: 1.0625rem; font-weight: 600; line-height: 1; }
 .me-week .sk-dg { display: flex; align-items: center; justify-content: center; gap: 2px; height: 36px; }
 .me-week .sk-dg img, .mu-ui .me-week .sk-dg .me-c { width: 34px; height: 34px; object-fit: contain; }
@@ -153,7 +153,7 @@
 .v151-tabs, .tm-tabs { display: flex; gap: 8px; margin: 14px 0 10px; padding: 4px; border-radius: var(--sk-r18); background: #e6d2a4; box-shadow: inset 0 2px 0 rgba(74, 44, 23, 0.14); }
 .mu-ui .mu-sheet-in :is(.v151-tabs, .tm-tabs) button { position: relative; flex: 1; justify-content: center; min-height: 44px; margin: 0; padding: 2px 4px 4px; border-radius: var(--sk-r14); background: none; box-shadow: none; color: var(--sk-wood-ink); font-size: var(--mu-f-s); font-weight: 600; text-align: center; }
 .mu-ui .mu-sheet-in :is(.v151-tabs, .tm-tabs) button.me-on { background: linear-gradient(#238069, var(--sk-teal)); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 3px 0 var(--sk-teal-d); color: var(--sk-white); }
-.v151-cut { position: absolute; z-index: var(--mu-z-map); right: -2px; top: -9px; padding: 2px 6px 3px; border-radius: var(--sk-r9); background: linear-gradient(#cf3f27, #b32c17); box-shadow: 0 0 0 2px #fff; color: var(--sk-white); font-style: normal; font-size: 0.75rem; font-weight: 600; line-height: 1.1; }
+.v151-cut { position: absolute; z-index: var(--mu-z-map); right: -2px; top: -9px; padding: 2px 6px 3px; border-radius: var(--sk-r9); background: linear-gradient(#cf3f27, #b32c17); box-shadow: 0 0 0 2px #fff; color: var(--sk-white); font-style: normal; font-size: 0.8125rem; font-weight: 600; line-height: 1.1; }
 
 /* ---------------- the shop's tiles ---------------- */
 .me-shop { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px 8px; }
@@ -167,14 +167,14 @@
 .me-it.me-lock > :first-child { opacity: 0.6; }
 .v151-rf { display: grid; place-items: center; width: 100%; height: 54px; }
 .v151-rf canvas { max-width: 100%; }
-.me-eur { flex: none; font-size: 0.75rem; font-weight: 400; opacity: .85; white-space: nowrap; }
+.me-eur { flex: none; font-size: 0.8125rem; font-weight: 400; opacity: .85; white-space: nowrap; }
 .me-ups { display: grid; gap: 9px; }
 .mu-ui .mu-sheet-in button.me-up { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 88px; padding: 8px 12px 10px; text-align: left; }
 .me-up small { flex: 1; font-size: 0.875rem; line-height: 1.25; }
 .me-up small > b { display: block; margin-bottom: 2px; font-size: var(--mu-f); font-weight: 600; }
 .mu-ui .mu-sheet-in button.me-up > b { flex-direction: column; gap: 4px; }
 .me-up > b > span { display: flex; align-items: center; gap: 4px; font-size: 1.0625rem; }
-.me-up > b small { font-size: 0.75rem; font-weight: 400; color: var(--mu-mute); }
+.me-up > b small { font-size: 0.8125rem; font-weight: 400; color: var(--mu-mute); }
 /* the flag and the face on trial, in the stage's corner on their own card */
 .v151-flag { position: absolute; right: 10px; top: 10px; display: none; align-items: center; justify-content: center; }
 .v151-flag.sk-show { display: flex; }
@@ -190,7 +190,7 @@
 
 /* ---------------- the album ---------------- */
 .v151-at { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 4px; }
-.v151-at i { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px; border-radius: var(--sk-r12); background: var(--sk-well); font-style: normal; font-size: 0.75rem; line-height: 1.15; color: var(--mu-mute); }
+.v151-at i { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px; border-radius: var(--sk-r12); background: var(--sk-well); font-style: normal; font-size: 0.8125rem; line-height: 1.15; color: var(--mu-mute); }
 .v151-at b { display: flex; align-items: center; gap: 3px; font-size: 0.9375rem; font-weight: 600; color: var(--sk-gold-ink); }
 .v151-at i.me-ok { background: linear-gradient(#ecf8ef, #d3eed9); }
 .v151-at i.me-ok b { color: var(--sk-ok-ink); }
@@ -374,27 +374,24 @@
 .ft-s { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; line-height: 1.15; text-shadow: 0 1.5px 0 var(--mu-cta-d); }
 .ft-s:empty, .ft-c:empty { display: none; }
 .ft-bt { display: none; }
-.ft-lv .ft-bt { flex: 0 0 34%; max-width: 132px; height: 72px; display: grid; grid-template-columns: auto auto; align-content: center; align-items: center; justify-content: center; gap: 1px 5px; padding: 0 6px 7px; border-radius: var(--mu-r-xl); color: var(--mu-brown); text-shadow: none; line-height: 1.05;
+.ft-lv .ft-bt { flex: 0 0 28%; max-width: 112px; height: 72px; display: grid; grid-template-columns: auto auto; align-content: center; align-items: center; justify-content: center; gap: 1px 5px; padding: 0 6px 7px; border-radius: var(--mu-r-xl); color: var(--mu-brown); text-shadow: none; line-height: 1.05;
   background: linear-gradient(#fffdf6, #f8ecd0); box-shadow: inset 0 0 0 2px #e2c78d, inset 0 -7px 0 #dcbf82, var(--mu-drop); transition: transform 0.08s ease-out; }
 .ft-bt:active { transform: translateY(3px); }
 .ft-bt svg { width: 24px; height: 24px; fill: none; }
 .ft-w { grid-column: 1 / -1; grid-row: 1; font-weight: 600; font-size: 1.0625rem; }
 .ft-c { display: flex; align-items: center; gap: 3px; font-size: 1.0625rem; font-weight: 600; color: var(--sk-gold-ink); }
 .ft-c::after { content: ""; width: 18px; height: 18px; background: url("art/city/coin.webp") center / contain no-repeat; }
-/* one line over it, a card of its own; it leaves after 6 s (first.js wake) */
-.ft-lv.fi-on .mu-bot::before { top: -11px; }
-.ft-lv .fi-nx { left: var(--safe-l); right: var(--safe-r); bottom: calc(var(--mu-b) + 102px); height: 48px; max-width: 460px; box-shadow: inset 0 0 0 2px var(--mu-edge), inset 0 -4px 0 var(--mu-edge-d), 0 6px 12px -6px rgba(60, 30, 10, 0.55); transition: opacity 0.24s ease-out, transform 0.24s ease-out, visibility 0s; }
-:is(.ft-quiet, .ft-tag) .fi-nx { opacity: 0; visibility: hidden; transform: translateY(10px); transition: opacity 0.24s ease-in, transform 0.24s ease-in, visibility 0s 0.24s; }
+.ft-lv .mu-bot::before { top: -11px; }
 .ft-lv .mu-rules, .ft-lv .mo-ev { visibility: hidden; pointer-events: none; }   /* in «Más»; there still, so that a touch on their row opens them */
 .ft-lv .wo-feed { transition: opacity 0.24s ease-in; }
 .ft-quiet .mu-ui .wo-feed { opacity: 0; pointer-events: none; }
 
 /* «Más»: each thing with its picture, its name and what it is for */
-.ft-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 8px; }
-.mu-ui .mu-sheet-in button.ft-tile { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; min-height: 72px; padding: 6px 8px 10px 6px; text-align: left; }
+.ft-tiles { display: grid; grid-template-columns: 1fr; gap: 9px; }   /* a row each, its line under its name */
+.mu-ui .mu-sheet-in button.ft-tile { grid-column: 1; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; min-height: 72px; padding: 6px 8px 10px 6px; text-align: left; }
 .ft-tile img { flex: none; width: 46px; height: 46px; object-fit: contain; }
 .ft-tile span { min-width: 0; font-size: var(--mu-f); line-height: 1.1; }
-.ft-tile em { margin-left: 5px; font-style: normal; font-size: 0.75rem; font-weight: 600; color: var(--sk-ok); white-space: nowrap; }
-.ft-tile small { display: block; margin-top: 2px; font-size: 0.75rem; font-weight: 400; line-height: 1.15; color: var(--mu-mute); }
+.ft-tile em { margin-left: 5px; font-style: normal; font-size: 0.8125rem; font-weight: 600; color: var(--sk-ok); white-space: nowrap; }
+.ft-tile small { display: block; margin-top: 2px; font-size: 0.8125rem; font-weight: 400; line-height: 1.15; color: var(--mu-mute); }
 .ft-dot { position: absolute; right: 8px; top: 8px; width: 13px; height: 13px; border-radius: var(--sk-round); background: var(--mu-red-n); box-shadow: 0 0 0 2px #fff; }
-@media (prefers-reduced-motion: reduce) { .ft-lv .fi-nx, .ft-quiet .fi-nx, .ft-lv .wo-feed { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ft-lv .wo-feed { transition: none; } }

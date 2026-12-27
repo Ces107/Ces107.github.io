@@ -165,7 +165,7 @@
     await X.fontReady();
     frame(g, C);
     if (o.win) { g.strokeStyle = '#8fb6cf'; flake(g, 124, 124, 34); flake(g, W - 124, 124, 34); }
-    line(g, T('Esta manzana de edificios de ' + o.cname + ' es para', 'This block in ' + o.cname + ' is for', 'Este quarteirão em ' + o.cname + ' é para'), 124, 42, ink, 720);
+    line(g, T('Esta manzana de casas de ' + o.cname + ' es para', 'This block in ' + o.cname + ' is for', 'Este quarteirão em ' + o.cname + ' é para'), 124, 42, ink, 720);
     line(g, o.to || T('Nombre', 'Name', 'Nome'), 218, 124, o.win ? '#1f4f7a' : '#17695a', 880);
     if (o.say) line(g, o.say, 320, 48, ink, 880);
     g.save();
@@ -225,7 +225,7 @@
     const sc = M.scenes.map, old = { down: sc.down, move: sc.move, up: sc.up, back: sc.back }, t = { n: 0, x: 0, y: 0, far: true };
     const bar = document.createElement('div'), b = document.createElement('button'), s = document.createElement('span');
     bar.className = 'gi-bar'; bar.setAttribute('role', 'status');
-    s.textContent = words || T('Toca la manzana de edificios que quieres regalar', 'Tap the city block you want to give', 'Toque no quarteirão que quer dar');
+    s.textContent = words || T('Toca la manzana de casas que quieres regalar', 'Tap the city block you want to give', 'Toque no quarteirão que quer dar');
     b.type = 'button'; b.textContent = T('Cancelar', 'Cancel', 'Cancelar');
     bar.append(s, b);
     M.$('ui').appendChild(bar);
@@ -274,7 +274,7 @@
     const pay = paid ? T('Crear el regalo ya pagado', 'Make the gift you already paid for', 'Criar o presente já pago') : '<span>' + T('Comprar el regalo', 'Buy the gift', 'Comprar o presente') + '</span><span>' + esc(st.price) + '</span>';
     const base = record(k, '', '');
     const field = (id, label, max, v) => '<label class="gi-f"><span>' + label + '</span><input type="text" data-gi="' + id + '" maxlength="' + max + '" autocomplete="off" spellcheck="false" enterkeyhint="done" value="' + esc(v) + '"></label>';
-    const d = M.sheet('<div class="gi"><h2 class="v151-hd"><span>' + T('Regala esta manzana de edificios', 'Give this city block as a gift', 'Dê este quarteirão de presente') + '<small>' + esc(whereOf(base)) + '</small></span></h2><div class="sh-prev"></div>' +
+    const d = M.sheet('<div class="gi"><h2 class="v151-hd"><span>' + T('Regala esta manzana de casas', 'Give this city block as a gift', 'Dê este quarteirão de presente') + '<small>' + esc(whereOf(base)) + '</small></span></h2><div class="sh-prev"></div>' +
       field('to', T('Para quién es', 'Who it is for', 'Para quem é'), NAME_MAX, dr.to) + field('say', T('Dedicatoria (opcional)', 'Message (optional)', 'Dedicatória (opcional)'), SAY_MAX, dr.say) +
       '<p class="gi-s">' + T('Recibes esta imagen para enviarla. Es un regalo dentro del juego Teselo y no da ningún derecho sobre el lugar real. El nombre y la dedicatoria se guardan solo en este móvil.',
         'You get this picture to send. It is a gift inside the Teselo game and gives no rights over the real place. The name and the message are kept only on this phone.',
@@ -359,7 +359,7 @@
   async function send(g, cv) {
     if (sending) return;
     sending = true;
-    const txt = T('Una manzana de edificios de ' + g.cname + ' para ' + g.to + ', regalo del juego Teselo.', 'A block in ' + g.cname + ' for ' + g.to + ', a gift from the Teselo game.', 'Um quarteirão em ' + g.cname + ' para ' + g.to + ', presente do jogo Teselo.');
+    const txt = T('Una manzana de casas de ' + g.cname + ' para ' + g.to + ', regalo del juego Teselo.', 'A block in ' + g.cname + ' for ' + g.to + ', a gift from the Teselo game.', 'Um quarteirão em ' + g.cname + ' para ' + g.to + ', presente do jogo Teselo.');
     try { await M.share.send(cv, 'image/png', 'teselo-regalo-' + g.oid + '.png', D().withLinks(txt, null, 'city_gift'), 'gift', { whole: true }); } catch (e) { M.report('gift send', e); } finally { sending = false; }
   }
   const giftRow = (g, i) => '<button type="button" class="gi-row" data-gift="' + i + '"><span><b>' + esc(g.to) + '</b><small>' + esc(whereOf(g)) + '</small></span><small>' + esc(dateOf(g)) + '</small></button>';
@@ -397,7 +397,7 @@
     const o = S.orders.find((x) => x.pend && x.city === M.sv.city && x.i === k.i);
     if (o) return [esc(T('Regalo para ' + o.to + ': pago pendiente', 'Gift for ' + o.to + ': payment pending', 'Presente para ' + o.to + ': pagamento pendente')), 'w', list];
     if (had || !shop().ok) return null;
-    return [T('Regalar esta manzana de edificios', 'Give this city block as a gift', 'Dar este quarteirão de presente'), 'w', () => { track('click', 'block'); form(k); }];
+    return [T('Regalar esta manzana de casas', 'Give this city block as a gift', 'Dar este quarteirão de presente'), 'w', () => { track('click', 'block'); form(k); }];
   }
   M.on('sheet:open', (e) => {
     if (!e || !e.opt || e.opt.cls !== 'v151-moresheet') return;
@@ -426,7 +426,7 @@
     S.seen = 1;
     if (!store()) return;
     const k = l.find((x) => x.lm) || l[0], base = record(k, '', '');
-    const d = M.sheet('<div class="gi"><h2>' + T('Regala una manzana de edificios de ', 'Give a city block in ', 'Dê de presente um quarteirão de ') + esc(base.cname) + '</h2><div class="sh-prev"></div><p class="gi-s">' +
+    const d = M.sheet('<div class="gi"><h2>' + T('Regala una manzana de casas de ', 'Give a city block in ', 'Dê de presente um quarteirão de ') + esc(base.cname) + '</h2><div class="sh-prev"></div><p class="gi-s">' +
       T('Escribe un nombre y recibes esta imagen para enviarla. Cuesta ', 'Write a name and you get this picture to send. It costs ', 'Escreva um nome e você recebe esta imagem para enviar. Custa ') + esc(shop().price) + '</p></div>',
     [[T('Escribir el nombre', 'Write the name', 'Escrever o nome'), 'g', () => { track('click', 'promo'); form(k); }], [T('Ahora no', 'Not now', 'Agora não'), 'w']], { cls: 'gi-sheet' });
     if (!d) return;

@@ -6,6 +6,7 @@
 <title>Teselo</title>
 <link rel="stylesheet" href="../game/safe.css">
 <link rel="stylesheet" href="../game/sign-fonts.css">
+<link rel="stylesheet" href="../game/places.css">
 <link rel="stylesheet" href="mundo.css">
 <style>
 /* first.js: the next step over «Jugar», and the parts of the map a new player has not reached yet */
@@ -74,7 +75,7 @@
 <script src="rules.js"></script>
 <script src="duel.js"></script>
 <script src="robot.js"></script>
-<script src="team.js"></script>
+<script>/* 1.9.0 L10 I9.4: the team of the city is closed (TzRetired): its file is read only if HQ opens it again */ if (!TzRetired.has('city')) document.write('<script src="team.js"><\/script>'); else M.loaded.push('team');</script>
 <script src="world.js"></script>
 <script src="meta.js"></script>
 <script src="look.js"></script>

@@ -400,7 +400,7 @@
 
   // ---------------- the ground as distances, one cell every `m` metres: a sharp edge at any size on the screen ----------------
   /* red: metres to the outline of the nearest block (inside it, minus); green: to the nearest house; blue: to the edge of the road (on it, minus);
-     alpha: to the nearest green (inside, minus). A second picture, half as fine: red water, green squares. 0-255 = -16 .. 16 metres */
+     alpha: to the nearest green (inside, minus). A second picture, half as fine: red water, green squares, blue beaches. 0-255 = -16 .. 16 metres */
   const R = 16;
   function field(box, n) {
     const m = (box[2] - box[0]) / n, H = Math.round((box[3] - box[1]) / m), d = new Float32Array(n * H).fill(R * 2);
@@ -443,8 +443,10 @@
     const foot = yield* closed(box, n, C.B.filter((b) => b && b.p).map(openRing)), pack = (a) => Math.max(0, Math.min(255, Math.round((a / R * 0.5 + 0.5) * 255)));
     const road = field(box, n), WALK = 5, green = G ? yield* closed(box, n, (G.g || []).map((l) => ringOf(l))) : field(box, n);
     if (G) for (const [k, r] of (G.r || []).filter((q) => q[0] > WALK).entries()) { const l = ringOf(r, 2); for (let i = 1; i < l.length; i++) segment(road, l[i - 1], l[i], r[0] / 2); if (k % 6 === 5) yield; }   // 5 m or less: people walk there, no road
-    const water = G ? yield* closed(box, half, (G.w || []).map((l) => ringOf(l))) : null, sq = G ? yield* closed(box, half, (G.s || []).map((l) => ringOf(l))) : null;
-    const one = new Uint8Array(n * h.H * 4), H2 = water ? water.H : field(box, half).H, two = new Uint8Array(half * H2 * 2);
+    // the second picture reaches as far as the drawn ground does, the sea and its beach among it; never more than twice the city's box
+    const g = (G && G.b) || null, side = box[2] - box[0], wide = !g ? box : [0, 1, 2, 3].map((i) => (i < 2 ? Math.max(box[i] - side / 2, Math.min(box[i], g[i] / 10)) : Math.min(box[i] + side / 2, Math.max(box[i], g[i] / 10))));
+    const water = G ? yield* closed(wide, half, (G.w || []).map((l) => ringOf(l))) : null, sq = G ? yield* closed(wide, half, (G.s || []).map((l) => ringOf(l))) : null, sand = G && G.a ? yield* closed(wide, half, G.a.map((l) => ringOf(l))) : null;
+    const one = new Uint8Array(n * h.H * 4), low = water || field(box, half), H2 = low.H, two = new Uint8Array(half * H2 * 3);
     for (let i = 0; i < n * h.H; i++) {
       const hd = h.d[i];
       one[i * 4] = pack(hd); one[i * 4 + 1] = pack(foot.d[i]);
@@ -452,9 +454,9 @@
       one[i * 4 + 2] = pack(G ? road.d[i] : Math.abs(hd - 7.05) - 3.95); one[i * 4 + 3] = pack(G ? green.d[i] : 21 - hd);
       if (i % 40000 === 39999) yield;
     }
-    for (let i = 0; i < half * H2; i++) { two[i * 2] = pack(water ? water.d[i] : R); two[i * 2 + 1] = pack(sq ? sq.d[i] : R); }
+    for (let i = 0; i < half * H2; i++) { two[i * 3] = pack(water ? water.d[i] : R); two[i * 3 + 1] = pack(sq ? sq.d[i] : R); two[i * 3 + 2] = pack(sand ? sand.d[i] : R); }
     const at = (f, x, y) => { const i = Math.floor((x - f.x0) / f.m), j = Math.floor((y - f.y0) / f.m); return i < 0 || j < 0 || i >= f.n || j >= f.H ? R : f.d[j * f.n + i]; };
-    return { one, two, n, H: h.H, half, H2, hasG: !!G, box: [box[0], box[1], box[0] + n * h.m, box[1] + h.H * h.m], foot: (x, y) => at(foot, x, y), hull: (x, y) => at(h, x, y), road: (x, y) => (G ? at(road, x, y) : Math.abs(at(h, x, y) - 7.05) - 3.95), green: (x, y) => (G ? at(green, x, y) : 21 - at(h, x, y)), water: (x, y) => (water ? at(water, x, y) : R) };
+    return { one, two, n, H: h.H, half, H2, hasG: !!G, wide: [low.x0, low.y0, low.x0 + half * low.m, low.y0 + H2 * low.m], box: [box[0], box[1], box[0] + n * h.m, box[1] + h.H * h.m], foot: (x, y) => at(foot, x, y), hull: (x, y) => at(h, x, y), road: (x, y) => (G ? at(road, x, y) : Math.abs(at(h, x, y) - 7.05) - 3.95), green: (x, y) => (G ? at(green, x, y) : 21 - at(h, x, y)), water: (x, y) => (water ? at(water, x, y) : R), sand: (x, y) => (sand ? at(sand, x, y) : R) };
   }
 
   // ---------------- what stands in the streets ----------------
@@ -481,7 +483,7 @@
         if (x === b[0] && row % 12 === 11) yield;
         const i = Math.round(x * 3 + y * 7919), X = x + R0(i, 1) * 5, Y = y + R0(i, 2) * 5, g = gr.green(X, Y), park1 = g < -1.6, yard = !park1 && (gr.hull(X, Y) < -5 || gr.hull(X, Y) > 7.5) && gr.foot(X, Y) > 3.4;
         if (!yard && !park1) continue;
-        if (gr.road(X, Y) < 1.5 || gr.water(X, Y) < 1.5 || gr.foot(X, Y) < 3.2 || !free(X, Y, 4.6)) continue;
+        if (gr.road(X, Y) < 1.5 || gr.water(X, Y) < 1.5 || gr.sand(X, Y) < 1.5 || gr.foot(X, Y) < 3.2 || !free(X, Y, 4.6)) continue;
         if (yard ? R0(i, 3) < 0.8 : R0(Math.floor(X / 34), Math.floor(Y / 34)) < 0.38 ? R0(i, 3) < 0.86 : R0(i, 3) < 0.4) continue;
         park.push([X, Y, i, yard ? 0.74 : 1.05]); put(X, Y);
       }

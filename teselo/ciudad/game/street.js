@@ -22,6 +22,7 @@
  *     left     { street, left, of } = the buildings the block in work still needs, or null (no name yet, nothing left)
  *     due(level) true = the building of this level is up and nobody has seen it rise yet (kept in the save: s.sl)
  *     stage, rehome, cityName, topCities, findCity, makeTown, close3: the first three levels in one take (game/take.js), at the end
+ *     going(id), move(plan), owns(id)   «Change city»: what would go there and where it would stand (nothing written), that done, and its one requirement (move.js)
  *     lookOf(e) the look of a finished block, the one form everybody uses (server, widget, web page): { f: { house: façade }, d: { house: shop }, r: { house: roof } },
  *              its e.f, e.d and e.r and nothing else (never where it is)
  *     picture(e | null, w, h, hour) the block painted on its ground under its sky, a canvas (street-picture.js)
@@ -29,7 +30,7 @@
  * The count is booked by the platform's own 'finished' (a result nobody looked at counts too); onWin only shows it.
  * State: P.data.street (in the game's save, so in the cloud): { v, l: last level counted, i: blocks finished, k: buildings up in
  * this one, n: buildings it needs, w: 1 = the welcome block of a player from before 1.9.0, c: city, b: block, s: street,
- * h: city to go on in, m: 1 = moved to the city the player chose, L: [finished blocks] }. The shapes of the block in work and
+ * h: city to go on in, m: 1 = moved to the city the player chose (2: by hand, «Change city»), gone: [[city, block]] places left, L: [finished blocks] }. The shapes of the block in work and
  * of the last one stay on the phone (localStorage tz_street), so Inicio paints them without the city's 130 KB file.
  * Numbers and reasons: gamekit/coord/v190/STREET.md. HQ: city.street { on }. */
 (function (root) {
@@ -130,6 +131,7 @@
     s.i++;
     const e = { c: s.c, b: s.b, s: s.s, i: s.i, n: s.n, l: s.l, t: Math.round(now / 1000), z: 0, a: alts || [] };
     if (s.hx > 0) e.hx = s.hx;
+    if (s.was) { e.was = s.was; delete s.was; }
     if (s.hp) { e.hp = s.hp; delete s.hp; }   // the houses that somebody won for the player (ask.js): [[house, face], ...]
     s.L.push(e);
     if (s.L.length > KEEP) s.L.splice(0, s.L.length - KEEP);
@@ -190,6 +192,7 @@
   const north = (p) => p[0] * TS + p[1] * TC;   // back to front in that slant
   // block k of the city C in exactly n buildings, back to front (each new one stands before the ones that are up):
   // { o: [x, y], l: [[height dm, colour, [x, y, x, y...] dm, ...]] }, or null when its data is broken
+  const art = () => root.TzBlockArt || null;                  // block-art.js: the relief, the courtyard, what stands on the roofs
   function shapes(C, k, n) {
     const K = C && C.K && C.K[k];
     if (!K || !K.b) return null;
@@ -203,7 +206,9 @@
     while (l.length < n) { if (!cutOne(l)) return null; }
     l.sort((a, b) => north(a.m) - north(b.m));
     const o = [K.x0, K.y0], dm = (p) => p.reduce((s, q) => s.concat(Math.round((q[0] - o[0]) * 10), Math.round((q[1] - o[1]) * 10)), []);
-    return { o, l: l.map((x) => [Math.round(x.h * 10), x.c, ...x.polys.map(dm)]) };
+    const out = { o, l: l.map((x) => [Math.round(x.h * 10), x.c, ...x.polys.map(dm)]) }, y = art() ? art().yards(C, k) : [];
+    if (y.length) out.y = y;                                    // the houses in its courtyard
+    return out;
   }
   // the colour the building wears on the city's map: its nearest piece's (mundo/core.js pieceColour)
   function colourer(K) {
@@ -256,7 +261,31 @@
       if (s && s === q.street) d -= 1e4;                                   // the street goes on
       return d - Math.min(4, same[s] || 0) * 60 + (s ? 0 : 250) + Math.max(0, q.n - b) * 25;   // a long street, a name, real houses enough
     };
-    return free.map((x) => [cost(x), x[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[1]);
+    const l = free.map((x) => [cost(x), x[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[1]), alone = new Set(l.filter((k) => lonely(C, k)));
+    return alone.size ? [...l.filter((k) => !alone.has(k)), ...alone] : l;   // for everybody: on Inicio such a block floats in the middle of nothing
+  }
+  // nearly nothing is built round the block k, as far as Inicio shows: under LONE of the ground within ROUND metres of it is under a roof
+  const ROUND = 60, LONE = 0.05, solitude = new WeakMap();   // city -> { block: is it }
+  function lonely(C, k) {
+    let known = solitude.get(C);
+    if (!known) { known = { m: C.B.map((b) => (b && b.p && b.p.length > 2 ? [midOf(b.p), Math.abs(areaOf(b.p))] : null)), is: {} }; solitude.set(C, known); }
+    if (known.is[k] === undefined) {
+      const K = C.K[k], at = centre(K), own = new Set(K.b), r = Math.hypot(K.x1 - K.x0, K.y1 - K.y0) / 2, far = r + ROUND;
+      const built = known.m.reduce((n, q, i) => (q && !own.has(i) && dist(q[0], at) < far ? n + q[1] : n), 0);
+      known.is[k] = built < LONE * Math.PI * (far * far - r * r);
+    }
+    return known.is[k];
+  }
+  // the blocks l of C with those that look like a block first: houses round a yard, neither a strip nor a field with a house at each end
+  function handsome(C, l) {
+    const good = (k) => {
+      const ps = C.K[k].b.map((i) => C.B[i]).filter((b) => b && b.p && b.p.length > 2).map((b) => b.p), pts = ps.flat();
+      if (pts.length < 3) return false;
+      const h = hull(pts), a = Math.abs(areaOf(h)), long = Math.max(...h.map((p) => Math.max(...h.map((q) => dist(p, q)))));
+      return long < 190 && a > 0 && long * long / a < 3.4 && ps.reduce((n, p) => n + Math.abs(areaOf(p)), 0) / a > 0.34;
+    };
+    const ok = new Set(l.filter(good));
+    return [...l.filter((k) => ok.has(k)), ...l.filter((k) => !ok.has(k))];
   }
   const cleanStreet = (s) => { const t = String(s || '').replace(/\s*\(.*\)$/, '').trim(); return NO_STREET.test(t) ? '' : t; };
 
@@ -279,8 +308,73 @@
   }
   // two blocks in a row never bear the same name (1.9.0 L5 I1): with the last one on `was`, the next of this one's streets
   function nameOf(d, k, was) {
-    const s = d.names[k] || '';
+    const s = d.names[k] || streetsOf(d.C, d.G, k)[0] || '';   // (a town has no list of names: the nearest street of its own ground)
     return (s && s === was && streetsOf(d.C, d.G, k).find((x) => x !== was)) || s;
+  }
+
+  // ---------------- blocks that go to another city (move.js, and the first visit to the city) ----------------
+  // a place in the city `id` (d: its file) for each block of `list` (records: n, was), each beside the one before. NOTHING IS WRITTEN
+  // -> [{ b, s, a, g: its shapes }] in the same order, or null: not all of them fit. A block that stood there before gets its old place back when
+  // it is free. q: { taken: Set, there: the finished blocks that stand there already, from: [block] the first one starts near, who }
+  function seats(list, id, d, q) {
+    const out = [], done = [], taken = new Set([...q.taken, ...q.there.map((e) => e.b)]), keep = new Set(q.keep || []);
+    let last = q.by || q.there[q.there.length - 1];              // q.by: the block in work that is there already: the others near it
+    // q.lead: the last of the list is the main building. It chooses first, so it stands in the same place whoever comes with it, and the others near it
+    for (const e of q.lead ? [list[list.length - 1], ...list.slice(0, -1)] : list) {
+      const l0 = handsome(d.C, candidates(d.C, { taken, names: d.names, street: last ? last.s : '', from: last ? [last.b] : q.from || [], who: q.who, n: e.n, mine: q.there.length + done.length })), l = [...l0.filter((b) => !keep.has(b)), ...l0.filter((b) => keep.has(b))];
+      const was = e.was && e.was[0] === id ? l.indexOf(e.was[1]) : -1;
+      if (was > 0) l.unshift(...l.splice(was, 1));
+      let g = null;
+      const at = l.findIndex((b) => { g = shapes(d.C, b, e.n); return !!g; });
+      if (at < 0) return null;
+      const x = { b: l[at], s: nameOf(d, l[at], last ? last.s : '') || cleanStreet((d.C.K[l[at]].names || [])[0]) };
+      done.push(x);
+      out[list.indexOf(e)] = { ...x, a: l.slice(at + 1, at + 6), g };
+      taken.add(x.b);
+      last = q.lead ? done[0] : x;
+    }
+    for (const x of out) x.a = x.a.filter((b) => !out.some((y) => y.b === b));   // if somebody has it already it never goes where another of these stands
+    return out;
+  }
+  // the finished block e to the place x of the city `id`: its number, its houses and all that is on them stay; the server and the map hear of it.
+  // s.gone = the places left, so that every phone with this save clears them from its own map. e.ls: lost in a battle: it is on no map
+  function goes(s, e, id, x) {
+    if (!HOME.test(e.c)) {
+      e.was = [e.c, e.b];
+      s.gone = [...(s.gone || []), e.was].filter((q) => q[0] !== id || q[1] !== x.b).slice(-120);
+    }
+    Object.assign(e, { c: id, b: x.b, s: x.s, z: e.ls ? 2 : 0, a: x.a, mv: 1 });
+    for (const k of ['y', 'o', 'at']) delete e[k];
+    if (s.lw) delete s.lw[e.i];                               // its houses without windows are others (life.js)
+  }
+  // a square repaired in the city `from`, where no block of theirs is left, is repaired in `id` too: square-page.js finds which one it is
+  function squareGoes(s, from, id) {
+    const q = (s.sq || {})[from];
+    if (!q || !q.n || from === id || HOME.test(from) || s.L.some((e) => e.c === from) || ((s.sq[id] || {}).n > 0)) return;
+    s.sq[id] = { n: q.n, d: q.d || 0 };
+    delete s.sq[from];
+  }
+  // the block in work, with houses up, stands in the city `id` already: it stays as it is, and only the others can come
+  const stays = (s, id) => s.k > 0 && s.b >= 0 && s.c === id;
+  // what going() found is done: the finished blocks p.list to p.seats, the one in work (p.cur) to the last seat; the next levels build there
+  function moved1(s, p) {
+    const left = new Set(p.list.map((e) => e.c)), used = new Set(p.seats.map((x) => x.b));
+    p.list.forEach((e, i) => goes(s, e, p.id, p.seats[i]));
+    if (p.cur) {
+      const x = p.seats[p.list.length];
+      if (HOME.test(s.c)) delete s.was; else s.was = [s.c, s.b];
+      Object.assign(s, { c: p.id, b: x.b, s: x.s, a: x.a });
+    } else if (stays(s, p.id)) { if (s.a) s.a = s.a.filter((b) => !used.has(b)); } else { Object.assign(s, { c: p.id, b: -1, s: '' }); delete s.a; delete s.was; }
+    s.h = ''; s.m = 2;                                          // 2: chosen by hand: a visit to another city does not take the next block there
+    delete s.full; delete s.f0;
+    for (const c of left) squareGoes(s, c, p.id);
+  }
+  // what goes: the main building (the block in work with houses up, else the last finished one); with `all`, their other finished blocks too, wherever
+  // they are. A finished block of the player's private street never leaves it: only the next levels build in the other city
+  function goers(s, id, all) {
+    const cur = s.k > 0 && s.b >= 0, main = cur ? null : s.L[s.L.length - 1] || null, at = cur ? s.c : (main || s).c, open = (e) => e.c !== id && !HOME.test(e.c);
+    const rest = s.L.filter((e) => e !== main && open(e));
+    return { id, at, cur: cur && s.c !== id, main: main && open(main) ? main : null, rest: rest.length, list: [...(all ? rest : []), ...(main && open(main) ? [main] : [])] };
   }
 
   // ================ painting: the block in the map's slant, on one canvas ================
@@ -311,12 +405,14 @@
     const s = Math.min((w - pad * 2) / Math.max(1, x1 - x0), (h - pad * 2) / Math.max(1, y1 - y0));
     const ox = w / 2 - (x0 + x1) / 2 * s, oy = h - pad - 1 - y1 * s, at = (q) => [q[0] * s + ox, q[1] * s + oy];
     for (const b of bs) { b.up *= s; b.polys = b.polys.map((p) => p.map(at)); b.m = midOf(b.polys[0]); }
-    return { bs, s, w, h, g, ground: hull(all.map(at)) };
+    let c = null, y = null;                                     // court: made when it is asked for (g.y may come later, with the city's file)
+    return { bs, all: bs, s, w, h, g, ground: hull(all.map(at)), get court() { if (art() && (!c || y !== g.y)) { y = g.y; c = art().plan(this.all === bs ? { bs, s } : { bs: this.all, s }, g, (a, b) => at(iso(null, a, b))); } return c; } };
   }
   function trace(g, p, dy) { g.beginPath(); p.forEach((q, i) => { if (i) g.lineTo(q[0], q[1] - dy); else g.moveTo(q[0], q[1] - dy); }); g.closePath(); }
   function slab(g, v) {
     g.lineJoin = 'round';
-    for (const [dy, wide, col] of [[-5, 13, 'rgba(74,44,23,.16)'], [-3, 11, '#b39b74'], [0, 11, '#eadfc6'], [0, 7, '#f6eedb']]) {
+    const edge = [[-3, 11, '#b39b74'], [0, 11, '#eadfc6'], [0, 7, '#f6eedb']];
+    for (const [dy, wide, col] of art() ? edge : [[-5, 13, 'rgba(74,44,23,.16)'], ...edge]) {   // (block-art.js ground() throws the one shadow)
       g.strokeStyle = g.fillStyle = col; g.lineWidth = wide;
       trace(g, v.ground, dy); g.stroke(); g.fill();
     }
@@ -372,33 +468,87 @@
     return l;
   }
   const SHINE = new Map();   // lights() below, by the names facades.js gives them
-  function dressed(g, b, v, lit, id) {
-    const F = root.TzFacades, hue = b.col, o = { id, hue, hm: b.up / (v.s * TALL), lit: SHINE.get(lit) || 'none' }, iso = [TC * v.s, TS * TF * v.s, -TS * v.s, TC * TF * v.s];
+  // (1.9.0 L10 I2) a generator, and so is all that paints a block: a piece from one `yield` to the next. Whoever has time takes them all (done), whoever has not
+  // gives them to the queue (work.js, block-work.js): nobody paints a wall in another way
+  const seen = (p) => { const l = []; walls(p, (a, z) => l.push([a, z])); return l; };
+  function done(steps) { while (!steps.next().done); }
+  function* dressed(g, b, v, lit, id, x) {
+    const F = root.TzFacades, hue = b.col, o = { id, hue, hm: b.up / (v.s * TALL), lit: SHINE.get(lit) || 'none' }, iso = [TC * v.s, TS * TF * v.s, -TS * v.s, TC * TF * v.s], A = x ? art() : null, tone = F.tint(id, hue);
     for (const p of deep(b.polys)) {
-      walls(p, (a, z) => F.wall(g, a, z, b.up, { ...o, m: Math.hypot(z[0] - a[0], (z[1] - a[1]) / TF) / v.s, sun: (z[1] - a[1]) * (z[0] - a[0]) > 0 }));
-      F.roof(g, p, b.up, { id, hue, iso });
+      if (!A) {
+        for (const [a, z] of seen(p)) { F.wall(g, a, z, b.up, { ...o, m: Math.hypot(z[0] - a[0], (z[1] - a[1]) / TF) / v.s, sun: (z[1] - a[1]) * (z[0] - a[0]) > 0 }); yield; }
+        F.roof(g, p, b.up, { id, hue, iso });
+        yield;
+        continue;
+      }
+      const own = !!(x.e && x.e.r && x.e.r[x.i]), row = v.g && v.g.l[x.i], fm = row && v.all ? A.form(v.g, x.i, id) : null, part = fm ? (fm.parts.find((q) => q.of === b.polys.indexOf(p)) || {}).x : null;
+      const crown = !own && part && part.kind !== 'flat' ? part : null, night = o.lit === 'bright' || o.lit === 'dim' || o.lit === 'few', cover = A.cover(id, hue, x.i);
+      const at = v.all ? v.all.indexOf(v.bs[x.i]) : -1, up = x.up === undefined ? 0 : x.up;   // up = houses that stand; alone (a house near): nothing hides it
+      for (const [a, z] of seen(p)) {
+        if (at >= 0 && up && A.hidden(v, at, a, z, b.up, up)) continue;
+        const m = Math.hypot(z[0] - a[0], (z[1] - a[1]) / TF) / v.s, sun = (z[1] - a[1]) * (z[0] - a[0]) > 0, grid = A.grid(id, m, o.hm);
+        const how = { ...o, m, sun, grid };
+        for (const f of F.makes(g, a, z, b.up, how)) { f(); yield; }   // its pictures, one a piece: the first time it is they that take long
+        F.wall(g, a, z, b.up, how);
+        yield;
+        A.trim(g, a, z, b, v, { tone, light: mix(tone, '#ffffff', 0.62), shade: mix(tone, '#8d7486', 0.42), sun, fl: grid[1], fh: b.up / grid[1] });
+        if (fm && fm.bay && !(x.e && x.e.ro && x.e.ro[x.i])) A.stand(g, a, z, b, v, { grid, m, sun, kind: fm.bay, night, tone, col: A.WOOD[fm.seed % A.WOOD.length], seed: fm.seed });
+        yield;
+      }
+      const steep = crown && crown.kind !== 'attic', shade = () => { if (at >= 0 && row) A.top(g, p, b, v, at, { up: up || 1e9 }); };
+      if (steep) { trace(g, p, b.up); g.fillStyle = cover; g.fill(); } else { F.roof(g, p, b.up, { id, hue, iso, col: cover }); shade(); }
+      yield;
+      const first = p === b.polys[0] && !own && v.all && v.all[x.i];
+      if (first) { A.furnish(g, b, v, x.i, id, false); yield; }
+      if (crown) A.crown(g, v, b, x.i, { x: crown, col: cover, wall: tone, night, seed: fm.seed });
+      yield;
+      if (steep) shade();
+      if (fm && fm.tower && p === b.polys[0] && !own) A.turret(g, v, x.i, b, fm.tower, tone, night ? 1 : 0);
     }
+    if (A && v.all && v.all[x.i] && !(x.e && x.e.r && x.e.r[x.i])) A.furnish(g, b, v, x.i, id, true);
   }
   // a block built by two (street-two.js): e.who says who raised each house, 'a' or 'b'; the house has their colour
   const TWO = { a: '#ffb938', b: '#4c8fe6' };
-  function house(g, b0, v, lit, x) {
+  function house(g, b0, v, lit, x) { done(houseBy(g, b0, v, lit, x)); }
+  // a light phone paints no façade: its houses still have the two colours of the one they wear, [wall, roof]. null: the plain colour of a piece
+  function tones(x, col) {
+    const F = root.TzFacades;
+    if (!x || !art() || !F || !F.pale || !F.pale() || (x.e && x.e.who !== undefined)) return null;
+    const id = F.of(x.e || state(), x.i);
+    return id ? [F.tint(id, col), art().cover(id, col, x.i)] : null;
+  }
+  function* houseBy(g, b0, v, lit, x) {
     const by = x && x.e && x.e.who !== undefined ? TWO[x.e.who[x.i]] : '', b = by ? { ...b0, col: by } : b0;
     for (const p of b.polys) {
       g.fillStyle = 'rgba(74,44,23,.2)';
       g.save(); g.translate(Math.min(5, b.up * 0.18), Math.min(3, b.up * 0.1)); trace(g, p, 0); g.fill(); g.restore();
     }
     const id = faceOf(x);
-    if (id) { dressed(g, b, v, lit, id); return; }
+    if (id) { yield* dressed(g, b, v, lit, id, x); return; }
+    const [wall, roof] = tones(x, b.col) || [b.col, mix(b.col, '#ffffff', 0.3)];
     for (const p of deep(b.polys)) {
       walls(p, (a, z) => {
         const sun = (z[1] - a[1]) * (z[0] - a[0]) > 0;   // the light comes from above left
-        g.fillStyle = dark(b.col, sun ? 0.88 : 0.66);
+        g.fillStyle = dark(wall, sun ? 0.88 : 0.66);
         g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(z[0], z[1]); g.lineTo(z[0], z[1] - b.up); g.lineTo(a[0], a[1] - b.up); g.closePath(); g.fill();
         panes(g, a, z, b, v, lit);
       });
       trace(g, p, b.up);
-      g.fillStyle = mix(b.col, '#ffffff', 0.3); g.fill();
-      g.lineJoin = 'round'; g.lineWidth = 1; g.strokeStyle = mix(b.col, '#ffffff', 0.55); g.stroke();
+      g.fillStyle = roof; g.fill();
+      g.lineJoin = 'round'; g.lineWidth = 1; g.strokeStyle = mix(roof, '#ffffff', 0.36); g.stroke();
+    }
+  }
+  // where a house will be: its walls and its roof in the colour of its façade, for the moment in which it is not painted yet
+  function unpainted(g, v, i, e) {
+    const b = v.bs[i], F = root.TzFacades, id = faceOf({ i, e }), two = id ? null : tones({ i, e }, b.col), tone = id ? F.tint(id, b.col) : (two || [b.col])[0];
+    for (const p of deep(b.polys)) {
+      for (const [a, z] of seen(p)) {
+        g.fillStyle = (z[1] - a[1]) * (z[0] - a[0]) > 0 ? tone : dark(tone, 0.72);
+        g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(z[0], z[1]); g.lineTo(z[0], z[1] - b.up); g.lineTo(a[0], a[1] - b.up); g.closePath(); g.fill();
+      }
+      trace(g, p, b.up);
+      g.fillStyle = id && art() ? art().cover(id, b.col, i) : (two || [0, mix(tone, '#ffffff', 0.3)])[1];
+      g.fill();
     }
   }
   const dim = (b, n) => crc(b.col + n) % 5 === 0;
@@ -419,6 +569,12 @@
     if (!root.TzRooms || !o.whole || !o.e || !o.e.ro || !o.e.ro[i] || o.e.who !== undefined || o.e.out) return;
     g.save(); try { root.TzRooms.outside(g, v, i, o.e, o.hour, faceOf({ i, e: o.e })); } catch (e) { oops('paint rooms', e); } g.restore();
   }
+  // what stands in the courtyard after the house i (block-art.js); -1: what comes before every house, -2: its ground
+  function court(g, v, i, o) {
+    const A = art();
+    if (!A || !v.all) return;
+    g.save(); try { if (i === -2) { A.garden(g, v, o.whole ? o.up : 0); A.ground(g, v, o.up); } else A.court(g, v, i, o.up, o.hour !== undefined && (o.hour >= 19 || o.hour < 7)); } catch (e) { oops('paint court', e); } g.restore();
+  }
   // what the player has put on the roof (roofs.js), painted with its house: the houses that stand before it cover it
   function roof(g, v, i, o) {
     if (!root.TzRoofs || !o.e || !o.e.r || !o.e.r[i] || !v.bs[i].polys.length) return;
@@ -426,18 +582,32 @@
   }
   // the player's flag on the highest roof of a finished block, in the free corner when something is up there
   function flag(g, v, e) {
-    const b = v.bs.reduce((m, x) => (x.m[1] - x.up < m.m[1] - m.up ? x : m), v.bs[0]), at = root.TzRoofs && e && e.r ? root.TzRoofs.free(v, v.bs.indexOf(b), e) : null, x = at ? at[0] : b.m[0], y = at ? at[1] : b.m[1] - b.up;
-    g.lineWidth = 1.6; g.lineCap = 'round'; g.strokeStyle = '#6b4526';
+    const b = v.bs.reduce((m, x) => (x.m[1] - x.up < m.m[1] - m.up ? x : m), v.bs[0]), n = v.bs.indexOf(b), at = root.TzRoofs && e && e.r ? root.TzRoofs.free(v, n, e) : null, A = art(), x = at ? at[0] : b.m[0], y = at ? at[1] : b.m[1] - b.up - (A && !(e && e.r && e.r[n]) ? A.over(v, n, faceOf({ i: n, e })) : 0);
+    g.lineWidth = A ? 0.62 : 1.6; g.lineCap = 'round'; g.strokeStyle = '#6b4526';
     g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 13); g.stroke();
+    if (A) { g.fillStyle = '#f2c14a'; g.beginPath(); g.arc(x, y - 13.3, 0.75, 0, 7); g.fill(); }
     g.fillStyle = '#f2a93b'; g.beginPath(); g.moveTo(x + 0.6, y - 13); g.lineTo(x + 11, y - 9.6); g.lineTo(x + 0.6, y - 6.2); g.closePath(); g.fill();
     g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.moveTo(x + 0.6, y - 13); g.lineTo(x + 11, y - 9.6); g.lineTo(x + 0.6, y - 10.4); g.closePath(); g.fill();
+  }
+  function* houses(g, v, o) {
+    for (const [i, b] of v.bs.entries()) {
+      if (i >= o.up) return;
+      if (!b) continue;
+      if (i === 0) court(g, v, -1, o);
+      yield* houseBy(g, b, v, lights(o.hour, o.whole, RULES.merry && RULES.merry(o)), { i, e: o.e, up: o.up });
+      rooms(g, v, i, o);
+      yield;
+      roof(g, v, i, o);
+      if (b.polys.length) court(g, v, i, o);                  // (a painter that goes house by house sends the others empty)
+      yield 'house';
+    }
   }
   // everything painted on the block, from the ground up. One line each: a new thing takes its place here with add(id, { paint })
   // and never paints inside another's
   const LAYERS = [
-    ['slab', slab],
+    ['slab', (g, v, o) => { slab(g, v); court(g, v, -2, o); }],
     ['plots', (g, v, o) => v.bs.forEach((b, i) => { if (i >= o.up) plot(g, b); })],
-    ['houses', (g, v, o) => v.bs.forEach((b, i) => { if (i < o.up) { house(g, b, v, lights(o.hour, o.whole, RULES.merry && RULES.merry(o)), { i, e: o.e }); rooms(g, v, i, o); roof(g, v, i, o); } })],
+    ['houses', Object.assign((g, v, o) => done(houses(g, v, o)), { steps: houses })],
     ['shops', null],        // the shops on the ground floor
     ['local', null],        // the shut door of the second story, and what it becomes (story-shop.js)
     ['neighbours', null],   // the people at the windows
@@ -451,11 +621,21 @@
   // the block with its first `up` buildings standing; whole = finished: every house with its lights, and the flag
   // how (street-picture.js, a picture that somebody keeps): 'plain' = without today's fiesta; 'still' = without its clock, which would stop;
   // or { plain, still, k: how many px of the screen one unit of v is, years: the memories say their year (the street page) }
-  function paint(g, v, up, whole, e, hour, how) {
+  // The bare painter, with no light and no street. A picture of the game asks TzStreet.picture or TzStreet.pose (street-picture.js), which call it; by itself
+  // only: a page's own scene that sets the light round it (TzScene.over: street-shops.js, site.js, street-city.js, flight.js, street-two.js, film.js) and
+  // what runs without street-picture.js: mundo/owed-worker.js, tools/web_city/calle.js and ayuda.js (written by tools/web_city.py)
+  function paint(g, v, up, whole, e, hour, how) { done(steps(g, v, up, whole, e, hour, how)); }
+  // the same, a piece at a time: `yield 'house'` = one more house is whole. how.not: layers that are left out
+  function* steps(g, v, up, whole, e, hour, how) {
     const o = { up, whole: !!whole, e: e || null, hour, plain: how === 'plain' || (how && how.plain) || false, still: how === 'still' || !!(how && how.still), k: (how && how.k) || 1, years: !!(how && how.years) };
     const guest = !!e && (e.who !== undefined || !!e.out);   // a block of two or another player's: my memories of the fiestas are not on it
     o.guest = guest;                                            // (its lights of the season are, all the same)
-    for (const l of LAYERS) if (l[1] && !(guest && l[0] === 'neighbours')) l[1](g, v, o);
+    const not = (how && how.not) || [];
+    for (const [id, fn] of LAYERS) {
+      if (!fn || not.includes(id) || (guest && id === 'neighbours')) continue;
+      if (fn.steps) yield* fn.steps(g, v, o); else fn(g, v, o);
+      yield id;
+    }
   }
   // one new thing at a time on a result, the first of these that has something; the others wait for the next result
   // the fiesta before the shops: it ends with the day, their question waits for as long as it has to
@@ -471,7 +651,7 @@
     return s.b >= 0 && (s.s || home) && s.k > 0 && n > 0 ? { street: home ? '' : s.s, left: n, of: s.n } : null;
   }
 
-  const RULES = { LAYERS, TURNS, turn, midOf, lights, left, need, countryOf, cityFor, nextCity, fresh, win, extra, close, shapes, candidates, cleanStreet, streetsOf, nameOf, view, paint, HOME, near, nearestCity, AT, CITIES, TWO, NEED, NEED_MAX, WELCOME, SHARE, KEEP, areaOf, house, walls, deep, hull };
+  const RULES = { seats, goers, moved1, resettle, LAYERS, TURNS, turn, midOf, lights, left, need, countryOf, cityFor, nextCity, fresh, win, extra, close, shapes, candidates, lonely, cleanStreet, streetsOf, nameOf, view, paint, steps, unpainted, faceOf, HOME, near, nearestCity, AT, CITIES, TWO, NEED, NEED_MAX, WELCOME, SHARE, KEEP, areaOf, house, walls, deep, hull };
   if (typeof module !== 'undefined' && module.exports) { module.exports = RULES; return; }
 
   // ================ the page ================
@@ -552,10 +732,13 @@
   }
 
   // ---------------- what others add (LAYERS, TURNS) ----------------
+  let homeBox = null;                                             // Inicio's card, once it has been on view
+  const atHome = () => { const T = root.Teselo, D = root.TzDay; return !!T && T.screen === 'menu' && !(D && D.up()); };
   const parts = { block: { news: (r) => (r.whole ? owned : null) } };
   function add(id, part) {
     parts[id] = part;
     const l = LAYERS.find((x) => x[0] === id);
+    if (homeBox && part.visit) setTimeout(() => { if (homeBox.isConnected && on() && atHome()) part.visit(homeBox); }, 0);   // 1.9.0 L10 I1: it comes with the late file, and Inicio is already on view
     if (l && part.paint) l[1] = (g, v, o) => { g.save(); try { part.paint(g, v, o); } catch (e) { oops('paint ' + id, e); } g.restore(); };
   }
   // one of them failing never stops the block or the others
@@ -572,7 +755,16 @@
   const take = (name, id) => () => { const D = root[name] || {}, v = D[id]; if (name === 'CITY_STREETS') { delete root[name]; return v || {}; } delete D[id]; return v; };
   // a town of the server: the copy the city keeps on this phone (mundo/towns.js), else the server's
   function town(id) {
-    return kept(id).then((d) => (d && d.K ? d : B().call('GET', '/v1/city/data/' + id, {})));
+    return kept(id).then((d) => (d && d.K ? d : B().call('GET', '/v1/city/data/' + id, { v: 3 }).then((x) => { if (x && x.K && x.B) { keepTown(id, JSON.stringify(x)); } return x; })));
+  }
+  // a town their street stands in opens without a connection the next time (the copy that mundo/towns.js reads and renews)
+  function keepTown(id, txt) {
+    if (txt.length > 6e6) return;
+    root.TzEnds.store('teselo_towns', 1, (b) => { b.createObjectStore('c'); }, 'store_town').then((b) => {
+      const t = b.transaction('c', 'readwrite');
+      t.oncomplete = t.onerror = t.onabort = () => b.close();
+      t.objectStore('c').put(txt, id);
+    }).catch(() => null);                  // no room for it: asked for again
   }
   function kept(id) {
     const W = root.TzEnds;
@@ -584,6 +776,14 @@
   }
   // the player's own area: this phone's copy or nothing. The server is never asked for it by this road
   const homeData = (id) => kept(id).then((d) => { if (!d || !d.K) { throw new Error('no home map'); } return { C: root.TzHouses ? root.TzHouses.add(d) : d, names: (homes().a[id] || {}).n || {}, G: d.G || null }; });
+  // a block kept before its courtyard was: it gets it now, the same object that a page may be showing
+  function mend(id, C) {
+    const A = art(), x = shapesKept(), l = [x.cur, x.last, ...(x.row || []).map((r) => { const k = r.k.split(' '); return { c: k[0], b: Number(k[1]), g: r.g }; })];
+    if (!A) return;
+    let any = false;
+    for (const q of l) if (q && q.g && q.c === id && !q.g.y && C.K[q.b]) { const y = A.yards(C, q.b); if (y.length) { q.g.y = y; any = true; } }
+    if (any) write(GEO, geo);
+  }
   function cityData(id) {
     if (HOME.test(id)) return homeData(id);
     if (loads[id]) return loads[id];
@@ -591,8 +791,10 @@
     // the houses round a courtyard come with the city's ground (mundo/houses.js), in the page's surroundings as in the city; no file: without them
     const more = root.TzHouses && (!B() || !B().cfg || B().cfg('city.map.more', true) !== false), ground = more && !TOWN.test(id) ? script(BASE + 'city/' + id + '.g.js', take('CITY_GROUND', id)).catch(() => null) : null;
     const names = TOWN.test(id) ? Promise.resolve({}) : script(BASE + 'streets.js', take('CITY_STREETS', id)).catch(() => ({}));
-    loads[id] = Promise.all([data, names, ground]).then((x) => {
-      if (root.TzHouses) root.TzHouses.add(x[0], more && x[0].h ? x[0] : x[2]);   // h: a town's missing houses, kept with its copy (mundo/towns.js more)
+    loads[id] = Promise.all([data, names, ground]).then(async (x) => {
+      const H = root.TzHouses, more1 = H && [x[0], more && x[0].h ? x[0] : x[2]];
+      if (H && !(H.addTurns && root.TzWork && await root.TzWork.run('houses:' + id, () => H.addTurns(...more1), { first: true }))) H.add(...more1);   // h: a town's missing houses, kept with its copy (mundo/towns.js more)
+      mend(id, x[0]);
       const S = {};
       for (const i of Object.keys(x[1])) { const s = cleanStreet(x[1][i]); if (s) S[i] = s; }
       return { C: x[0], names: S, G: (x[0] && x[0].G) || x[2] };   // G: the real streets, parks and squares round a block (street-scene.js)
@@ -605,7 +807,7 @@
   function board(id, most) {
     if (HOME.test(id)) { const a = homes().a[id] || {}; return Promise.resolve({ taken: new Set(), from: a.b >= 0 ? [a.b] : [] }); }   // nobody else builds there, and nobody is told
     const sv = read('tz_city2') || {}, W = ((sv.world || {}).maps || {})[id] || {}, own = (sv.own || {})[id] || {}, home = ((sv.meta || {}).hm || {})[id];
-    const mine = Object.keys(own).filter((i) => own[i] && own[i].on).map(Number), ask = B() && B().call ? B().call('GET', '/v1/city/map', { city: id }) : Promise.reject(new Error('offline'));
+    const mine = Object.keys(own).filter((i) => own[i] && own[i].on).map(Number), ask = B() && B().call ? B().call('GET', '/v1/city/map', { city: id, v: 3 }) : Promise.reject(new Error('offline'));
     return Promise.race([ask, after(most || 3000).then(() => null)]).catch(() => null).then((j) => {
       const owners = (j && j.owners) || W.owners || {}, held = Object.keys(owners).map(Number);
       return { taken: new Set([...held, ...mine]), from: home !== undefined && mine.includes(home) ? [home] : mine };
@@ -634,7 +836,7 @@
     const s = state();
     return Promise.all([cityData(id), board(id)]).then(([d, b]) => {
       if (s.b >= 0 && s.c === id) return d;
-      const q = query(s, id, d, b), l = candidates(d.C, q), start = HOME.test(id) ? b.from[0] : came(s, id, l, d);
+      const q = query(s, id, d, b), all = candidates(d.C, q), l = TOWN.test(id) || s.m === 2 ? handsome(d.C, all) : all, start = HOME.test(id) ? b.from[0] : came(s, id, l, d);
       if (start >= 0 && l.includes(start)) l.unshift(...l.splice(l.indexOf(start), 1));   // the block the player pointed at is the first
       if (l.length) { place(s, id, l[0], d); s.a = l.slice(1, 6); return d; }
       if (HOME.test(id)) { homeFull(id); return site(home0(), tried); }   // every block there is built: on in the public city
@@ -688,7 +890,9 @@
     const f = s.f0;
     if (!Array.isArray(f) || f[0] !== id) return -1;
     delete s.f0;
-    return l.includes(f[1]) ? f[1] : l.find((k) => d.names[k] && d.names[k] === d.names[f[1]]) ?? -1;
+    if (l.includes(f[1])) return f[1];
+    const k = l.find((x) => d.names[x] && d.names[x] === d.names[f[1]]);
+    return k === undefined ? -1 : k;
   }
   function homeFull(id) { const h = homes(); if (h.now === id) h.now = ''; if (h.a[id]) h.a[id].full = 1; write(HKEY, h); }
   let busy = null;
@@ -792,23 +996,41 @@
   function send() {
     const s = state(), e = s.L.find((x) => x.z === 0 && !HOME.test(x.c));   // on purpose: home blocks never leave the phone
     if (!e || sending || !B().call || !B().me || !B().me() || Date.now() - sentAt < 5000) return;
+    const { c, b } = e;
     sending = true; sentAt = Date.now();
-    B().call('POST', '/v1/city/street', { n: e.i, lvl: e.l, city: e.c, block: e.b, alt: e.a || [], name: e.s, ...(e.hx ? { x: e.hx } : null) }).then((j) => {
+    B().call('POST', '/v1/city/street', { v: 3, n: e.i, lvl: e.l, city: e.c, block: e.b, alt: e.a || [], name: e.s, ...(e.hx ? { x: e.hx } : null), ...(e.mv ? { move: 1 } : null) }).then((j) => {
       sending = false;
+      if (e.c !== c || e.b !== b) { sentAt = 0; send(); return; }   // it went to another city while its answer was on the way
       answer(e, j || {});
       if (e.z) { sentAt = 0; send(); }
     }, () => { sending = false; });   // no connection: asked again with the next win or visit to Inicio
   }
   function answer(e, j) {
     if (j.wait) { sentAt = Date.now() + Math.min(3600, Number(j.wait) || 60) * 1000; return; }   // sooner than the server believes, or the day's most: asked again then
+    if (!j.ok && j.lost) e.ls = 1;         // somebody had won it in the city it left: it stays in their street and is on no map
+    else if (!j.ok && e.mv && e.mv < 3) { seatAgain(e); return; }
     e.z = j.ok ? 1 : 2;                    // 2: refused for good (nothing free there): it stays on this phone
     delete e.a;
-    if (j.ok && j.block !== e.b && j.block >= 0) { e.o = e.b; e.b = j.block; moved(e); }
+    if (j.ok && j.block !== e.b && j.block >= 0) { e.o = e.b; e.b = j.block; moved(e, j.kept); }
+    if (j.ok) delete e.mv;
     save();
+  }
+  // a block that went to another city while there was no connection: somebody has all the places it asked for. Others there, twice
+  function seatAgain(e) {
+    const id = e.c;
+    e.mv++;
+    Promise.all([cityData(id), board(id)]).then(([d, b]) => {
+      const s = state(), x = e.c === id ? seats([e], id, d, { taken: b.taken, there: s.L.filter((y) => y.c === id && y !== e), who: whoAmI() }) : null;
+      if (!x) { if (e.c === id) { e.z = 2; save(); } return; }
+      e.o = e.b;
+      Object.assign(e, { b: x[0].b, s: x[0].s, a: x[0].a }); delete e.y;
+      hold(e, x[0].g); save(); repaint();
+      sentAt = 0; send();
+    }).catch((x) => oops('seat', x));
   }
   // somebody won the block first: the buildings stand on the next free one
   const nameBefore = (s, e) => { const p = s.L[s.L.indexOf(e) - 1]; return p && p.c === e.c ? p.s : ''; };   // the name of the block built before e there
-  function moved(e) {
+  function moved(e, kept) {
     const s = state(), was = e.s;
     delete e.y;
     cityData(e.c).then((d) => {
@@ -816,21 +1038,23 @@
       if (s.L[s.L.length - 1] === e) { shapesKept().last = { c: e.c, b: e.b, s: e.s, g: shapes(d.C, e.b, e.n) }; write(GEO, geo); }
       save();
       const say = root.Teselo && root.Teselo.shell && root.Teselo.shell.toast;
-      if (say && was && e.s && !e.ow) say(T('Otro jugador ganó antes la manzana de ' + was + '. La tuya está ahora en ' + e.s, 'Another player won the block on ' + was + ' first. Yours is now on ' + e.s, 'Outro jogador ganhou antes o quarteirão da ' + was + '. O seu agora fica na ' + e.s));
+      if (say && was && e.s && !e.ow && !kept) say(T('Otro jugador ganó antes la manzana de ' + was + '. La tuya está ahora en ' + e.s, 'Another player won the block on ' + was + ' first. Yours is now on ' + e.s, 'Outro jogador ganhou antes o quarteirão da ' + was + '. O seu agora fica na ' + e.s));
     }).catch((x) => oops('moved', x));
   }
 
   // ---------------- inside «Ciudad» (mundo/core.js setCity calls it before 'city:loaded') ----------------
   function deliver(M, id, s) {
     const mine = M.mine();
+    for (const [c, b] of s.gone || []) if (c === id && mine[b] && mine[b].st && !s.L.some((e) => e.c === c && e.b === b)) delete mine[b];   // it went to another city
     for (const e of s.L) {
-      if (e.c !== id || HOME.test(e.c)) continue;   // on purpose: a block at home is never put on the public map (its id is no city's either)
+      if (e.c !== id || HOME.test(e.c) || e.ls) continue;   // on purpose: a block at home is never put on the public map (its id is no city's either)
       if (e.o !== undefined && mine[e.o] && mine[e.o].st) { mine[e.o].on = 0; delete e.o; }
       const o = mine[e.b];
       if (o && o.st && e.z === 1) o.st = 1;
       if ((e.y && o) || !M.C.K[e.b] || !M.C.K[e.b].pc) continue;
       e.y = 1;                             // once: a block lost later stays lost
-      if (!o || !o.on) mine[e.b] = { on: 1, t: Date.now(), t0: e.t * 1000, l: 1, s: 1, st: e.z === 1 ? 1 : 2 };
+      if (!o || !o.on) mine[e.b] = { on: 1, t: Date.now(), t0: e.t * 1000, l: 1, s: 1, ...e.ob, st: e.z === 1 ? 1 : 2 };
+      delete e.ob;                         // its floors, from the city it left
     }
   }
   // the first visit: the player says which city is theirs, and the street built so far goes there with them
@@ -838,32 +1062,28 @@
     if (!resettle(s, id, M.C, M.sv.pid, (M.sv.own || {})[s.c] || {})) return;
     geo = {};
     write(GEO, geo);
-    cityData(id).then((d) => { for (const e of s.L) if (e.c === id) e.s = nameOf(d, e.b, nameBefore(s, e)); save(); }).catch((x) => oops('names', x));
+    cityData(id).then((d) => { for (const e of s.L) if (e.c === id) e.s = nameOf(d, e.b, nameBefore(s, e)) || e.s; save(); }).catch((x) => oops('names', x));
     setTimeout(send, 0);
   }
-  // its core: every block of s's city gets a place in the city `id` (its data C) -> false: no room there, nothing more moves.
+  // its core: every block of s's city gets a place in the city `id` (its data C) -> false: not all of them fit there, and nothing has moved.
   // old = what the city's save has of the one left
   function resettle(s, id, C, who, old) {
-    const from = s.c, names = {};
-    for (const e of s.L) {
-      if (e.c !== from) continue;
-      if (old[e.b] && old[e.b].st) delete old[e.b];
-      const q = { taken: new Set(s.L.filter((x) => x.c === id).map((x) => x.b)), names, street: '', from: s.L.filter((x) => x.c === id).map((x) => x.b), who, n: e.n, mine: 0 };
-      const l = candidates(C, q);
-      if (!l.length) return false;
-      Object.assign(e, { c: id, b: l[0], s: '', z: 0, a: l.slice(1, 6) });   // what its houses wear and sell (f, fb, d) goes with them
-      delete e.y; delete e.o;
-    }
+    const l = s.L.filter((e) => e.c === s.c), p = seats(l, id, { C, names: {} }, { taken: new Set(), there: s.L.filter((e) => e.c === id && e.c !== s.c), who, lead: true });
+    if (!p) return false;
+    l.forEach((e, i) => { if (old[e.b] && old[e.b].st) { delete old[e.b]; } goes(s, e, id, p[i]); });   // what its houses wear and sell (f, fb, d) goes with them
     s.c = id; s.b = -1; s.m = 1;
     return true;
   }
+  let live = null;   // the city that is open, or was
   function city(M, id) {
     if (!on() || !M || !M.C || !M.mine) return;
     const s = state(), first = !!M.ftue && M.ftue.step === 'fly';
+    live = M;
     if (first && s.c && s.c !== id && !s.m && !HOME.test(s.c)) moveTo(M, id, s);
     deliver(M, id, s);
+    M.site = s.c === id && s.b >= 0 ? s.b : -1;   // where their next block rises: no battle is offered for it (mundo/first.js)
     const here = Object.values(M.mine()).some((o) => o && o.on && !o.st);
-    if (!homeNow() && !HOME.test(s.c) && id !== s.c && (here || (first && !s.L.length))) { s.h = id; if (!s.k) s.b = -1; }   // the next block rises in the city they play now
+    if (!homeNow() && !HOME.test(s.c) && id !== s.c && s.m !== 2 && (here || (first && !s.L.length))) { s.h = id; if (!s.k) s.b = -1; }   // the next block rises in the city they play now
     save();
   }
 
@@ -911,15 +1131,57 @@
     root.TzEnds.anim(fly, 0, 'house_fly').then(() => a.canvas.remove());
     return fly;
   }
+  // 1.9.0 L10 I2: a block on the canvas c in the pauses (work.js 'win:' + part), its houses plain until it is whole -> a promise, or null when it is painted already.
+  // It is asked for with the screen it belongs to: on another one it is dropped. After 1.5 s it is painted in one go: the house that falls waits for it
+  // the block of a won level on its piece of street, at its own hour (street-picture.js); before that file is here, the block alone
+  const posing = () => (root.TzStreet && root.TzStreet.pose ? root.TzStreet : null);
+  function pose(g, v, up, whole, e) { if (posing()) posing().pose(g, v, up, whole, e); else paint(g, v, up, whole, e); }
+  function calmly(part, c, v, up, whole, e, bare) {
+    const W = root.TzWork, C = root.TzCity, name = 'win:' + part, at = root.Teselo && root.Teselo.screen;
+    const here = () => !root.Teselo || root.Teselo.screen === at, now = () => { c.g.clearRect(0, 0, v.w, v.h); pose(c.g, v, up, whole, e); }, Q = posing();
+    if (!W || (C && C.cfg && C.cfg('live.work.on', true) === false)) { now(); return null; }
+    if (bare && Q) Q.poseUnder(c.g, v, e, up); else if (bare) for (let i = 0; i < up && i < v.bs.length; i++) unpainted(c.g, v, i, e);
+    const t = bare ? canvas(v.w, v.h, c.c.className) : c;          // not seen yet: on its own canvas
+    const it = (Q ? Q.poseSteps : steps)(t.g, v, up, whole, e);
+    let late = false;                                              // the queue has it no more
+    const job = (Q ? Q.poseReady(v, e) : Promise.resolve()).then(() => !late && W.run(name, it, { first: true, alive: here }));
+    return root.TzEnds.wait(job, 1500, 'late', 'win_block').then((ok) => {
+      if (ok === 'late') {
+        late = true;
+        W.drop(name);
+        while (here() && !it.next().done);                         // only what is left of it
+      }
+      if (here() && (ok === true || ok === 'late')) {
+        if (t !== c) { c.c.replaceWith(t.c); c.c.width = c.c.height = 0; Object.assign(c, t); }   // its place is taken, not copied: a copy is a stop of its own
+      } else if (here()) now();
+    });
+  }
+  let stood = null;                                              // the block as it was before the win, when it is on its canvas: { c, g, k, w, h }
   // o (game/take.js): w, h another size; rise: it stands up from the ground; level: the house comes from under the board
   function drop(ui, g, k, whole, o) {
-    const { w, h, rise } = { w: 150, h: 92, ...o }, v = view(g, w, h), b = v.bs[k - 1], base = canvas(w, h, 'tz-st-c');
+    const { w, h } = { w: 150, h: 92, ...o }, v = view(g, w, h), had = stood && stood.g === g && stood.k === k - 1 && stood.w === w && stood.h === h ? stood : null, base = had ? had.c : canvas(w, h, 'tz-st-c');
+    stood = null;
     ui.pic.append(base.c);
-    if (!base.g || still() || !base.c.animate) { if (base.g) paint(base.g, v, k, whole, ui.e); ui.land(); return Promise.resolve(); }
-    paint(base.g, v, k - 1, false);
+    if (!base.g || still() || !base.c.animate) {
+      const p = base.g ? calmly('all', base, v, k, whole, ui.e, !had) : null;
+      if (p) return p.then(() => ui.land());
+      ui.land();
+      return Promise.resolve();
+    }
+    const p = had ? null : calmly('base', base, v, k - 1, false, null, true);
+    return p ? p.then(() => falls(ui, v, base, k, whole, o)) : falls(ui, v, base, k, whole, o);
+  }
+  function walled(w, h, v, i, e) {
+    const x = canvas(w, h, ''), Q = posing();
+    if (Q) Q.poseHouse(x.g, v, i, e, 60); else { x.g.translate(0, 60); house(x.g, v.bs[i], v, none, { i, e }); }
+    return x.c;
+  }
+  function falls(ui, v, base, k, whole, o) {
+    const { w, h } = v, rise = !!(o && o.rise), b = v.bs[k - 1];
     const s = canvas(w, h + 60, 'tz-st-c tz-st-fly'), glow = canvas(w, h, 'tz-st-c');
-    s.g.translate(0, 60); house(s.g, b, v, none, { i: k - 1, e: ui.e });
-    paint(glow.g, v, k, whole, ui.e);
+    s.g.translate(0, 60); done(houseBy(s.g, b, v, none, null));       // on its way: the plain bright colour of a piece
+    const walls = walled(w, h + 60, v, k - 1, ui.e);                 // it has them the moment it stands
+    const lights1 = calmly('glow', glow, v, k, whole, ui.e);        // while the house falls
     glow.c.style.opacity = '0';
     s.c.style.transformOrigin = b.m[0] + 'px ' + (b.m[1] + 60) + 'px';
     ui.pic.append(s.c, glow.c);
@@ -930,13 +1192,15 @@
     return root.TzEnds.wait(new Promise((ok) => {
       then(fall, () => {
         s.c.style.opacity = '';
+        s.g.setTransform(1, 0, 0, 1, 0, 0); s.g.clearRect(0, 0, s.c.width, s.c.height); s.g.drawImage(walls, 0, 0);
         cue('thud'); cue('place', 7);
         if (B().haptic) B().haptic(18);
         dust(ui.pic, b);
         plain(base.c, [{ transform: 'none' }, { transform: 'translateY(2.5px)', offset: 0.35 }, { transform: 'none' }], { duration: 230, easing: 'ease-out' });
         const sit = s.c.animate([{ transform: 'scale(1.09,.8)' }, { transform: 'scale(.96,1.08)', offset: 0.5 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
         ui.land();
-        then(sit, () => {
+        const lit1 = (f) => then(sit, () => { if (lights1) lights1.then(f); else f(); });
+        lit1(() => {
           cue('goalLand');
           const lit = glow.c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: whole ? 520 : 260, easing: 'ease-out', fill: 'both' });
           then(lit, () => { base.c.remove(); s.c.remove(); glow.c.style.opacity = ''; lit.cancel(); ok(); });
@@ -963,7 +1227,7 @@
     return n === s.l && n > s.sl && s.k > 0;
   }
   let asked = 0;   // the last onWin's number: an older one whose shapes come late draws nothing
-  const buildings = () => T('edificios', 'buildings', 'prédios');
+  const ofHouses = () => T('casas', 'houses', 'casas');
   function before(level, box) {
     const n = Math.trunc(Number(level) || 0), my = asked;
     if (!on()) return;
@@ -978,11 +1242,14 @@
   function rest(at, z) {
     const ui = strip(at.name, at.k, at.n, z.w, z.h), c = canvas(z.w, z.h, 'tz-st-c');
     ui.e = at.e;
-    ui.box.classList.add('tz-st-plain'); ui.sub.textContent = buildings();
+    ui.box.classList.add('tz-st-plain'); ui.sub.textContent = ofHouses();
     if (at.whole) ui.num.textContent = T('Terminada', 'Finished', 'Terminado');
-    if (at.whole) ui.sub.textContent = T('con ' + at.n + ' edificios', 'with ' + at.n + ' buildings', 'com ' + at.n + ' prédios');
-    if (c.g) paint(c.g, view(at.g, z.w, z.h), at.k, at.whole, at.e);
+    if (at.whole) ui.sub.textContent = T('con ' + at.n + ' casas', 'with ' + at.n + ' houses', 'com ' + at.n + ' casas');
     ui.pic.append(c.c);
+    stood = null;
+    if (!c.g) return ui;
+    const p = calmly('rest', c, view(at.g, z.w, z.h), at.k, at.whole, at.e, true), known = () => { stood = { c, g: at.g, k: at.whole ? -1 : at.k, w: z.w, h: z.h }; };
+    if (p) p.then(known); else known();
     return ui;
   }
   function onWin(level, stars, box) {
@@ -1003,7 +1270,7 @@
       ui.e = e;
       const rule = first && !s.r1;   // told once in a life (1.9.0 L5 I1): here or over the board after level 1 (take.js)
       if (rule) { s.r1 = 1; save(); }
-      ui.sub.textContent = rule ? T('Cada nivel ganado levanta un edificio', 'Each level you win raises a building', 'Cada nível vencido ergue um prédio') : buildings();
+      ui.sub.textContent = rule ? T('Cada nivel ganado levanta una casa', 'Each level you win raises a house', 'Cada nível vencido ergue uma casa') : ofHouses();
       if (!first) ui.box.classList.add('tz-st-plain');
       ui.land = () => count(ui, k, need0);
       box.replaceChildren(ui.box);
@@ -1032,7 +1299,7 @@
   function raise(box, r, build) {
     const z = sizeOf(box), my = ++asked, ui = strip(r.name, r.k - 1, r.n, z.w, z.h);
     ui.e = r.e;
-    ui.sub.textContent = buildings();
+    ui.sub.textContent = ofHouses();
     ui.box.classList.add('tz-st-plain');
     ui.land = () => count(ui, r.k, r.n);
     box.dataset.done = '0';
@@ -1077,8 +1344,8 @@
   // the hour the windows follow; HQ live.home.street false: the same lights all day, as before
   const dayOn = () => B().cfg('live.home.street', true) !== false;
   const clock = () => { const C = root.GamekitConnection; return C && C.shared ? C.shared().now() : Date.now(); };
-  const hourNow = () => (dayOn() ? new Date(clock()).getHours() : undefined);
-  const missing = (n) => (n === 1 ? T('Falta 1 edificio', '1 building to go', 'Falta 1 prédio') : T('Faltan ' + n + ' edificios', n + ' buildings to go', 'Faltam ' + n + ' prédios'));
+  const hourNow = () => (!dayOn() ? undefined : root.TzHour ? root.TzHour.hour() : new Date(clock()).getHours());   // C30: hour.js
+  const missing = (n) => (n === 1 ? T('Falta 1 casa', '1 house to go', 'Falta 1 casa') : T('Faltan ' + n + ' casas', n + ' houses to go', 'Faltam ' + n + ' casas'));
   function homePaint(box, g, k, n, name, whole, e) {
     const HS = root.TzHomeStreet, city = HS ? HS.card() : null, hour = hourNow();
     if (city && !box.firstChild) { homeSig = ''; box.append(el('i')); }   // empty it has no size (gk-theme.css)
@@ -1088,7 +1355,7 @@
     const w = z[0] || Math.max(96, Math.min(150, box.clientWidth || 150)), h = z[1] || Math.round(w * 0.613), ui = strip(name, k, n, w), c = canvas(w, h, 'tz-st-c');
     if (!c.g) return;
     // 1.9.0 L5 I2: the block is Inicio itself (home-street.js), so this card shows the city as the player last saw it
-    if (city) { city.draw(c.g, w, h); ui.box.classList.add('tz-st-city'); } else paint(c.g, view(g, w, h), whole ? g.l.length : k, whole, e, hour);
+    if (city) { city.draw(c.g, w, h); ui.box.classList.add('tz-st-city'); } else pose(c.g, view(g, w, h), whole ? g.l.length : k, whole, e);
     ui.pic.append(c.c);
     ui.box.classList.add('tz-st-home');
     if (hour !== undefined && !whole) ui.num.textContent = missing(n - k);
@@ -1104,7 +1371,7 @@
     if (whole) homePaint(box, whole, 1, 1, nameAt(e), true, e);
     return !!whole && s.k < 1;
   }
-  let homeT = 0, homeBox = null;
+  let homeT = 0;
   const scene = () => { if (root.TzHomeStreet) root.TzHomeStreet.look(); };   // the picture of Inicio looks at it again
   function repaint() { if (homeBox && homeBox.isConnected && on()) homeShow(homeBox); scene(); }
   function home(box) {
@@ -1143,18 +1410,18 @@
     host.style.width = w + 'px'; host.style.height = h + 'px';
     function stand(k, whole) {
       const c = canvas(w, h, 'tz-st-c');
-      if (c.g) paint(c.g, view(g, w, h), k, whole);
+      if (c.g) pose(c.g, view(g, w, h), k, whole);
       host.replaceChildren(c.c);
     }
     // every house on its own canvas over the bare ground: they leave upwards (out) or come down, one after the other -> Promise
     function houses(out, whole) {
       const v = view(g, w, h), base = canvas(w, h, 'tz-st-c');
       if (!base.g || still() || !base.c.animate) { stand(out ? 0 : 3, whole); return Promise.resolve(); }
-      paint(base.g, v, 0, false);
+      pose(base.g, v, 0, false);
       host.replaceChildren(base.c);
       return root.TzEnds.wait(Promise.all(v.bs.map((b, i) => new Promise((ok) => {
         const s = canvas(w, h + 60, 'tz-st-c tz-st-fly'), up = [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-70px)', opacity: 0 }];
-        s.g.translate(0, 60); house(s.g, b, v, whole ? bright : none, { i, e: null });
+        s.g.translate(0, 60); done(houseBy(s.g, b, v, none, null));
         host.append(s.c);
         const a = s.c.animate(out ? up : [...up].reverse(), { duration: out ? 260 : 340, delay: i * 90, easing: out ? 'ease-in' : 'cubic-bezier(.55,0,.9,.55)', fill: 'both' });
         root.TzEnds.after(a, () => { if (!out) { cue('thud'); dust(host, b); } ok(); }, 'houses');
@@ -1189,14 +1456,66 @@
     const back = (e) => { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, was); shapesKept().cur = cur; write(GEO, geo); save(); throw e; };
     return (busy || Promise.resolve()).catch(() => null).then(() => cityData(id)).then((d) => {
       if (!resettle(s, id, d.C, String((plat().data.meta || {}).firstDay || ''), {})) throw new Error('no free block');
-      for (const e of s.L) if (e.c === id) e.s = nameOf(d, e.b, nameBefore(s, e));
+      for (const e of s.L) if (e.c === id) e.s = nameOf(d, e.b, nameBefore(s, e)) || e.s;
       delete shapesKept().cur; delete s.a; delete s.full;
       s.h = id;
       return ready();
     }).then((g) => { chosen(id); return g; }, back);
   }
+  // ================ «Change city» (move.js has the page) ================
+  const whoAmI = () => { const me = B().me ? B().me() : null; return (me && me.id) || String((plat().data.meta || {}).firstDay || ''); };
+  const moveSig = (s) => JSON.stringify([s.i, s.k, s.n, s.c, s.b, s.L.map((e) => [e.i, e.c, e.b])]);
+  // what would go to the city `id` and where each would stand -> Promise<{ one, all }>: goers() + seats (null: no room), in, sig. NOTHING IS WRITTEN
+  function going(id) {
+    return (busy || Promise.resolve()).catch(() => null).then(settle).catch(() => null).then(() => Promise.all([cityData(id), board(id)])).then(([d, b]) => {
+      const s = state(), there = s.L.filter((e) => e.c === id), gift = root.TzGiftHouse ? root.TzGiftHouse.block(id, d.C) : -1;
+      for (const x of s.no || []) if (x[0] === id) b.taken.add(x[1]);
+      if (gift >= 0) b.taken.add(gift);
+      const by = stays(s, id) ? { b: s.b, s: s.s } : null;
+      if (by) b.taken.add(s.b);
+      const keep = s.L.filter((e) => e.was && e.was[0] === id).map((e) => e.was[1]);   // where their blocks stood there: for each its own
+      const plan = (all) => {
+        const p = goers(s, id, all), l = [...p.list, ...(p.cur ? [{ n: s.n, was: s.was }] : [])];
+        return { ...p, sig: moveSig(s), seats: l.length ? seats(l, id, d, { taken: b.taken, there, from: gift >= 0 && !b.from.length ? [gift] : b.from, who: whoAmI(), lead: !!(p.main || p.cur), keep, by }) : [] };
+      };
+      return { one: plan(false), all: plan(true) };
+    });
+  }
+  // one of those two is done -> false: the street has changed since, or there is no room: nothing has moved
+  function move(p) {
+    const s = state(), sv = read('tz_city2') || {}, maps = [sv.own, B().frame && live && live.sv ? live.sv.own : null].filter(Boolean), x = shapesKept();
+    if (!p.seats || p.sig !== moveSig(s)) return false;
+    const F = root.TzFiestas, here = [...p.list];
+    for (const e of here) {
+      for (const own of maps) {
+        const o = (own[e.c] || {})[e.b];
+        if (o && !o.on && e.y) e.ls = 1;                       // a battle took it from them: it goes in their street, and comes back on no map
+        if (o && o.on && o.st) { if (o.f) { e.ob = { ...o }; delete e.ob.m; } delete own[e.c][e.b]; }
+      }
+      if (!e.cc) e.cc = (F && F.CITY_CC && F.CITY_CC[e.c]) || country0();   // its people keep the names they have
+    }
+    moved1(s, p);
+    here.forEach((e, i) => remember(e, p.seats[i].g));
+    if (p.cur) x.cur = { c: s.c, b: s.b, n: s.n, g: p.seats[here.length].g }; else if (!stays(s, p.id)) delete x.cur;
+    const e = s.L[s.L.length - 1], at = here.indexOf(e);
+    if (at >= 0) x.last = { c: e.c, b: e.b, s: e.s, g: p.seats[at].g };
+    write(GEO, geo);
+    write('tz_city2', sv);
+    chosen(p.id);
+    save();
+    homeSig = '';
+    sentAt = 0; setTimeout(send, 0);
+    repaint();
+    return true;
+  }
+  // a block of theirs on the map, won in a battle or finished with levels: in any city, or (there) in that one
+  function owns(id) {
+    const own = (read('tz_city2') || {}).own || {}, in1 = (c) => Object.values(own[c] || {}).some((o) => o && o.on);
+    return (id ? in1(id) : Object.keys(own).some(in1)) || state().L.some((e) => !id || e.c === id);
+  }
   // the city has its answer: it opens there and does not ask again (mundo/first.js where)
   function chosen(id) {
+    if (towns[id]) { const s = state(); s.tn = { ...s.tn, [id]: towns[id] }; }   // the name of a town, for the next time the game opens
     const h = homes();
     if (h.now) { h.now = ''; write(HKEY, h); }   // another city was chosen after the street: the next block rises there
     const sv = read('tz_city2') || {};
@@ -1208,7 +1527,7 @@
   function cityName(id) {
     const n = (root.TzCityNames || {})[id], l = lang();
     if (HOME.test(id)) return (homes().a[id] || {}).town || '';
-    if (!n) return towns[id] || '';
+    if (!n) return towns[id] || (state().tn || {})[id] || '';
     if (l === 'pt') return n[3];
     return l === 'es' ? n[1] : n[2];
   }
@@ -1267,7 +1586,7 @@
     const h = homes().a[s.c];
     return h && Array.isArray(h.sq) && h.sq.length === 2 ? nearestCity(h.sq) : cityFor(country0());
   }
-  root.TzStreet = { cityHere, extra: extraNow, raise, drop, dust, onWin, before, home, city, expects, due, takes, saw, close3, stage, rehome, cityName, topCities, findCity, makeTown, add, repaint, rules: RULES, state, ready, save, on, home0, country: country0, T, still, el, canvas, cue, speaking,
+  root.TzStreet = { going, move, owns, cityHere, extra: extraNow, raise, drop, dust, onWin, before, home, city, expects, due, takes, saw, close3, stage, rehome, cityName, topCities, findCity, makeTown, add, repaint, rules: RULES, state, ready, save, on, home0, country: country0, T, still, el, canvas, cue, speaking,
     left: () => (on() ? left(state()) : null), plain: PLAIN, block, blockHere, lots, hold, begin, finish, lookOf, data: cityData, stands, plots: () => curGeo(state()), sig: (id) => { try { return parts[id] && parts[id].sig ? String(parts[id].sig()) : ''; } catch (e) { return ''; } }, looks: () => each('sig').join('|'), missing, dayOn, clock, hour: hourNow,
     homeAsk, homeNow, homeName, homes, homeWrite: (h) => write(HKEY, h), homeGo, homeAgain, homeForget, homeData };
   setTimeout(() => { if (!wire()) root.addEventListener('load', wire, { once: true }); }, 0);

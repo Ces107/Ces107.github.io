@@ -1946,7 +1946,7 @@
     g.globalAlpha = a;
     if (im) { g.drawImage(im, p[0] - 24, p[1] - 52, 48, 48); }
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    word(g, T('Jefe', 'Boss'), p[0], p[1] + 6, 16, GOLD);
+    if (!M.look || !M.look.nearBy || M.look.nearBy()) { word(g, T('Jefe', 'Boss'), p[0], p[1] + 6, 16, GOLD); }   // from afar the face alone
     g.restore();
     return !im || (!!JA && JA.more());   // until the face has loaded
   }
@@ -2155,7 +2155,7 @@
   function shareJefe(g0) {
     const sh = shareApi(), city = M.cities && M.cities.name ? M.cities.name(sv.city) : sv.city;
     if (!sh) { return; }
-    const st = '★'.repeat(g0.stars || 1), url = 'https://cesio.es/teselo/?city=' + encodeURIComponent(sv.city) + '&block=' + g0.k.i;
+    const st = '★'.repeat(g0.stars || 1), url = 'https://cesio.es/teselo/r/' + (/^[a-z]+$/.test(sv.city) ? sv.city + '/' : '') + '?city=' + encodeURIComponent(sv.city) + '&block=' + g0.k.i;
     const line = T('He vencido al Jefe de ' + city + ' hoy: ' + g0.a + '–' + g0.b + ' ' + st + '. ¿Lo superas en Teselo?',
       'I beat the ' + city + ' city boss today: ' + g0.a + '–' + g0.b + ' ' + st + '. Can you beat that in Teselo?');
     Promise.resolve(sh(line + '\n' + url)).catch((e) => M.report('duel:share', e));

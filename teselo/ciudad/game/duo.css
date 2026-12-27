@@ -77,11 +77,13 @@
 
 /* the doors and the ends */
 .du-card { position: absolute; right: 16px; bottom: calc(var(--gk-sab, env(safe-area-inset-bottom, 0px)) + 16px); left: 16px; z-index: 6; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; max-width: 440px; max-height: calc(100% - 32px); margin: 0 auto; padding: 18px 16px 18px; overflow: hidden auto; border-radius: 28px; background: linear-gradient(#fff9ea, #f6ebd2); box-shadow: inset 0 0 0 2px #f2a93b, 0 6px 0 #c97f1e; text-align: center; }
+.tz-duo-page :is(h1, h2, h3, p) { color: inherit; font-weight: inherit; letter-spacing: normal; text-shadow: none; text-transform: none; }
 .du-card h1 { font-size: clamp(23px, 6.9vw, 28px); line-height: 1.12; text-wrap: balance; }
 .du-card > .du-x + h1 { padding: 5px 38px 0; font-size: clamp(21px, 6.3vw, 27px); }
 .du-card h2 { font-size: clamp(24px, 7.4vw, 30px); line-height: 1.12; text-wrap: balance; }
 .du-card p { margin: 6px 0 12px; font-size: 17px; line-height: 1.28; text-wrap: balance; }
 .du-card h2 + p { margin-top: 4px; }
+.du-card h1 + .du-go { margin-top: 16px; }
 .du-card h2 + .du-go { margin-top: 14px; }
 .du-card > .du-x { position: absolute; top: 6px; right: 10px; z-index: 1; margin: 0; }
 .du-qr { position: relative; display: grid; box-sizing: border-box; width: min(100%, 268px, 44vh); aspect-ratio: 1; margin: 14px 0 8px; padding: 8px; border-radius: 22px; background: #fff; box-shadow: inset 0 0 0 3px #f2a93b; }
@@ -98,12 +100,14 @@
 .du-quiet { min-height: 48px; margin-top: 6px; padding: 6px 22px; border: 0; background: none; color: #4a2c17; font: 400 18px/1.2 var(--font-d, "GK Fredoka"), system-ui, sans-serif; display: flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .du-wait { opacity: .7; pointer-events: none; }
 .du :is(button, a):focus-visible { outline: 3px solid #1d4a93; outline-offset: 2px; }
+@media (max-height: 720px) { .du-join { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; row-gap: 2px; align-items: center; padding: 10px 16px 13px; text-align: left; text-wrap: wrap; } .du-join .du-pair { grid-row: 1 / 3; } .du-join b { align-self: end; font-size: 19px; } .du-join span { align-self: start; font-size: 15px; } }
 @media (max-height: 660px) { .du-card { padding: 14px 14px; } .du-qr { margin: 8px 0 4px; width: min(100%, 236px); } .du-big { height: 104px; } .du-big i { height: 104px; width: 60px; } @keyframes du-cross2 { 0%, 18% { transform: none; } 55%, 82% { transform: translateX(54px); } 100% { transform: none; } } }
 @media (min-width: 700px) { .du-stage { max-width: 560px; margin: 0 auto; } }
 @media (prefers-reduced-motion: reduce) { .du *, .du *::before, .du *::after { animation: none !important; transition: none !important; } }
 
 /* in the app: over everything of Inicio; and its picture in «Vecinos» and in the mailbox */
 .tz-duo-page { position: fixed; inset: 0; z-index: calc(var(--z-overlay) + 4); background: #58b0ea; }
+.tz-pp-dos + .tz-pp-b:last-child { grid-column: 1 / -1; }   /* only one other door: no hole beside it */
 .tz-pp-b.tz-pp-dos { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 18px; padding: 12px 16px 16px; }
 .tz-pp-dos > .tz-pp-bi { width: 92px; height: 82px; }
 .tz-pp-dos > b { font-size: 1.25rem; text-align: left; }
@@ -111,3 +115,6 @@
 .du-door-pic { height: 74px; }
 .du-door-pic i { display: block; width: 40px; height: 74px; border-color: #4a2c17; }
 .du-door-pic i::after { width: 14px; height: 14px; bottom: 12px; animation: none; transform: translateX(15px); }
+.du-door-pic.du-small { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; gap: 2px; background: #fdf3dc; }   /* in the mailbox: a small square */
+.du-small i { width: 21px; height: 36px; border-width: 2px; border-radius: 5px; }
+.du-small i::after { width: 7px; height: 7px; bottom: 6px; border-radius: 2px; transform: translateX(7px); }

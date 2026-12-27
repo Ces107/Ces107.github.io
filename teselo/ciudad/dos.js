@@ -7,7 +7,7 @@
   'use strict';
   const API = 'https://gamekit-api.onrender.com', E = window.TzEnds, K = window.TzLink, lang = window.ASK_LANG || 'en', T = (es, en, pt) => { if (lang === 'pt') return pt; return lang === 'es' ? es : en; };
   const ANDROID = /Android/i.test(navigator.userAgent || ''), here = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), q = new URLSearchParams(location.search);
-  const api = here && /^\d{2,5}$/.test(q.get('api') || '') ? 'ws://' + location.hostname + ':' + q.get('api') : API.replace('https', 'wss');
+  const api = here ? 'ws://' + location.hostname + ':' + (Number(q.get('api')) || 8124) : API.replace('https', 'wss');   // a look at it on a developer's machine never reaches the real server
   const seen = {};
   function count(ev) {   // each one once a visit
     if (seen[ev] || here) return;
@@ -47,7 +47,7 @@
   }
   let D = null;
   function start() {
-    const p = K.parse(location.href), id = p && p.kind === 'dos' ? p.id : '', k = window.TzDuo.kept(id);
+    const p = K.parse(location.href), id = p && p.kind === 'dos' ? p.id : '', old = window.TzDuo.kept(id), k = old && old.over && !id ? null : old;   // no code in the address and the last game over: a new street
     const won = Math.max(0, Math.min(12, Number(localStorage.getItem('tz_duo_n')) || 0));
     D = window.TzDuo.open({ el: document.getElementById('dos'), lang, url: api, art: 'app/', id: k ? k.id : id, key: k ? k.key : '', won, cue, buzz, full, share, store,
       link: (x) => K.make('dos', { id: x }).url,

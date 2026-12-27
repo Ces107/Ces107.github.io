@@ -1,0 +1,10 @@
+/* Teselo: the one set of margins of every page that is a frame of its own (mundo/, lab/ and its games).
+   Android tells the screen's edges (the status bar, the camera's hole, the gesture bar) to the top page only: ui.js edges() writes them
+   here as --sat --sab --sal --sar; opened alone, the page reads its own. Every button, card, sheet and foot stands on --safe-* and never
+   on a number of its own: 16 px from the sides, 8 px under the top bar, 12 px over the bottom one. test/safe-margins.test.js reads the
+   style sheets and test/ui_safe_margins.py measures every button on the built game */
+:root {
+  --in-t: max(var(--sat, 0px), env(safe-area-inset-top, 0px)); --in-b: max(var(--sab, 0px), env(safe-area-inset-bottom, 0px));
+  --in-l: max(var(--sal, 0px), env(safe-area-inset-left, 0px)); --in-r: max(var(--sar, 0px), env(safe-area-inset-right, 0px));
+  --safe-t: calc(var(--in-t) + 8px); --safe-b: calc(var(--in-b) + 12px); --safe-l: calc(var(--in-l) + 16px); --safe-r: calc(var(--in-r) + 16px);
+}

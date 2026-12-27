@@ -58,9 +58,12 @@
     c.classList.add('in'); c.hidden = false;
     c.getBoundingClientRect();
     c.classList.remove('in');
+    // the finished board stays whole over the sheet, as far as the screen lets it
+    const r = $('board').getBoundingClientRect(), lift = game ? Math.min(r.top + Math.min(r.height, r.width) + 10 - (innerHeight - c.offsetHeight), r.top - 12) : 0;
+    if (lift > 0) { $('say').style.visibility = 'hidden'; $('board').style.transform = 'translateY(' + -Math.round(lift) + 'px)'; }
     return h;
   }
-  const close = () => { $('end').hidden = true; };
+  const close = () => { $('end').hidden = true; $('say').style.visibility = $('board').style.transform = ''; };
   // the house of that level, painted by the game; it is on its way while the board is played, and without it there are only the words
   let scene = null;
   const painter = () => { scene = scene || ['app/houses.js', 'game/city-names.js', 'game/facades.js', 'game/street.js', 'game/street-scene.js', 'game/gift-scene.js'].reduce((p, f) => p.then(() => E.file(f, 20000)), Promise.resolve()); return scene; };

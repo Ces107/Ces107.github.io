@@ -44,11 +44,8 @@
 
   // ---------------- install ----------------
   function playUrl() {
-    const ref = calle ? 'utm_source=challenge&utm_medium=web&utm_campaign=calle&utm_content=' + calle
-      : S.street ? 'utm_source=challenge&utm_medium=web&utm_campaign=street&utm_content=' + link.city + '-' + link.block
-      : link ? 'utm_source=challenge&utm_medium=web&utm_campaign=city&utm_content=' + link.city + '-' + link.block
-      : 'utm_source=challenge&utm_medium=web&utm_campaign=city_sample&utm_content=' + (S.city || 'none');
-    return 'https://play.google.com/store/apps/details?id=' + PKG + '&referrer=' + encodeURIComponent(ref) + '&hl=' + lang;
+    const L = window.TzLink;
+    return calle ? L.store('par', { code: calle, hl: lang }) : link ? L.store('calle', { c: link.city, b: link.block, hl: lang }) : L.store('ciudad', { hl: lang });
   }
   function install() {
     count('install');
@@ -56,7 +53,7 @@
   }
   function shareUrl() {
     const k = S.k;
-    return 'https://cesio.es/teselo/r/?city=' + encodeURIComponent(S.city) + '&block=' + (k ? k.i : (link ? link.block : 0));
+    return 'https://cesio.es/teselo/r/' + (/^[a-z]+$/.test(S.city) ? S.city + '/' : '') + '?city=' + encodeURIComponent(S.city) + '&block=' + (k ? k.i : (link ? link.block : 0));
   }
   function share() {
     count('share');

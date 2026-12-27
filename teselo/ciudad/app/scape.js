@@ -29,9 +29,11 @@
     road: ['#b4b2c0', '#cda59d', '#3b4d80', 0.25], kerb: ['#8d8aa0', '#a57f80', '#2a3966', 0.2],
     pave: ['#f6ead1', '#ffdca8', '#7282b2', 0.7], paveD: ['#dccba7', '#e8b67c', '#56659a', 0.6],
     plaza: ['#ecd6ad', '#f0c08a', '#66769f', 0.6], water: ['#62c3e6', '#7fbccb', '#1f4a86', 0.15], shore: ['#e2f7fc', '#ffe6c4', '#6f95d0', 0.3], rail: ['#a8957f', '#a97f66', '#36456f', 0.5],
+    sand: ['#f4dc9c', '#f6c585', '#6d7598', 0.4],
     mark: ['#ffffff', '#fff2e2', '#a9b9e6', 0], garden: ['#9ed073', '#c9cb62', '#2f716a', 0.8],
     yard: ['#e3d3b4', '#eabf92', '#5b699a', 0.7], yardD: ['#d6c39f', '#dcab7c', '#4f5d8c', 0.6],
   };
+  const DEEP = '#10173a', DOWN = 0.42;   // by night the streets go down into the dark as those of Inicio do (game/street-scene.js, the same two)
   const HUE = {};                       // PAL at this hour
   let skinKey = null;
   // idle houses: [wall, roof] by turns. Sand and clay, quiet: the players' blocks are the colour of this city
@@ -46,12 +48,14 @@
     for (const n of Object.keys(PAL)) {
       const p = PAL[n];
       let c = look.mix(look.mix(p[0], p[1], g * 0.9), p[2], 1 - d);
+      c = look.mix(c, DEEP, DOWN * (1 - d));
       if (snow) c = look.mix(c, d > 0.5 ? '#f6fbff' : '#8fa6cf', p[3]);
       HUE[n] = look.mix(c, d > 0.5 ? '#8f9db0' : '#22304f', grey);
     }
     tones.clear(); freeOf.clear();
-    idle = IDLE.map(([w, r]) => ({ w: toneOf(look.tint(w), 0), roof: look.tint(r) }));
-    for (const i of idle) { i.hipL = look.mix(i.roof, '#ffffff', 0.16); i.hipD = look.dark(i.roof, 0.82); i.rim = look.mix(i.w.base, '#ffffff', 0.5); }
+    const sleep = (c, n) => look.mix(look.tint(c), n, 0.72 * (1 - d));   // the houses nobody plays, as dark at night as in real light
+    idle = IDLE.map(([w, r]) => ({ w: toneOf(sleep(w, '#4a4460'), 0), roof: sleep(r, '#373450') }));
+    for (const i of idle) { i.hipL = look.mix(i.roof, '#ffffff', 0.16); i.hipD = look.dark(i.roof, 0.82); i.rim = look.mix(i.w.base, '#ffffff', 0.5 - 0.3 * (1 - d)); }
   }
   /* one colour as a building: four wall tones by the light (upper left), the roof, its sunken floor and its light edge */
   const SHADE = [0.97, 0.87, 0.74, 0.64];
@@ -73,9 +77,9 @@
     const c = b.c0 || b.c || '#ffffff';
     let t = freeOf.get(c);
     if (t) return t;
-    const look = L(), glow = 0.34 * (1 - look.th.d);   // at night the light of its own windows: warm, never grey
-    const lit = (x) => look.mix(look.tintLit(x), '#ffd08a', glow), wall = lit(look.mix('#fff8ea', c, 0.06)), top = lit(look.mix('#fffdf6', c, 0.22));
-    t = { ...toneOf(wall, 0), roof: top, floor: look.mix(top, '#ffffff', 0.35), rim: look.mix(top, '#ffffff', 0.7) };
+    const look = L(), dark = 1 - look.th.d;   // L10 I6: at night a pale house among the others, never a white one: the values of the city in real light (light/sky.js NIGHT)
+    const lit = (x, n, u) => look.mix(look.tintLit(x), n, u * dark), wall = lit(look.mix('#f8ecd6', c, 0.06), '#8a7a80', 0.72), top = lit(look.mix('#f6ebd6', c, 0.24), '#5f6384', 0.84);
+    t = { ...toneOf(wall, 0), roof: top, floor: look.mix(top, '#ffffff', 0.22 - 0.16 * dark), rim: look.mix(top, '#ffffff', 0.6 - 0.36 * dark) };
     freeOf.set(c, t);
     return t;
   }
@@ -547,10 +551,16 @@
     if (st.owner) return 2;
     return b.k.pc ? 1 : 0;
   }
+  // by night the blocks of others go down (a phone without façades has them in one colour), and theirs keeps its own
+  function asleep(t, k) {
+    if (k < 0.05) return t;
+    const to = (c) => L().mix(c, '#2f2c44', 0.6 * k);
+    return { ...t, base: to(t.base), wall: t.wall.map(to), roof: to(t.roof), floor: to(t.floor), rim: to(t.rim) };
+  }
   function house(g, b, h, H, st, rising) {
     const kind = kindOf(b, st);
     if ((kind > 1 || b.k.lm) && H > 0.4 && facesOn()) { faced(g, b, h, H, st, kind, rising); return; }
-    const id = kind || st.col ? null : idle[b.rt.id % idle.length], tn = id ? id.w : look3(b, st);
+    const id = kind || st.col ? null : idle[b.rt.id % idle.length], down = !id && (kind === 2 || (b.k.lm && kind < 3)) ? L().th.winA : 0, tn = id ? id.w : asleep(look3(b, st), down);
     if (H > 0.4) walls(g, b, H, tn.wall, kind, rising);
     held(b);
     if (id) idleRoof(g, b, id, h); else flatRoof(g, b, b.st, tn, h, kind);
@@ -566,16 +576,23 @@
   }
   function faced(g, b, h, H, st, kind, rising) {
     const R = b.rt, s = b.ss, l = partsOf(b).flatMap((w) => Array.from(VIS.subarray(0, facing(b, rising, w)))), face = ((kind === 3 || b.k.worn) && b.face) || FA.def((M.city && M.city.id) || (M.sv && M.sv.city) || '', R.id), hue = (kind === 3 && !st.col ? b.c : st.col) || R.id % 3;
-    const dark = L().th.winA, lit = rnd(R.id, 71) >= up(kind) && kind !== 3 ? 'none' : dark > 0.6 ? 'bright' : dark > 0.15 ? 'dim' : 'none', far = !A.map && A.z < 1.6, veil = dark > 0.05 ? 'rgba(18,22,74,' + (dark * 0.42).toFixed(2) + ')' : '';
+    const dark = L().th.winA, mineLit = kind === 3 ? dark : 0, lit = rnd(R.id, 71) >= up(kind) && kind !== 3 ? 'none' : dark > 0.6 ? 'bright' : dark > 0.15 ? 'dim' : 'none', far = !A.map && A.z < 1.6, veil = dark > 0.05 ? 'rgba(18,22,74,' + (dark * 0.42).toFixed(2) + ')' : '';
     const quad = (i, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(s[i - 1][0], s[i - 1][1]); g.lineTo(s[i][0], s[i][1]); g.lineTo(s[i][0], s[i][1] - H); g.lineTo(s[i - 1][0], s[i - 1][1] - H); g.closePath(); g.fill(); };
+    let dim = lit === 'none' ? 1 : 0.5;          // of the night over a wall: less where the windows are lit, and least on theirs
+    if (mineLit) dim = 0.95;
+    const plain = far && mineLit ? L().mix(FA.tint(face, hue), '#ffb65c', 0.2 * mineLit) : '';
     for (const i of l) {
       const p = s[i - 1], z = s[i], sun = R.tc[i] < 2;
-      if (far || H * A.q < 6) { quad(i, FA.tint(face, hue)); if (!sun) quad(i, 'rgba(58,32,48,.3)'); } else FA.wall(g, p[0] < z[0] ? p : z, p[0] < z[0] ? z : p, H, { id: face, hue, m: R.len[i], hm: h, sun, lit });
-      if (veil) quad(i, veil.replace(/[\d.]+\)$/, (v) => (Number.parseFloat(v) * (lit === 'none' ? 1 : 0.5)).toFixed(2) + ')'));   // lit windows stay bright
+      if (far || H * A.q < 6) { quad(i, plain || FA.tint(face, hue)); if (!sun) quad(i, 'rgba(58,32,48,.3)'); } else FA.wall(g, p[0] < z[0] ? p : z, p[0] < z[0] ? z : p, H, { id: face, hue, m: R.len[i], hm: h, sun, lit });
+      if (veil) quad(i, veil.replace(/[\d.]+\)$/, (v) => (Number.parseFloat(v) * dim).toFixed(2) + ')'));   // lit windows stay bright
     }
     held(b);
     FA.roof(g, s, H, { id: face, hue, iso: [A.ax, A.ay, A.bx, A.by], sides: b.cut && HO ? HO.sides(b) : null });
-    if (veil) { g.fillStyle = veil; ring(g, b.st); g.fill(); }
+    // from afar whose it is, near its own tiles: the same step as in real light (light/engine.js uOwn)
+    const whose = (L().owners && L().owners().col[b.k.i]) || hue, u = kind > 1 && typeof whose === 'string' ? Math.max(0, Math.min(1, (2.1 - A.z) / 0.95)) : 0, ga = g.globalAlpha;
+    if (u > 0.02) { g.globalAlpha = ga * (kind === 3 ? 0.86 : 0.72) * u; g.fillStyle = L().mix(whose, mineLit ? '#93abc8' : '#ffffff', 0.12 + 0.5 * mineLit); ring(g, b.st); g.fill(); g.globalAlpha = ga; }
+    if (dark > 0.05) { g.globalAlpha = ga * (kind === 3 ? 0.4 : 0.68) * dark; g.fillStyle = '#2f2c44'; ring(g, b.st); g.fill(); g.globalAlpha = ga; }   // by night the others go down, and theirs less: the brightest of the map, never in daylight
+    if (veil && kind !== 3 && !far) { g.fillStyle = veil; ring(g, b.st); g.fill(); }
     if (kind && A.near > 0) roofTops(g, b, h, kind);
   }
   // the walls that look at us -> VIS; how many
@@ -750,6 +767,7 @@
     const D = G.C.G, R = G.real;
     for (const p of D.g || NONE) track(R.green, p, 0, true);
     for (const p of D.s || NONE) track(R.plaza, p, 0, true);
+    for (const p of D.a || NONE) track(R.sand, p, 0, true);
     for (const p of D.w || NONE) { track(R.water, p, 0, true); shore(R.shore, p, D.b); }
     for (const p of D.t || NONE) track(R.rail, p, 0, false);
     yield;
@@ -767,7 +785,7 @@
     R.names = R.runs.filter((u) => u.name).sort((a, b) => b.len - a.len);
   }
   function realNew() {
-    const R = { green: new Path2D(), plaza: new Path2D(), water: new Path2D(), shore: new Path2D(), rail: new Path2D(), dash: new Path2D(), zebra: new Path2D(), lane: new Path2D(), ways: new Map(), at: new Map(), runs: [], names: [], turn: null };
+    const R = { green: new Path2D(), plaza: new Path2D(), sand: new Path2D(), water: new Path2D(), shore: new Path2D(), rail: new Path2D(), dash: new Path2D(), zebra: new Path2D(), lane: new Path2D(), ways: new Map(), at: new Map(), runs: [], names: [], turn: null };
     return R;
   }
   function groundNew(C) {
@@ -805,6 +823,7 @@
     if (!gr || gr.C !== C) groundNew(C);
     while (gr.at < C.K.length) { groundOfBlock(C, C.K[gr.at++]); yield; }
     while (!realOn(gr.real)) yield;
+    for (const k of C.K.filter((q) => q.pc && gr.rings[q.i].length > 3)) { lineRound(gr, k); yield; }
     for (const b of C.B.filter((x) => x && x.k && !x.rt)) {
       workOut(b);
       if (b.k.pc) roofThings(b);
@@ -876,6 +895,36 @@
     if (!sets.has(key)) sets.set(key, { w, col: PLOT[w] || col, P: new Path2D(), O: new Path2D() });
     return sets.get(key);
   }
+  // the line round a block, only where its street has room for it: between two rows of an old town the lines of both sides
+  // lay on the houses opposite and covered the street
+  const ROOM = 1.6, SHORT = 6;
+  function lineRound(G, k) {
+    if (G.out[k.i] === undefined) G.out[k.i] = lineOf(G, k, inset(G.rings[k.i], -WALK));
+    return G.out[k.i];
+  }
+  function lineOf(G, k, o) {
+    if (!o) return null;
+    const e = 2 * WALK + ROOM, by = G.C.K.filter((q) => q !== k && q.x0 < k.x1 + e && q.x1 > k.x0 - e && q.y0 < k.y1 + e && q.y1 > k.y0 - e).map((q) => G.rings[q.i]).filter((q) => q.length > 3);
+    const free = ([x, y]) => !by.some((q) => inside(q, x, y) || edgeDist(q, x, y) < WALK + ROOM), P = new Path2D();
+    let run = [], len = 0;
+    const end = () => {
+      if (len > SHORT) for (const [i, q] of run.entries()) { if (i) P.lineTo(q[0], q[1]); else P.moveTo(q[0], q[1]); }
+      run = [];
+      len = 0;
+    };
+    const go = (q, d) => {
+      if (!free(q)) { end(); return; }
+      if (run.length) len += d;
+      run.push(q);
+    };
+    go(o[0], 0);
+    for (let i = 1; i < o.length; i++) {
+      const a = o[i - 1], b = o[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 2.5));
+      for (let j = 1; j <= n; j++) go([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n], l / n);
+    }
+    end();
+    return P;
+  }
   function plots(g, G) {
     const own = L().owners(), sets = new Map();
     for (const k of G.C.K) {
@@ -883,8 +932,8 @@
       if (!k.pc || h.length < 4) continue;
       const q = plotSet(sets, w, own.col[k.i]);
       add(q.P, h);
-      if (G.out[k.i] === undefined) G.out[k.i] = inset(h, -WALK);
-      if (G.out[k.i]) add(q.O, G.out[k.i]);
+      const line = lineRound(G, k);
+      if (line) q.O.addPath(line);
     }
     for (const { w, col, P, O } of sets.values()) {
       g.strokeStyle = col; g.fillStyle = col;
@@ -894,20 +943,22 @@
     }
     g.globalAlpha = A.al;
   }
+  // where the map ends the ground goes on in the city's own colour of this hour (it was a flat green, black-green at night: Madrid at 412)
+  function beyond(g) { g.fillStyle = HUE.yardD; g.fillRect(-1e5, -1e5, 2e5, 2e5); }
   const PLOT = { 1: '#ffc233', 3: '#ffffff' };
   function stroke(g, P, w, c) { g.lineWidth = w; g.strokeStyle = c; g.stroke(P); }
   // while the camera turns every frame is painted, and nobody reads kerbs: pavement, road, blocks
   function plain2(g, G) {
     g.lineJoin = 'bevel';
     if (G.real) { plainReal(g, G); return; }
-    g.fillStyle = HUE.grass; g.fillRect(-1e5, -1e5, 2e5, 2e5);
+    beyond(g);
     stroke(g, G.road, 2 * STREET, HUE.road);
     g.fillStyle = HUE.pave; g.fill(G.hull); stroke(g, G.hull, 2 * WALK, HUE.pave);
   }
   // the ground in steps, each a few wide strokes: core.js paints one a frame (they are the heavy part), a large picture in bands
   const STEPS = [
     (g, G) => {
-      g.fillStyle = HUE.grass; g.fillRect(-1e5, -1e5, 2e5, 2e5);
+      beyond(g);
       if (G.lawn) { g.fillStyle = HUE.grassL; g.fill(G.lawn); g.fillStyle = HUE.grassD; g.fill(G.spots); }
       stroke(g, G.lone, 11, HUE.paveD); stroke(g, G.lone, 10, HUE.pave);
     },
@@ -940,7 +991,7 @@
       const P = G.real.base = new Path2D();
       P.moveTo(b[0] + r, b[1]); P.arcTo(b[2], b[1], b[2], b[3], r); P.arcTo(b[2], b[3], b[0], b[3], r); P.arcTo(b[0], b[3], b[0], b[1], r); P.arcTo(b[0], b[1], b[2], b[1], r); P.closePath();
     }
-    g.fillStyle = HUE.grass; g.fillRect(-1e5, -1e5, 2e5, 2e5);
+    beyond(g);
     stroke(g, G.real.base, 2, HUE.paveD);
     g.fillStyle = HUE.pave; g.fill(G.real.base);
   }
@@ -951,6 +1002,7 @@
     if (G.lawn) { g.fillStyle = HUE.grassL; g.fill(G.lawn); g.fillStyle = HUE.grassD; g.fill(G.spots); }
     stroke(g, R.plaza, 1.2, HUE.paveD);
     g.fillStyle = HUE.plaza; g.fill(R.plaza);
+    g.fillStyle = HUE.sand; g.fill(R.sand);
   }
   function waters(g, G) {
     const R = G.real;
@@ -982,8 +1034,8 @@
   }
   function plainReal(g, G) {
     const R = G.real;
-    if (G.C.G.c) { g.fillStyle = HUE.grass; g.fillRect(-1e5, -1e5, 2e5, 2e5); stroke(g, G.road, 2 * (STREET + SIDE), HUE.pave); } else board(g, G);
-    g.fillStyle = HUE.grass; g.fill(R.green); g.fillStyle = HUE.plaza; g.fill(R.plaza); g.fillStyle = HUE.water; g.fill(R.water);
+    if (G.C.G.c) { beyond(g); stroke(g, G.road, 2 * (STREET + SIDE), HUE.pave); } else board(g, G);
+    g.fillStyle = HUE.grass; g.fill(R.green); g.fillStyle = HUE.plaza; g.fill(R.plaza); g.fillStyle = HUE.sand; g.fill(R.sand); g.fillStyle = HUE.water; g.fill(R.water);
     waysOf(R, (P, w) => { if (w > 5) stroke(g, P, w, HUE.road); });
   }
   /* a street's name lies along it, one a street, where a house in front does not hide it; readable from left to right */

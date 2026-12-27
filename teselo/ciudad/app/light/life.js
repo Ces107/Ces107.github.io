@@ -76,6 +76,18 @@
     g.drawImage(f.c, 16, 16, 160, 152, 55, 0, 146, 139);
     return c;
   }
+  // somebody born in the street (game/life.js), at their door: the painted bust on a body of the colours it wears; a child is smaller
+  function dweller(im, age) {
+    const [c, g] = canvas(), k = age < 6 ? 0.62 : age < 13 ? 0.76 : age < 18 ? 0.92 : 1, t = document.createElement('canvas'), h = t.getContext('2d', { willReadFrequently: true });
+    t.width = t.height = 64; h.drawImage(im, 0, 0, 64, 64);
+    const at = (x, y) => { const p = h.getImageData(x, y, 1, 1).data; return p[3] > 200 ? 'rgb(' + p[0] + ',' + p[1] + ',' + p[2] + ')' : '#8a6a5a'; }, coat = at(20, 61), skin = at(27, 33);
+    g.translate(128, 252); g.scale(k, k); g.translate(-128, -252);
+    legs(g, '#46506e', 0);
+    for (const s of [-1, 1]) { blob(g, coat, (q) => { q.moveTo(128 + s * 34, 112); q.quadraticCurveTo(128 + s * 58, 130, 128 + s * 52, 168); q.lineTo(128 + s * 36, 168); q.lineTo(128 + s * 28, 134); }); blob(g, skin, (q) => q.arc(128 + s * 44, 173, 8, 0, 7)); }
+    blob(g, coat, (q) => { q.moveTo(84, 112); q.lineTo(172, 112); q.lineTo(168, 188); q.quadraticCurveTo(128, 200, 88, 188); });
+    g.drawImage(im, 66, 0, 124, 124);
+    return c;
+  }
   // a neighbour at an open window: cream frame, shutters, flowers on the sill
   function windowOf(im, flowers) {
     const [c, g] = canvas();
@@ -184,7 +196,8 @@
       S.pass.push({ at: len * (i + rnd(i, 72) * 0.7) / n, v: (back ? 1 : -1) * (0.85 + rnd(i, 73) * 0.5), lane: rnd(i, 74), t: rnd(i, 75) * 9, far: i % 4 === 3, pic: [0, 1].map((s) => picture('p' + k + s, () => person(l, back, s))) });
     }
     for (const [i, q] of folk.entries()) {
-      if (q.win) S.fixed.push({ x: q.x, y: q.y, z: 6, s: 2.7, n: q.n, glow: 1, pic: picture('w' + q.id, (im) => windowOf(im, (files.get('shop-floristeria') || {}).ok ? files.get('shop-floristeria').im : null), 'nb-' + q.id) });
+      if (q.life) S.fixed.push({ x: q.x, y: q.y, z: 0, s: 1.95, n: null, glow: 0, foot: 0.5, flip: 0, pic: picture('l' + q.id + ':' + q.life.age, (im) => dweller(im, q.life.age), q.pic) });
+      else if (q.win) S.fixed.push({ x: q.x, y: q.y, z: 6, s: 2.7, n: q.n, glow: 1, pic: picture('w' + q.id, (im) => windowOf(im, (files.get('shop-floristeria') || {}).ok ? files.get('shop-floristeria').im : null), 'nb-' + q.id) });
       else S.fixed.push({ x: q.x, y: q.y, z: 0, s: 1.95, n: null, glow: 0, foot: 0.5, flip: i % 2, pic: picture('n' + q.id, neighbour, 'nb-' + q.id) });
     }
     for (const q of way.fronts) {

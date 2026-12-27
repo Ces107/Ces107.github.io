@@ -1,7 +1,7 @@
 // Teselo 1.9.0 «Ciudad», the city in real light: WebGL2, our own code, no library. It draws the ground, the houses and what stands in the streets on a canvas
 // UNDER core.js's: the same camera to the pixel (P(x, y, h): parallel, turned, tilted), so flags, coins and effects stay where they are. One sun or moon with
 // real shadows, the light of the sky, darker where the houses close in, windows and lamps at night. Nothing is drawn while nothing changes.
-// Who gets it: a strong phone, HQ city.gl / city.glPct / city.glGpu. It is made a few milliseconds at a time while the painted map shows, then takes its place in
+// Who gets it: a strong phone, HQ city.light / city.glPct / city.glGpu (city.gl belongs to the engine of before 1.9.0 and is not read here). It is made a few milliseconds at a time while the painted map shows, then takes its place in
 // 200 ms. A phone that draws it slowly keeps the painted map for two weeks; one that loses its graphics twice in a week, for good (sv.gl).
 // M.light = { on, more, start(), stop(why), draw(now), still() -> its canvas with the picture in it, redress(), old }.
 // sky.js: the hour; face.js: the pictures; city.js: the shapes; walk.js: down in the street. The weight: coord/v190/loops/L2-E5.md.
@@ -146,10 +146,10 @@
     if (k == 3) { float s = dot(n, uDir) * .62 + .38; vec3 a = mix(uSide, uUp, max(0., n.z)) + uLow * .6 * max(0., -n.z) + uGlow * max(0., dot(n, uSunSide)); float w = s > 0. ? sunOn(vP + uDir * .6, uDir) : 0.; o = vec4(last(c * (uKey * max(0., s) * mix(.18, 1., w) + a * open(vP, vec3(0., 0., 1.)) + lampAt(vP, vec3(0., 0., 1.))), vP), 1.); return; }
     o = vec4(last(lit(c, vP, n, ao) + e, vP), 1.); }`;
   const VS_GROUND = HEAD + 'uniform mat4 uVP; uniform vec4 uBig; out vec3 vP; void main(){ vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); vP = vec3(mix(uBig.xy, uBig.zw, p), 0.); gl_Position = uVP * vec4(vP, 1.); }';
-  const FS_GROUND = HEAD + LIGHT + `in vec3 vP; out vec4 o; uniform sampler2D uOne, uTwo, uMarks; uniform float uMarksOn, uDrawn; uniform vec4 uFlat;
+  const FS_GROUND = HEAD + LIGHT + `in vec3 vP; out vec4 o; uniform sampler2D uOne, uTwo, uMarks; uniform float uMarksOn, uDrawn; uniform vec4 uFlat, uWide;
   float edge(float d){ return clamp(.5 - d / max(fwidth(d), .02), 0., 1.); }
   float line(float x, float w){ float f = fwidth(x), d = abs(fract(x - .5) - .5); return clamp(1. - (d - w) / max(f, .001), 0., 1.) * clamp(1.4 - f * 5., 0., 1.); }
-  void main(){ vec2 u = onMap(vP.xy), k = clamp(u, 0., 1.); vec4 a = (texture(uOne, k) - .5) * 32.; vec2 b = (texture(uTwo, k).rg - .5) * 32.; vec2 p = vP.xy;
+  void main(){ vec2 u = onMap(vP.xy), k = clamp(u, 0., 1.); vec4 a = (texture(uOne, k) - .5) * 32.; vec2 v = (vP.xy - uWide.xy) / (uWide.zw - uWide.xy); vec3 b = (texture(uTwo, clamp(v, 0., 1.)).rgb - .5) * 32.; vec2 p = vP.xy;
     float hull = a.r, foot = a.g, road = a.b, green = a.a, water = b.r, square = b.g, big = noise(p * .045), fine = noise(p * .9), dust = noise(p * 4.);
     // paving: warm stone, a joint every metre and a half
     vec3 pave = vec3(.62, .54, .43) * (.93 + .1 * fine); pave *= 1. - .13 * max(line(p.x / 1.6, .03), line(p.y / 1.6, .03));
@@ -163,6 +163,7 @@
     float bare = max(max(4.6 - road, 7.5 - hull), max(3. - square, 3. - water)); if (uDrawn < .5) green = min(green, bare); else c = mix(c, yard, edge(max(bare, 1.2 - foot)) * .9);   // a plot with nothing in the data
     float g = edge(max(green, 1.2 - foot)); c = mix(c, grass, g); c = mix(c, c * .72, g * edge(abs(green + .25) - .22));
     float yd = edge(hull + 5.4) * edge(3. - foot); c = mix(c, yard, yd); c = mix(c, vec3(.70, .63, .52), edge(abs(max(hull + 5.4, 3. - foot)) - .3) * step(hull, 0.));
+    c = mix(c, vec3(.80, .67, .43) * (.93 + .1 * fine) * (.95 + .1 * dust), edge(b.b) * step(1.2, foot));   // a beach
     float wt = edge(water); vec3 r = reflect(look(vP), normalize(vec3((noise(p * .33) - .5) * .12, (noise(p * .33 + 40.) - .5) * .12, 1.))); vec3 sea = vec3(.05, .24, .33); float bridge = edge(road - 2.6);
     c = mix(c, vec3(.72, .66, .55), edge(abs(water) - .55) * (1. - bridge));
     c = mix(c, sea, wt * (1. - bridge));
@@ -175,7 +176,8 @@
     l = mix(l, c * uUp + sky(vec3(r.xy, abs(r.z))) * .5 + uKey * pow(max(0., dot(r, uDir)), 60.), wt * (1. - bridge));
     l += edge(road) * uWet * sky(vec3(0., 0., .4)) * .14;
     l += ages(3.) * edge(abs(road + .35) - .16) * vec3(.62, .95, 1.) * mix(.35, 1.9, uWin);   // 2125: the light is in the kerb
-    l = mix(l, uFar, smoothstep(.0, .1, max(max(-u.x, u.x - 1.), max(-u.y, u.y - 1.))) * .9);
+    vec2 z = mix(u, v, max(wt, edge(b.b)));   // the ground ends with the city, the sea and its beach further on
+    l = mix(l, uFar, smoothstep(.0, .1, max(max(-z.x, z.x - 1.), max(-z.y, z.y - 1.))) * .9);
     if (uMarksOn > .5) { vec4 d = texture(uMarks, u); if (d.a > .003) { vec3 t = d.rgb / d.a; l = mix(l, t * t * mix(1.05, .5, uNight), d.a); } }   // the marks of the 2D layers: districts, lights between blocks
     o = vec4(last(l, vP), 1.); }`;
   const FS_CARD = HEAD + LIGHT + `in vec3 vP; in vec3 vU; in float vG; in float vF; out vec4 o; uniform sampler2DArray uTex; uniform float uFoot;
@@ -276,17 +278,25 @@
   function free() {
     clearTimeout(E.freeT);
     const gl = E.gl, cv = E.cv, x = gl && gl.getExtension('WEBGL_lose_context');
-    Object.assign(E, { ready: false, gl: null, cv: null, P: {}, T: {}, C: null, sh: null, solid: null, batches: [], moving: null, bulbs: null, wires: null, roads: null, cards: null, flat: null, marks: null, rings: null, shops: null, houses: null, house: null, last: null, slots: null, pl: null, gr: null });
+    Object.assign(E, { ready: false, progs: false, gl: null, cv: null, P: {}, T: {}, C: null, sh: null, solid: null, batches: [], moving: null, bulbs: null, wires: null, roads: null, cards: null, flat: null, marks: null, rings: null, shops: null, houses: null, house: null, last: null, slots: null, pl: null, gr: null });
     inCity.length = 0;
     if (x && !gl.isContextLost()) x.loseContext();
     if (cv) { cv.width = cv.height = 0; cv.remove(); }
   }
   function* programs() {
+    // one at a time, and a painted frame between two: some phones do nothing else while a program is made (Mali: «not responding»), and fourteen at once were one long stop
     const P = E.P, W = (s) => s.replace(HEAD, HEAD + '#define WALK\n');
-    P.solid = begin(VS_SOLID, FS_SOLID, 'houses'); P.prop = begin(VS_PROP, FS_PROP, 'things'); P.ground = begin(VS_GROUND, FS_GROUND, 'ground'); P.mark = begin(VS_MARK, FS_MARK, 'marks');
-    P.solidZ = begin(VS_SOLID, FS_NONE, 'houses z'); P.propZ = begin(VS_PROP, FS_NONE, 'things z'); P.high = begin(VS_SOLID, FS_HIGH, 'heights'); P.blur = begin(VS_FULL, FS_BLUR, 'blur'); P.shop = begin(VS_SHOP, FS_SHOP, 'shops');
-    if (LT.walk && LT.walk.may()) { P.solidW = begin(VS_SOLID, W(FS_SOLID), 'houses w'); P.propW = begin(VS_PROP, W(FS_PROP), 'things w'); P.sky = begin(VS_FULL, FS_SKY, 'sky'); P.card = begin(VS_CARD, FS_CARD, 'people'); P.road = begin(VS_MARK, FS_ROAD, 'roads'); }
-    for (const q of Object.values(P)) { while (!isReady(q)) yield 40; finish(q); yield; }
+    const l = [['solid', VS_SOLID, FS_SOLID, 'houses'], ['prop', VS_PROP, FS_PROP, 'things'], ['ground', VS_GROUND, FS_GROUND, 'ground'], ['mark', VS_MARK, FS_MARK, 'marks'],
+      ['solidZ', VS_SOLID, FS_NONE, 'houses z'], ['propZ', VS_PROP, FS_NONE, 'things z'], ['high', VS_SOLID, FS_HIGH, 'heights'], ['blur', VS_FULL, FS_BLUR, 'blur'], ['shop', VS_SHOP, FS_SHOP, 'shops']];
+    if (LT.walk && LT.walk.may()) l.push(['solidW', VS_SOLID, W(FS_SOLID), 'houses w'], ['propW', VS_PROP, W(FS_PROP), 'things w'], ['sky', VS_FULL, FS_SKY, 'sky'], ['card', VS_CARD, FS_CARD, 'people'], ['road', VS_MARK, FS_ROAD, 'roads']);
+    for (const [k, vs, fs, name] of l) {
+      const q = begin(vs, fs, name);
+      while (!isReady(q)) yield 40;
+      finish(q);
+      P[k] = q;
+      yield 24;
+    }
+    E.progs = true;
   }
   function* pictures() {
     const gl = E.gl, T = E.T, F = LT.face;
@@ -377,9 +387,9 @@
     yield;
     const hulls = C.K.map((k) => { const h = M.look.hullOf(k.i), o = []; for (let i = 0; i < h.length; i += 2) o.push([h[i], h[i + 1]]); return o; });
     const gr = yield* C2.ground(C, E.box, CELLS, hulls);
-    E.hulls = hulls; E.box = gr.box; E.hasG = gr.hasG;
+    E.hulls = hulls; E.box = gr.box; E.wide = gr.wide; E.hasG = gr.hasG;
     E.T.one = texture(gr.n, gr.H, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gr.one); yield;
-    E.T.two = texture(gr.half, gr.H2, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, gr.two);
+    E.T.two = texture(gr.half, gr.H2, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, gr.two);
     inCity.push(['deleteTexture', E.T.one], ['deleteTexture', E.T.two]);
     const items = M.props && M.props.items ? M.props.items() : null, pl = yield* C2.place(C, gr, items, warm);
     E.pl = pl;
@@ -610,7 +620,10 @@
       w = lin(mixH(wall, WASH[(seed >> 3) % 3], kind === 3 ? 0 : 0.12));
     }
     if (kind === 3 && o.b.home) lit = 1;   // the player lives in it: a furnished house has every window lit (game/rooms.js)
-    const r = lin(mixH(near || roof, ...TONE[o.tone || 0])), f = lin(roof);
+    // by night theirs shine among the others: warmer, and the houses of the rest a step down
+    const late = 1 - M.look.th.d, to = kind === 3 ? ['#ffd58a', 0.2 * late, 1 + 1.7 * late] : ['#383242', kind === 2 ? 0.4 * late : 0, 1], lum = (c) => lin(mixH(c, to[0], to[1])).map((v) => v * to[2]);
+    if (kind === 2) lit *= 1 - 0.6 * late;
+    const r = lum(mixH(near || roof, ...TONE[o.tone || 0])), f = lum(roof);
     H[i + 1] = 1; H[i + 2] = seed % 997; H[i + 3] = kind;
     H[i + 4] = w[0]; H[i + 5] = w[1]; H[i + 6] = w[2]; H[i + 7] = lit;
     H[i + 8] = r[0]; H[i + 9] = r[1]; H[i + 10] = r[2]; H[i + 11] = layer;
@@ -864,6 +877,7 @@
     if (u.uTaps) gl.uniform1i(u.uTaps, fine ? 12 : 5);
     if (u.uSM) gl.uniformMatrix4fv(u.uSM, false, sv.m);
     if (u.uBox) gl.uniform4f(u.uBox, ...E.box);
+    if (u.uWide) gl.uniform4f(u.uWide, ...(E.wide || E.box));
   }
   function sized() {
     const q = Math.min(2, window.devicePixelRatio || 1, Math.sqrt((E.px || PX * (mem().px || 1)) / (M.W * M.H))), W = Math.round(M.W * q), H = Math.round(M.H * q);
@@ -984,7 +998,7 @@
   // '' = this phone gets it, else why not
   function why() {
     const s = mem(), pct = Number(cfg('city.glPct', 100));
-    if (cfg('city.gl', true) === false) return 'hq';
+    if (cfg('city.light', true) === false) return 'hq';
     if (M.old || M.body !== 'strong') return 'body';
     if (typeof window.WebGL2RenderingContext !== 'function') return 'webgl2';
     if (s.out) return 'lost for good';
@@ -1030,9 +1044,13 @@
     E.back = rgbOf(M.bg); paint(mapFrame(), h, true);
     yield 60;
   }
+  // L10 I6: not there in time (core.js lightBy, HQ city.light.wait), it does not come in during this visit: the light never changes under a player who is
+  // looking at the city. Its programs are still made, for this phone keeps them and the next visit has it at once
+  const late = () => !LT.on && performance.now() > (M.lightBy ? M.lightBy() : Infinity);
   function pump() {
     pumpT = 0;
     if (!job) return;
+    if (E.progs && late()) { job = null; LT.off = 'late'; free(); M.kick(); return; }
     let wait = 8;
     if (document.hidden || !M.calm() || (M.painting && M.painting())) wait = 60;   // only while the map lies still: never against a finger, a duel or a flight
     else {
@@ -1058,7 +1076,7 @@
   }
   LT.start = () => {
     clearTimeout(startT); clearTimeout(E.freeT); startT = 0;
-    if (LT.on || job || !M.C || why()) return;
+    if (LT.on || job || !M.C || late() || why()) return;
     job = make();
     pumpT = setTimeout(pump, 30);
   };
@@ -1075,9 +1093,9 @@
   }
   LT.stop = stop;
   const soon = (ms) => { clearTimeout(startT); startT = setTimeout(() => { startT = 0; M.whenSeen(LT.start); }, ms); };
-  LT.coming = () => (!!job || !!startT) && !why();
+  LT.coming = () => (!!job || !!startT) && !late() && !why();
   M.on('city:leave', () => { if (LT.on || job) stop('city'); });
-  M.on('city:loaded', () => { E.lostHere = false; soon(1200); });
+  M.on('city:loaded', () => { E.lostHere = false; soon(400); });
   M.on('rest', () => { if (E.gl) stop('rest'); });
   M.on('resume', (e) => { E.last = null; E.key = ''; if (e && !e.boot && !LT.on) soon(900); });
   // coord/v190/loops/tools-e5/gate.py: all of it at once, whatever the phone

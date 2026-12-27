@@ -5,7 +5,8 @@
   const $ = (i) => document.getElementById(i);
   function findBridge() {
     // the game's window.TzCity (game-blocks/src/game/ui.js); null in a plain browser or when the parent is another origin
-    try { return (window.parent !== window && window.parent.TzCity) || null; } catch (e) { return null; }
+    try { const W = window.parent; return (W !== window && ((W.TzAwake && W.TzAwake.bridge(window)) || W.TzCity)) || null; }   // TzAwake: this page is asleep under Inicio (game/street-awake.js)
+    catch (e) { return null; }
   }
   const B = findBridge();
   // 1.5.0 S17: Portuguese. The bridge decides ('es' | 'en' | 'pt', the player's choice in Ajustes); a plain browser: its own
@@ -73,7 +74,7 @@
     if (!M.C || loading || active() !== 'map' || M.cur || moves() || !!pan || unsettled() || !near0(cam.r, 0.62) || !near0(cam.t, 0.92)) return false;
     const light = inLight(), p = light ? wholeCity() : known(all) && !all.kept ? all : known(pic) && !pic.quick && steady(pic) && (PIC.one || (leaving && nearHome(pic))) ? pic : null, part = !!p && p === pic && !PIC.one, px = M.body === 'light' ? 1.2e6 : 2.4e6;
     if (!p) return false;
-    const c = light ? M.light.whole(p, px) : p.cv, h = home(), f = M.look && M.look.th && M.look.th.far;
+    const c = light ? M.light.whole(p, px) : p.cv, h = (M.entry && M.entry.rest && safe(() => M.entry.rest(), null)) || home(), f = M.look && M.look.th && M.look.th.far;
     if (!c || !c.width) return false;
     clampCam();
     const r = part ? Math.min(p.mx, p.my / Math.sin(1.5708 - cam.t)) / p.cam.z * 0.7 : 0;   // a picture of a part: the camera stays where it covers the screen
@@ -95,7 +96,10 @@
     c.width = 352; c.height = 213;
     x.imageSmoothingQuality = 'high';
     for (const s of [low, cv]) if (s && s.width) { const k = s.width / M.W, q = s.height / M.H; x.drawImage(s, X * k, Y * q, w * k, h * q, 0, 0, c.width, c.height); }
-    try { localStorage.setItem('tz_city_card', JSON.stringify({ by: 'c', key: mine.key, t: Date.now(), pic: c.toDataURL('image/webp', 0.78) })); } catch (e) { return; }   // no room: the one from before stays
+    // L8 I2: one for each part of the day of this city (game/home-street.js cards()): Inicio never shows it at another hour
+    const old = readJSON('tz_city_card'), part = KP ? KP.part(sv.city) : 'd', all3 = { v: 2, [part]: { by: 'c', key: mine.key, t: Date.now(), pic: c.toDataURL('image/webp', 0.78) } };
+    for (const n of ['d', 'g', 'n']) if (n !== part && old && old.v === 2 && old[n] && old[n].key === mine.key) all3[n] = old[n];
+    try { localStorage.setItem('tz_city_card', JSON.stringify(all3)); } catch (e) { return; }   // no room: the one from before stays
   }
   function sign() {
     if (!loading) return;
@@ -419,7 +423,7 @@
   function startFlight(f) {
     pan = null; glide = null;   // a finger that was already down takes the map again when the flight ends
     f.from = { ...cam };
-    f.t0 = performance.now();
+    f.t0 = 0;   // its first frame starts its clock: a frame comes with the time it was asked for, on a busy phone well before now, and a flight cannot begin before its start
     flight = f;
     kick();
   }
@@ -445,7 +449,8 @@
   }
   // the last picture fades out over the new one: the map and a duel's board, or two cities, never swap in one frame
   const ghost = { cv: null, t: 0 };
-  const GHOST_MS = 200;
+  const GHOST_MS = 200, LIGHT_IN = 250;   // LIGHT_IN: the city in real light comes in: one fade, nothing else changes
+  let ghostMs = GHOST_MS;
   function ghostTake() {
     if (still() || document.hidden || !M.C || !cv.width) return;
     if (!ghost.cv) ghost.cv = document.createElement('canvas');
@@ -453,12 +458,12 @@
     const x = ghost.cv.getContext('2d'), low = inLight() ? safe(() => M.light.still(), null) : null;
     if (low) x.drawImage(low, 0, 0, cv.width, cv.height);
     x.drawImage(cv, 0, 0);
-    ghost.t = -1;   // its time starts with the first frame that draws it
+    ghost.t = -1; ghostMs = GHOST_MS;   // its time starts with the first frame that draws it
   }
   function ghostDraw(now) {
     if (!ghost.t) return;
     if (ghost.t < 0) ghost.t = now;
-    const u = (now - ghost.t) / GHOST_MS;
+    const u = (now - ghost.t) / ghostMs;
     if (u >= 1) { ghost.t = 0; ghost.cv.width = 0; return; }   // its memory goes back
     g.globalAlpha = 1 - u;
     g.drawImage(ghost.cv, 0, 0, M.W, M.H);
@@ -520,6 +525,7 @@
   }
   // every house of a block: the city's own (k.b, all that the duels and the levels' street know) and the ones houses.js put in
   const housesOf = (k) => (window.TzHouses ? window.TzHouses.of(k) : k.b || []);
+  const halfWay = (l) => l.sort((a, b) => a - b)[l.length >> 1];   // the number in the middle: a few far ones do not move it
   function* prep(C) {
     if (M.scape) M.scape.lots(C);   // a block the map has as one outline only: its houses
     yield;
@@ -540,6 +546,8 @@
     const play = C.K.filter((k) => k.pc), order = C.B.filter((b) => b && b.k);
     if (!play.length) throw new Error('no playable block');
     const xs = play.map((k) => mid(k)[0]), ys = play.map((k) => mid(k)[1]);
+    // a town made bigger keeps the few blocks it had far away: its middle is where most of its blocks are
+    if (C.v >= 2) return { play, order, ctr: [halfWay(xs), halfWay(ys)] };
     return { play, order, ctr: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] };
   }
   // the city's real ground (its shape: gamekit-api/app/city_ground.py): a town has it inside, our cities in city/<id>.g.js; null = none
@@ -642,6 +650,7 @@
   function own(k) { const o = k.pc ? mineAll()[k.i] : null; return o && o.on ? o : null; }
   // the city data was cut again (S6, 1.5.0): a saved block number that is no longer a playable block is dropped
   function dropStale(C) {
+    if (/^g\d/.test(sv.city) && (C.v || 1) < 2) return;   // the first map of a town that may have a bigger one: a block won there, on another phone, waits for it
     const o = mineAll();
     for (const i of Object.keys(o)) if (!C.K[i] || !C.K[i].pc) delete o[i];
   }
@@ -736,7 +745,7 @@
     g.globalAlpha = 1;
   }
   // the capture: the block's buildings rise from the ground outward (1.5 s); done() at the end
-  function riseBlock(k, done) { rise = { k, t: performance.now(), u: 0, done }; kick(); }
+  function riseBlock(k, done) { rise = { k, t: 0, u: 0, done }; kick(); }
   function runLayer(list, now) {
     let more = false;
     for (const fn of list) {
@@ -745,6 +754,7 @@
     return more;
   }
   function stepFlight(now) {
+    if (!flight.t0) flight.t0 = now;
     const u = Math.min(1, (now - flight.t0) / flight.d), e = ease(u);
     for (const q of Object.keys(flight.to)) cam[q] = flight.from[q] + (flight.to[q] - flight.from[q]) * e;
     if (u < 1) return;
@@ -754,6 +764,7 @@
     if (!flight && waiting.length) startFlight(waiting.shift());
   }
   function stepRise(now) {
+    if (!rise.t) rise.t = now;
     rise.u = (now - rise.t) / 1500;
     if (rise.u < 1) return;
     const d = rise.done;
@@ -852,13 +863,14 @@
     lift();
     if (M.light && M.light.start) setTimeout(() => M.light.start(), 60);
     let n = 0;   // two frames drawn under it, then it goes: the same picture, and names, flags and buttons come up
-    const look = () => { if (++n < 3) { kick(); requestAnimationFrame(look); return; } KP.drop(180); keptOut(); };
+    const look = () => { if (++n < 3) { kick(); requestAnimationFrame(look); return; } KP.drop(180); keptOut(); if (M.entry && M.entry.settle) safe(() => M.entry.settle()); };
     requestAnimationFrame(look);
     if (h.tap) setTimeout(() => { if (M.scene === 'map' && !moves()) { const q = P(h.tap[0], h.tap[1], 0); tapAt(q[0], q[1]); } }, 240);
   }
-  // the city in real light is on its way. A phone that needs longer than this for it gets the sharp painted map first
-  const LIGHT_MS = 6000;
-  let lightBy = 0;   // set by afterCity
+  // the city in real light is on its way. A phone that needs longer than this for it keeps the painted map for the whole visit (light/engine.js late). HQ city.light.wait
+  const LIGHT_MS = Math.max(500, Math.min(20000, Number(B && B.cfg && safe(() => B.cfg('city.light.wait', 3000), 3000)) || 3000));
+  let lightBy = 0;   // set when a city is on the screen, and when the app comes back to it
+  function lightTime() { lightBy = performance.now() + LIGHT_MS; setTimeout(kick, LIGHT_MS + 50); }
   const lightSoon = () => performance.now() < lightBy && !!(M.light && M.light.coming && M.light.coming());
   // nothing is painted while the light is being made: what is on the screen is already the city
   const waitLight = () => known(pic) && !!pic.kept && !pic.part && lightSoon();
@@ -941,6 +953,7 @@
     if (known(pic)) rested = 0;
     return !!rested;
   }
+  const painted = () => !PIC.on || PIC.one || !canPic() || lightSoon() || known(all);   // 1.8.F: the whole city is there to pull back over (entry.js)
   const allWanted = () => !PIC.one && (allOld || !all || !steady(all));
   // props.js still works out where the trees, the lamps and the people stand: a picture made now would lose the ones on the screen
   const bare = () => !!M.props && !!M.props.making && M.props.making() === true;
@@ -1106,7 +1119,7 @@
     return true;
   }
   // light/engine.js is ready: its city takes the place of the painted one, which fades (and gives its memory back)
-  function lightOn() { ghostTake(); picGo(); stale = true; keepSoon(); }
+  function lightOn() { ghostTake(); ghostMs = LIGHT_IN; picGo(); stale = true; keepSoon(); }
   // it stops: the painted map again, at once or (hold) when its first picture is whole; until then the screen keeps what it shows
   function mapBack(hold) { picGo(); rested = hold ? -1 : 0; askKick(); }
   // the map from its ready picture -> it is on the screen
@@ -1202,6 +1215,7 @@
   }
   function duel(k) {
     if (!M.duel || !M.duel.start) return;
+    if (B && window.parent.TzBlind && window.parent.TzBlind.no('battle')) return;   // 1.9.0 L9 F5: against the clock and on a canvas: whoever plays without looking is told first
     sfx('pick');
     M.duel.start(k, M.opp(k));
   }
@@ -1254,7 +1268,7 @@
         if (pan.m > SLOP) grab(99);     // from here, without the first 8 px as a jump
         return;
       }
-      if (f.n === 2) cam.z = zIn(pan.z * f.d / pan.d);
+      if (f.n === 2) { const w = pan.z * f.d / pan.d; cam.z = zIn(w); if (w > cam.z * 1.12) deep = true; else if (w < cam.z * 1.02) deep = false; }
       putAt(pan.w, f.X, f.Y);
       track(pan);
       kick();
@@ -1262,8 +1276,10 @@
     up(e) {
       if (!touches[e.pointerId]) return;
       delete touches[e.pointerId];
-      const p = pan;
+      const p = pan, low = deep;
+      deep = false;
       if (!p) return;
+      if (low && safe(overMine, false) && safe(homeward, false)) { letGo(); return; }
       if (Object.keys(touches).length) { grab(99); return; }   // one finger of the pinch is still down: it goes on dragging
       pan = null;
       if (p.m <= SLOP) { tapAt(p.X, p.Y); return; }
@@ -1276,6 +1292,7 @@
     },
     cancel(e) {
       delete touches[e.pointerId];
+      deep = false;
       if (Object.keys(touches).length && !flight && !rise) grab(99); else pan = null;
       kick();
     },
@@ -1288,6 +1305,51 @@
     },
     back() { return false; },
   };
+  // 1.9.0 L8 I2, the way back to Inicio: with two fingers down to one's own block as far as the camera goes and a little more, and let go
+  let deep = false, homing = false;
+  const homeAt = () => { const a = B && B.homeAt && !B.toLevel ? safe(() => B.homeAt(), null) : null; return a && a.c === sv.city && a.z > 0 && M.C && M.C.K[a.b] ? a : null; };
+  function overMine() {
+    const a = homeAt(), k = a && M.C.K[a.b], l = k ? [[k.x0, k.y0], [k.x1, k.y0], [k.x1, k.y1], [k.x0, k.y1]].map((q) => P(q[0], q[1], 0)) : [];
+    return !!k && Math.min(...l.map((q) => q[0])) < M.W * 0.5 && Math.max(...l.map((q) => q[0])) > M.W * 0.5 && Math.min(...l.map((q) => q[1])) < M.H * 0.6 && Math.max(...l.map((q) => q[1])) > M.H * 0.3;
+  }
+  // where the camera has to be for a block to stand as Inicio has it (a: homeAt())
+  function asHome(a) {
+    const h = home(), dx = (M.W / 2 - a.X) / a.z, dy = (M.H * h.cy - a.Y) / a.z / Math.cos(0.92), c = Math.cos(0.62), s = Math.sin(0.62);
+    return { x: a.x + dx * c + dy * s, y: a.y - dx * s + dy * c, z: a.z, r: 0.62, t: 0.92, cy: h.cy };
+  }
+  // L8 I2, city.home.live: this page under Inicio. at(a): the camera as Inicio's -> whether it can; up(): it has been opened
+  const awake = {
+    at(a) {
+      if (a.c !== sv.city || !M.C || !M.C.K[a.b]) return false;
+      const c = asHome(a);
+      if (flight || Math.hypot(cam.x - c.x, cam.y - c.y) * a.z < 0.5 && Math.abs(cam.z - c.z) < 1e-4) return true;
+      glide = null; Object.assign(cam, c); kick();
+      return true;
+    },
+    up() {
+      const shown = () => { document.body.classList.remove('mu-asleep'); if (B.shown) B.shown(); emit('resume', { awayMs: 0, boot: false }); kick(); };
+      if (!kept()) { shown(); fly(home(), null, still() ? 1 : 900); return; }
+      KP.done((ok) => {
+        if (ok) { const f = KP.take((kind, e) => route(kind, e)); Object.assign(cam, { x: f.cam.x, y: f.cam.y, z: f.cam.z, r: 0.62, t: 0.92, cy: home().cy }); kick(); requestAnimationFrame(() => requestAnimationFrame(() => KP.drop(180))); setTimeout(() => KP.drop(180), 400); }
+        shown();
+      });
+    },
+  };
+  // the camera goes to where the block stands on Inicio, which is under this page, and the page leaves over it. -> false: not from here
+  function homeward() {
+    if (homing) return true;
+    const a = homeAt();
+    if (!a || (B.cfg && B.cfg('city.cross', true) === false) || loading || active() !== 'map' || M.cur || flight || rise || duelUp() || M.body === 'light' || sv.ftue.step !== 'done' || !near0(cam.r, 0.62) || !near0(cam.t, 0.92)) return false;
+    homing = true;
+    letGo();
+    safe(() => keepPic(true)); safe(cardPic);
+    let left = false;
+    const end = () => { if (left) return; left = true; leave(true); };
+    setTimeout(end, 1100);   // a flight that was cut, or no frames at all
+    document.body.classList.add('mu-homing');
+    fly(asHome(a), end, still() ? 1 : Math.round(Math.min(520, 240 + 160 * Math.abs(Math.log(cam.z / a.z)))));
+    return true;
+  }
   // the map keeps sliding after a flick and slows down (world metres per ms, smoothed over the last moves)
   let glide = null;
   function track(p) {
@@ -1653,11 +1715,11 @@
     leave();
     return false;
   }
-  function leave() {
+  function leave(there) {   // there: the camera is where Inicio has the block already, and the pictures are taken
+    if (there !== true && safe(homeward, false)) return;
     sv.seen = Date.now();
     note('closed');
-    safe(() => keepPic(true));
-    safe(cardPic);
+    if (there !== true) { safe(() => keepPic(true)); safe(cardPic); }
     emit('close', {});
     save();
     keep();
@@ -1677,6 +1739,7 @@
     if (document.hidden) { safe(() => keepPic(true)); picOld(); hiddenAt = Date.now(); sv.seen = hiddenAt; emit('hide', {}); save(); keep(); return; }
     const away = hiddenAt ? Date.now() - hiddenAt : 0;
     hiddenAt = 0;
+    if (!inLight()) lightTime();
     emit('resume', { awayMs: away, boot: false });
     kick();
   });
@@ -1727,13 +1790,13 @@
     T, EN, PT, lang: LANG, B, sv, save, saveSoon, on, emit, report, esc, today, night, cc: 'ES',
     coins, eurHtml, spend, grant, me, call, after, sfx,
     C: null, play: [], order: [], ctr: [0, 0], cur: null, W: 0, H: 0, bg: '#1c2627', COL,
-    cam, P, Pin, inv, fly, whenMap, whenSeen, home, boardCam, mid, sleep, kick: askKick, kickLive: kick, styleOf: (k) => styles[k.i], still: false, shade, ease, g, cv,
+    cam, P, Pin, inv, fly, whenMap, whenSeen, painted, home, boardCam, mid, sleep, kick: askKick, kickLive: kick, styleOf: (k) => styles[k.i], still: false, shade, ease, g, cv,
     layers: { under: [], map: [], over: [], ui: [] },
     styleHooks: [], blockStyle, own, claim, unclaim, mine: mineAll, freeBlocks, nearestFree, riseBlock,
-    riseOf: (b, f) => (rise && rise.k === b.k ? riseF(b, f) : f), rising: (k) => !!rise && (!k || rise.k === k), calm: () => !loading && quiet(), lightOn, mapBack,
+    riseOf: (b, f) => (rise && rise.k === b.k ? riseF(b, f) : f), lightBy: () => lightBy || Infinity, rising: (k) => !!rise && (!k || rise.k === k), calm: () => !loading && quiet(), lightOn, mapBack,
     scene: 'map', under: 'map', scenes: { map: mapScene, sheet: {} }, go, tapBlock, duelAt: duel, opp,
     sheet, closeSheet, sheetOpen: () => !!sheetOpt, toast, msg, hud, badge, note,
-    ftue, goBack, leave, setCity, firstCity, painting,
+    awake, ftue, goBack, leave, setCity, firstCity, painting,
     cities: defaultCities,
     opts: { localDecay: true, sendResult: true, drawBuildings: true },
     proj: null,
@@ -1751,8 +1814,10 @@
     try { return sv.city && M.cities.has(sv.city) ? sv.city : M.cities.def(M.cc); } catch (e) { report('cities', e); M.cities = defaultCities; }
     return sv.city && defaultCities.has(sv.city) ? sv.city : defaultCities.def(M.cc);
   }
+  window.addEventListener('teselo:shut', () => emit('rest', {}));   // the page is closing (game/rest.js): the memory of the light goes with it
   function bootCity() {
     const id = cityId();
+    on('city:loaded', () => { if (booted) lightTime(); });   // another city in the same visit has its own time for the light
     on('city:loaded', () => { if (!booted && !opening) setTimeout(afterCity, 0); });   // the first city came from the picker after a failure
     try { M.cities.load(id, afterCity); } catch (e) { report('cities load', e); cityFail(id); }
     setTimeout(() => { if (!M.C && !sheetOpt) cityFail(id); }, 12000);   // a load that never ends (a stalled file)
@@ -1760,8 +1825,7 @@
   function afterCity() {
     if (booted || !M.C) return;
     booted = true;
-    lightBy = performance.now() + LIGHT_MS;
-    setTimeout(kick, LIGHT_MS + 50);
+    lightTime();
     const first = sv.ftue.step === 'fly';
     const away = sv.seen ? Date.now() - sv.seen : 0;
     emit('resume', { awayMs: away, boot: true });
@@ -1781,11 +1845,17 @@
     });
   }
   function boot() {
+    if (B && B.asleep) document.body.classList.add('mu-asleep');
     exitName('map');
     $('x').addEventListener('click', () => goBack());
     // a tap on the dim part around a sheet = back (a sheet with back: false stays)
     $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet') && sheetOpt) goBack(); });
-    $('top').addEventListener('click', () => M.cities.picker());
+    // its second line, «3 manzanas tuyas», goes from one of theirs to the next (entry.js turn); its name opens the cities
+    $('top').addEventListener('click', (e) => {
+      const b = $('top').querySelector('b'), r = b && b.textContent ? b.getBoundingClientRect() : null;
+      if (r && r.height > 0 && e.clientY > r.top - 2 && M.entry && M.entry.turn && safe(() => M.entry.turn(), false)) { sfx('tap'); return; }
+      M.cities.picker();
+    });
     $('go').addEventListener('click', () => {
       if (rise || flight || !M.C) return;
       if (M.first && M.first.calm()) { M.first.level(); return; }   // 1.8.C: the same green button as on Inicio
