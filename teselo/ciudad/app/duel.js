@@ -3569,7 +3569,8 @@
     if (G.over) { return false; }
     return G.who === 2 || !!(G.tag && G.tag.go) || (G.auto && mineNow()) || hinting(now);
   }
-  function awake(ms) { if (G) { G.live = Math.max(G.live, performance.now() + ms); } }
+  // whoever has something to show asks for the frame too: a piece let go after a still moment found the board at rest, and it stayed frozen (HQ 101, 102)
+  function awake(ms) { if (G) { G.live = Math.max(G.live, performance.now() + ms); M.kick(); } }
   function draw(g, now) {
     if (!G || !M.C) { return false; }
     const Z = G.Z;
