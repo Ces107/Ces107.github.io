@@ -8,11 +8,23 @@
 <script src="../game/alive.js"></script>
 <script src="edges.js"></script>
 <title>Teselo</title>
+<!-- the letters, the paper and the nine covers are asked for with the page, not when hub.js has made the cards -->
+<link rel="preload" href="predict/art/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="art/paper.webp" as="image">
+<link rel="preload" href="art/cover-paint.webp" as="image">
+<link rel="preload" href="art/cover-trace.webp" as="image">
+<link rel="preload" href="art/cover-year56.webp" as="image">
+<link rel="preload" href="art/cover-planes.webp" as="image">
+<link rel="preload" href="art/cover-radio.webp" as="image">
+<link rel="preload" href="art/cover-halves.webp" as="image">
+<link rel="preload" href="art/cover-nightly.webp" as="image">
+<link rel="preload" href="art/cover-predict.webp" as="image">
+<link rel="preload" href="art/cover-board.webp" as="image">
 <link rel="stylesheet" href="../game/safe.css">
 <link rel="stylesheet" href="hub.css">
 <link rel="stylesheet" href="skin.css">
 </head>
-<body class="hub low">
+<body class="hub low wait">
 <header><button id="close" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="htitle"></h1></header>
 <main id="games"></main>
 <script src="kit.js"></script>

@@ -72,7 +72,14 @@
     return b;
   }
   $('games').classList.toggle('lead', on('paint'));
-  $('games').append(...GAMES.filter((x) => on(x.id)).map(cover));
+  const shown = GAMES.filter((x) => on(x.id));
+  $('games').append(...shown.map(cover));
+  // 1.11.0: the page is seen whole or not at all: first its paper, then every card at once with its picture and its letters. Until then the game keeps
+  // Inicio in front (TzLab.whole); WHOLE ms at most, then with what there is
+  const WHOLE = 4000, picture = (u) => { const m = new Image(); m.src = u; return m.decode ? m.decode().catch(() => null) : null; };
+  function allIn() { document.body.classList.remove('wait'); if (L && L.whole) { L.whole(window); } }
+  window.TzEnds.wait(Promise.all([picture('art/paper.webp'), ...shown.map((x) => picture('art/cover-' + x.id + '.webp')),
+    document.fonts && document.fonts.load ? document.fonts.load('600 20px "GK Fredoka"').catch(() => null) : null]), WHOLE, null, 'lab_whole').then(allIn, allIn);
 
   function out() { if (L && L.close) { L.close(); } else { history.back(); } }
   window.goBack = out;   // Android back (game/ui.js)

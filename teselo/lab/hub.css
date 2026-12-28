@@ -6,6 +6,8 @@ html, body { height: 100%; overflow: hidden; }
 body { display: flex; flex-direction: column; background: #2c5a6a; color: var(--lab-cream); font: 600 20px/1.2 "GK Fredoka", ui-rounded, system-ui, sans-serif; user-select: none; -webkit-user-select: none;
   padding: calc(6px + var(--safe-t)) var(--safe-r) var(--safe-b) var(--safe-l); transition: opacity .14s ease-in; animation: come .22s ease-out; }
 body.go { opacity: 0; }
+body.wait > * { visibility: hidden; }   /* until its pictures and its letters are in (hub.js whole) */
+body.wait { animation: none; }
 button { font: inherit; color: var(--lab-same); border: 0; padding: 0; background: none; cursor: pointer; touch-action: manipulation; }
 button:focus-visible { outline: 3px solid #ffbf3a; outline-offset: 2px; border-radius: var(--r-xl); }
 /* the page of the game: its paper, its wooden bar, the title on its ribbon, cream cards */

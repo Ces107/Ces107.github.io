@@ -146,6 +146,14 @@
   }
 
 
+  // 1.11.0: a neighbourhood of a city («Madrid · Chamberí», g1900001004: the 1st of these, its 4th) keeps the city's fiestas. The order is the
+  // server's (gamekit-api app/data/neighbours.json, `no`) and never changes
+  const WHOLE = 'madrid barcelona valencia sevilla mexico bogota lima buenosaires cordobaar rosario quito montevideo zaragoza guadalajara guatemala medellin acoruna alicante asuncion barranquilla belohorizonte bilbao cali caracas cordoba curitiba fortaleza gijon granada lahabana lapaz laplata laspalmas lisboa malaga manaus mardelplata mendoza merida monterrey murcia palma pamplona porto portoalegre puebla queretaro recife riodejaneiro salamanca salvador sanjose sansebastian santander santiago santodomingo saopaulo tucuman valladolid vigo'.split(' ');
+  function whole(city) {
+    const m = /^g19(\d{5})\d{3}$/.exec(city || '');
+    return (m && WHOLE[+m[1] - 1]) || city;
+  }
+
   const PLACE = ['', 'all', 'country', 'city'];
   function artOf(row, city) {
     if (row[5] === 'g') return 'genes/' + row[4];
@@ -166,8 +174,8 @@
     return q.lvl - p.lvl || p.days - q.days;
   }
   // every fiesta of (cc, city) overlapping [from, to] (days 'YYYY-MM-DD'), by first day; a city's own first on equal days
-  function list(cc, city, from, to, rows) {
-    const a = msOf(from < FROM ? FROM : from), b = msOf(to), out = [];
+  function list(cc, part, from, to, rows) {
+    const city = whole(part), a = msOf(from < FROM ? FROM : from), b = msOf(to), out = [];
     if (b < a) return out;
     for (let y = new Date(a).getUTCFullYear() - 1; y <= new Date(b).getUTCFullYear(); y++) {
       for (const row of rows || TABLE) {
@@ -264,7 +272,7 @@
     return got;
   }
 
-  const F = { ALL: ALL.split(' '), TABLE, STREET, FROM, CITY_CC, TZ, DAY, FLAG, PARCELS, LINES, pad, easter, startOf, scope, iso, msOf, localDay, list, onDay, street, season, seasonEnd, BULBS, look, yearOf, fresh, follow, add, open, unseen };
+  const F = { whole, ALL: ALL.split(' '), TABLE, STREET, FROM, CITY_CC, TZ, DAY, FLAG, PARCELS, LINES, pad, easter, startOf, scope, iso, msOf, localDay, list, onDay, street, season, seasonEnd, BULBS, look, yearOf, fresh, follow, add, open, unseen };
   if (typeof module !== 'undefined' && module.exports) module.exports = F;
   else root.TzFiestas = F;
 })(typeof window !== 'undefined' ? window : globalThis);

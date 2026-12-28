@@ -492,9 +492,8 @@
   };
   // st.flag: a string, or S2's owner object {nick, color, floors, pk}, or {text} (a landmark's name)
   function flagText(fl) {
-    if (typeof fl === 'string') return fl;
-    if (!fl) return '';
-    return String(fl.nick || fl.text || fl.name || '');
+    const s = typeof fl === 'string' ? fl : (fl && (fl.nick || fl.text || fl.name)) || '';
+    return String(s).trim();                                      // (the server sends a space for a guardian's block that has no name: city_live.py NO_SIGN)
   }
   function crownFor(st) {
     const pk = st.flag && st.flag.pk;
@@ -503,9 +502,12 @@
     }
     return Math.trunc(Number(st.crown) || 0) || crownOf(st.ownerId || st.owner);
   }
-  const blockNo = (i) => T('Manzana ', 'Block ') + (i + 1);
-  // the landmark's name; a guardian of the server's on a nameless block still says where it stands
-  const guardText = (i, k, st) => lmName(k) || (st.flag ? L.fullName(flagText(st.flag)) || blockNo(i) : '');
+  // what the sign over a block says; '' = no sign. A guardian's nick is its landmark's name as the server cut it («Mercado de»): the block's own name
+  // reads whole, and a block without one has no sign (1.11.0, HQ 116; until then «Manzana 9»)
+  L.signText = (k, st, guards, free) => {
+    if (guards) return lmName(k) || L.fullName(flagText(st.flag));
+    return flagText(st.flag) || (free ? lmName(k) : '');
+  };
   // what the other hooks said about block i
   function readStyle(i, k, st) {
     const mine = !!st.mine;
@@ -514,8 +516,7 @@
     kLm[i] = st.lm || st.landmark || k.lm ? 1 : 0;
     kGuard[i] = st.guard || (kLm[i] && !kOwn[i] && k.pc) ? 1 : 0;   // S2's guardian blocks, and a free playable landmark
     kSp[i] = st.sponsor && typeof st.sponsor === 'object' ? st.sponsor : null;   // S2: a real business sponsors it
-    // a guardian's nick is its landmark's name as the server cut it («Mercado de»): the block's own name reads whole
-    const txt = (kGuard[i] && !mine && !kSp[i] && guardText(i, k, st)) || flagText(st.flag) || (kLm[i] && !kOwn[i] ? lmName(k) : '');
+    const txt = L.signText(k, st, kGuard[i] && !mine && !kSp[i], kLm[i] && !kOwn[i]);
     if (txt !== kFlag[i]) { kFlag[i] = txt; kFace[i] = txt ? faceFor(k, st) : ''; kCloth[i] = clothOf(st.flag && st.flag.skin); }   // only when the flag changes
     kCrown[i] = crownFor(st);
   }

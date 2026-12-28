@@ -101,6 +101,17 @@
     const at = l.indexOf(id), ring = [...l.slice(at + 1), ...l.slice(0, Math.max(0, at))];
     return ring.find((x) => !tried.includes(x)) || '';
   }
+  // the city after `id`: first the neighbourhoods of the same city that have room (nb: the server's {of: the city, l: [{id, name, free}]}, nearest
+  // first; it says nothing while HQ has them off), then the next city of the country
+  function onward(id, tried, nb, cc) {
+    const l = nb && Array.isArray(nb.l) ? nb.l : [], x = l.find((q) => q && TOWN.test(q.id) && q.free > 0 && !tried.includes(q.id));
+    return x ? x.id : nextCity((nb && nb.of) || id, tried, cc);
+  }
+  // n whole blocks for one player and only `here` places in this city: the nearest neighbourhood where they all fit, side by side. '' = they stay
+  function together(n, here, nb) {
+    const x = here < n && nb && Array.isArray(nb.l) ? nb.l.find((q) => q && TOWN.test(q.id) && q.free >= n) : null;
+    return x ? x.id : '';
+  }
   // a new state. unlocked = the level the player would play now: from OLD_FROM on, a player from before 1.9.0 gets a whole block
   function fresh(unlocked) {
     const u = Math.max(1, Math.trunc(Number(unlocked) || 1)), old = u >= OLD_FROM;
@@ -674,7 +685,7 @@
     return s.b >= 0 && (s.s || home) && s.k > 0 && n > 0 ? { street: home ? '' : s.s, left: n, of: s.n } : null;
   }
 
-  const RULES = { seats, goers, moved1, resettle, LAYERS, TURNS, turn, midOf, lights, left, need, countryOf, cityFor, nextCity, fresh, win, extra, close, shapes, candidates, lonely, cleanStreet, streetsOf, nameOf, view, paint, steps, small, unpainted, faceOf, HOME, near, nearestCity, AT, CITIES, TWO, NEED, NEED_MAX, WELCOME, SHARE, KEEP, areaOf, house, walls, deep, hull };
+  const RULES = { seats, goers, moved1, resettle, LAYERS, TURNS, turn, midOf, lights, left, need, countryOf, cityFor, nextCity, onward, together, fresh, win, extra, close, shapes, candidates, lonely, cleanStreet, streetsOf, nameOf, view, paint, steps, small, unpainted, faceOf, HOME, near, nearestCity, AT, CITIES, TWO, NEED, NEED_MAX, WELCOME, SHARE, KEEP, areaOf, house, walls, deep, hull };
   if (typeof module !== 'undefined' && module.exports) { module.exports = RULES; return; }
 
   // ================ the page ================
@@ -830,10 +841,13 @@
   function board(id, most) {
     if (HOME.test(id)) { const a = homes().a[id] || {}; return Promise.resolve({ taken: new Set(), from: a.b >= 0 ? [a.b] : [] }); }   // nobody else builds there, and nobody is told
     const sv = read('tz_city2') || {}, W = ((sv.world || {}).maps || {})[id] || {}, own = (sv.own || {})[id] || {}, home = ((sv.meta || {}).hm || {})[id];
-    const mine = Object.keys(own).filter((i) => own[i] && own[i].on).map(Number), ask = B() && B().call ? B().call('GET', '/v1/city/map', { city: id, v: 3 }) : Promise.reject(new Error('offline'));
+    const mine = Object.keys(own).filter((i) => own[i] && own[i].on).map(Number), ask = B() && B().call ? B().call('GET', '/v1/city/map', { city: id, v: 3, nb: 1 }) : Promise.reject(new Error('offline'));
     return Promise.race([ask, after(most || 3000).then(() => null)]).catch(() => null).then((j) => {
       const owners = (j && j.owners) || W.owners || {}, held = Object.keys(owners).map(Number);
-      return { taken: new Set([...held, ...mine]), from: home !== undefined && mine.includes(home) ? [home] : mine };
+      for (const x of (j && j.nb && j.nb.l) || []) {
+        if (TOWN.test(x.id) && x.name) towns[x.id] = String(x.name).slice(0, 80);
+      }
+      return { taken: new Set([...held, ...mine]), from: home !== undefined && mine.includes(home) ? [home] : mine, nb: j && j.nb };
     });
   }
   function query(s, id, d, b) {
@@ -854,6 +868,29 @@
     const last = s.L[s.L.length - 1];
     s.c = id; s.b = k; s.s = HOME.test(id) ? '' : nameOf(d, k, last && last.c === id ? last.s : '') || cleanStreet((K.names || [])[0]);   // home: the save never has the name
   }
+  const TOLD_MS = 6000;   // street.css .tz-st-told fades in and out within it
+  // the street goes on somewhere else because `from` is full: its name is kept, and Inicio says it once, when nothing else is on it (tellMove)
+  function wentOn(s, from, id) {
+    if (towns[id]) s.tn = { ...s.tn, [id]: towns[id] };
+    if (HOME.test(from)) return;
+    s.nw = [from, id];
+  }
+  function tellMove() {
+    const s = state(), q = s.nw, menu = root.document.getElementById && root.document.getElementById('menu');
+    if (!Array.isArray(q) || !menu || !atHome() || (root.TzLayers && root.TzLayers.top())) return;       // another time
+    delete s.nw;
+    save();
+    const a = cityName(q[0]), b = cityName(q[1]), near = b.startsWith(a + ' · ') ? b.slice(a.length + 3) : '';
+    if (!a || !b || s.c !== q[1]) return;
+    const p = root.document.createElement('p');
+    p.className = 'tz-st-told';
+    p.setAttribute('role', 'status');
+    p.textContent = near
+      ? T('El centro de ' + a + ' está lleno. Tu calle sigue en ' + near + '.', 'The centre of ' + a + ' is full. Your street goes on in ' + near + '.', 'O centro de ' + a + ' está cheio. Sua rua continua em ' + near + '.')
+      : T('No queda sitio en ' + a + '. Tu calle sigue en ' + b + '.', 'There is no room left in ' + a + '. Your street goes on in ' + b + '.', 'Não há mais lugar em ' + a + '. Sua rua continua em ' + b + '.');
+    menu.append(p);
+    setTimeout(() => p.remove(), TOLD_MS);
+  }
   // the block in work has its place and its shapes: picks one when it has none -> Promise<shapes>
   function site(id, tried) {
     const s = state();
@@ -861,9 +898,13 @@
       if (s.b >= 0 && s.c === id) return d;
       const q = query(s, id, d, b), all = candidates(d.C, q), l = TOWN.test(id) || s.m === 2 ? handsome(d.C, all) : all, start = HOME.test(id) ? b.from[0] : came(s, id, l, d);
       if (start >= 0 && l.includes(start)) l.unshift(...l.splice(l.indexOf(start), 1));   // the block the player pointed at is the first
-      if (l.length) { place(s, id, l[0], d); s.a = l.slice(1, 6); return d; }
+      if (l.length) {
+        place(s, id, l[0], d); s.a = l.slice(1, 6);
+        if (tried.length) wentOn(s, tried[0], id);
+        return d;
+      }
       if (HOME.test(id)) { homeFull(id); return site(home0(), tried); }   // every block there is built: on in the public city
-      const next = tried.length < 6 ? nextCity(id, [...tried, id], country0()) : '';
+      const next = tried.length < 6 ? onward(id, [...tried, id], b.nb, country0()) : '';
       if (!next) { s.full = today(); save(); throw new Error('no free block'); }
       return site(next, [...tried, id]);
     });
@@ -873,6 +914,8 @@
   function lots(sizes, ms) {
     const s = state(), t = { ...s, L: [...s.L], no: [...(s.no || [])] }, pub = (c) => (c && !HOME.test(c) ? c : ''), got = [], tried = [];
     const lay = (id) => Promise.all([cityData(id), board(id, ms)]).then(([d, b]) => {
+      const nb = b.nb, whole = got.length || tried.length ? '' : together(sizes.length, candidates(d.C, query(t, id, d, b)).length, nb);
+      if (whole) { tried.push(id); return lay(whole); }
       while (got.length < sizes.length) {
         t.n = sizes[got.length];
         const l = candidates(d.C, query(t, id, d, b));
@@ -885,7 +928,7 @@
       }
       if (got.length === sizes.length) return got;
       tried.push(id);
-      const next = tried.length < 6 ? nextCity(id, tried, country0()) : '';
+      const next = tried.length < 6 ? onward(id, tried, nb, country0()) : '';
       if (!next) throw new Error('no free block');
       return lay(next);
     });
@@ -1018,8 +1061,19 @@
 
   // ---------------- the server: each finished block once, in order (gamekit-api app/city_street.py) ----------------
   let sending = false, sentAt = 0;
+  // once: until 28 Dec 2026 the server refused a street in a city built to 60 %, and that block stayed on this phone alone. It asks again, and
+  // seatAgain finds it another place in the same city if somebody has it by now
+  function askAgain(s) {
+    if (s.rz) return;
+    s.rz = 1;
+    for (const e of s.L) {
+      if (e.z === 2 && !e.ls && !HOME.test(e.c)) { e.z = 0; e.mv = 1; }
+    }
+  }
   function send() {
-    const s = state(), e = s.L.find((x) => x.z === 0 && !HOME.test(x.c));   // on purpose: home blocks never leave the phone
+    const s = state();
+    askAgain(s);
+    const e = s.L.find((x) => x.z === 0 && !HOME.test(x.c));   // on purpose: home blocks never leave the phone
     if (!e || sending || !B().call || !B().me || !B().me() || Date.now() - sentAt < 5000) return;
     const { c, b } = e;
     sending = true; sentAt = Date.now();
@@ -1432,6 +1486,7 @@
     send();
     if (root.TzDay && root.TzDay.up() && parts.day) parts.day.visit(box);   // the day's prize first; it calls the others when it is taken
     else each('visit', box);
+    if (state().nw) calm(tellMove);
     if (homeShow(box) || homeT) return;
     // nothing to paint from on this phone yet (the welcome block, a save that came from another phone): once Inicio is quiet
     const s = state();
@@ -1517,7 +1572,7 @@
   const whoAmI = () => { const me = B().me ? B().me() : null; return (me && me.id) || String((plat().data.meta || {}).firstDay || ''); };
   const moveSig = (s) => JSON.stringify([s.i, s.k, s.n, s.c, s.b, s.L.map((e) => [e.i, e.c, e.b])]);
   // what would go to the city `id` and where each would stand -> Promise<{ one, all }>: goers() + seats (null: no room), in, sig. NOTHING IS WRITTEN
-  function going(id) {
+  function going(id, tried) {
     return (busy || Promise.resolve()).catch(() => null).then(settle).catch(() => null).then(() => Promise.all([cityData(id), board(id)])).then(([d, b]) => {
       const s = state(), there = s.L.filter((e) => e.c === id), gift = root.TzGiftHouse ? root.TzGiftHouse.block(id, d.C) : -1;
       for (const x of s.no || []) if (x[0] === id) b.taken.add(x[1]);
@@ -1529,7 +1584,10 @@
         const p = goers(s, id, all), l = [...p.list, ...(p.cur ? [{ n: s.n, was: s.was }] : [])];
         return { ...p, sig: moveSig(s), seats: l.length ? seats(l, id, d, { taken: b.taken, there, from: gift >= 0 && !b.from.length ? [gift] : b.from, who: whoAmI(), lead: !!(p.main || p.cur), keep, by }) : [] };
       };
-      return { one: plan(false), all: plan(true) };
+      // no room where they want to go: their street stands in a neighbourhood of that city (to: which one)
+      const one = plan(false), out = [...(tried || []), id], x = one.seats || out.length > 4 ? '' : (((b.nb || {}).l) || []).find((q) => TOWN.test(q.id) && q.free > 0 && !out.includes(q.id));
+      if (x) return going(x.id, out);
+      return { one, all: plan(true), to: tried ? { id, name: cityName(id) } : null };
     });
   }
   // one of those two is done -> false: the street has changed since, or there is no room: nothing has moved

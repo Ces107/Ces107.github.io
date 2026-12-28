@@ -27,7 +27,7 @@
     try { j = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { j = null; }   // nothing yet, or broken
     const o = j && typeof j === 'object' ? j : {};
     return { draft: o.draft && typeof o.draft === 'object' ? o.draft : { to: '', say: '', i: -1, city: '' },
-      seen: Number(o.seen) || 0, orders: arr(o.orders).filter((x) => Date.now() - x.at < (x.pend ? 7 : 30) * DAY), list: arr(o.list) };
+      seen: Number(o.seen) || 0, nb: Array.isArray(o.nb) ? o.nb.map(String) : [], orders: arr(o.orders).filter((x) => Date.now() - x.at < (x.pend ? 7 : 30) * DAY), list: arr(o.list) };
   }
   const S = load();
   function store() {
@@ -417,12 +417,21 @@
 
   /* once, from the first of December to the sixth of January: the gift is shown to a player with a block of their own, on a quiet
      map, on that block, with its picture. It is never shown again, bought or not (HQ city.gift.promo) */
+  const BARRIO = /^g19\d{8}$/;   // a neighbourhood of a full city (gamekit-api app/neighbours.py): the street of the player has just come here
+  // the first time in it nothing is offered: they see their new place
+  function newHere() {
+    const c = (M.sv && M.sv.city) || '';
+    if (!BARRIO.test(c) || S.nb.includes(c)) return false;
+    S.nb = [...S.nb, c].slice(-40);
+    store();
+    return true;
+  }
   let played = false;   // a duel in this visit: the card waits for the next one
   function promo() {
     if (played || S.seen || S.list.length || S.orders.length || !isWinter(new Date()) || !ftueDone() || !M.play || !M.own || !shop().ok) return;
     if (M.B.cfg && M.B.cfg('city.gift.promo', true) === false) return;
     const l = M.play.filter((k) => M.own(k));
-    if (!l.length) return;
+    if (!l.length || newHere()) return;
     S.seen = 1;
     if (!store()) return;
     const k = l.find((x) => x.lm) || l[0], base = record(k, '', '');
