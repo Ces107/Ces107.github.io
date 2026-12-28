@@ -4,3 +4,4 @@ Allow: /
 Sitemap: https://cesio.es/teselo/gigante/sitemap.xml
 Sitemap: https://cesio.es/pueblos/sitemap.xml
 Sitemap: https://cesio.es/pueblos-sumergidos/sitemap.xml
+Sitemap: https://cesio.es/drowned-towns/sitemap.xml
