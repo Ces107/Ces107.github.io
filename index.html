@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>cesio.dev · Juegos, páginas web y herramientas para programadores</title>
-<meta name="description" content="Juegos gratis, calendario laboral, avisos de lluvia, herramientas para datos médicos y normas europeas, y skills para Claude Code.">
+<title>Cesio · Mapas de los pueblos de España, juegos y libros</title>
+<meta name="description" content="Mira crecer tu pueblo casa a casa, adivina los pueblos de tu provincia y busca los que quedaron bajo un embalse. También hay juegos gratis y libros de mapas.">
 <link rel="canonical" href="https://cesio.es/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cesio.es/">
-<meta property="og:title" content="cesio.dev · Juegos, páginas web y herramientas para programadores">
-<meta property="og:description" content="Juegos gratis, calendario laboral, avisos de lluvia y herramientas para programadores.">
+<meta property="og:title" content="Cesio · Mapas de los pueblos de España, juegos y libros">
+<meta property="og:description" content="Mira crecer tu pueblo casa a casa, adivina los pueblos de tu provincia y busca los que quedaron bajo un embalse. También hay juegos gratis y libros de mapas.">
 <meta property="og:image" content="https://cesio.es/img/og-cesio.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -345,12 +345,10 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
 @media (max-width:640px){
   body{font-size:16px}
   .wrap{padding:0 16px}
-  .nav ul{display:none}
-  .nav .tbtn.mo{margin-left:auto}
-  .nav .btn{display:none}
   .logo b{font-size:19px}
   .cta .btn{flex:1 1 auto}
-  .hero{min-height:max(calc(100svh - var(--nav)),680px)}
+  .hero .cta{gap:8px}.hero .cta .btn{flex:1 1 0;padding:17px 6px;font-size:15px;letter-spacing:.03em}
+  .hero{min-height:600px}
   .hud{display:none}
   .sec{padding:76px 0 20px}
   .sec-head{margin-bottom:28px}
@@ -367,6 +365,44 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
   .lab{padding:26px 18px;box-shadow:6px 6px 0 var(--red)}.lab-nums{gap:24px}.lab-nums b{font-size:36px}
   .list{padding:6px 18px}.li{grid-template-columns:1fr}.li em{grid-row:auto;grid-column:1}
   .browser{box-shadow:5px 5px 0 var(--shc)}
+}
+/* maps in cards, books */
+.hero .cta .btn{font-size:16px;padding:16px 26px}.hero .lead span{display:inline-block}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding-top:44px;border-top:2px solid var(--edge)}
+.cards .pic{display:block;border-bottom:2px solid var(--edge)}.cards .pic img{width:100%;aspect-ratio:8/5;object-fit:cover}
+.cards .app h3{font-size:clamp(23px,2.4vw,30px);line-height:1.08}.cards .app p{font-size:18px;color:var(--ink)}
+.cards .acts,.book .acts{margin-top:auto;padding-top:12px}
+.app[hidden],.book[hidden]{display:none}
+.books{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.book{display:flex;flex-direction:column;gap:18px;padding:26px;background:var(--card);border:2px solid var(--edge)}
+.book.big{grid-column:span 2;flex-direction:row;align-items:center;gap:32px;padding:32px}
+.book .cov{flex:none;display:block}.book.big .cov{width:42%}
+.book .cov img{width:100%;border:1px solid rgba(22,20,18,.35);box-shadow:7px 7px 0 var(--shc);transition:transform .2s ease}
+.book .cov:hover img{transform:translate(-3px,-3px)}
+.book .txt{display:flex;flex-direction:column;gap:10px;flex:1;min-width:0}
+.book h3{margin:0;font:800 19px/1.14 var(--sym);letter-spacing:-.02em}.book.big h3{font-size:clamp(23px,2.3vw,30px)}
+.book p{margin:0;font-size:17px;line-height:1.4}.book .price{font:600 20px/1.2 var(--mono)}.book .price small{display:block;margin-top:5px;font-size:14px;color:var(--mut);font-weight:500}
+.book .btn{white-space:normal;text-align:center;line-height:1.2}
+.book:not(.big) .btn{width:100%;padding:13px 8px}
+.wide{margin:28px 0 0}.wide .proj:first-child,.wide .game:first-child{border-top:0}
+.sec-head .cta{margin-left:auto}
+.noche~main .hero{min-height:600px}
+.noche~main .band{bottom:16%}
+@media (max-width:900px){
+  :root{--nav:104px}
+  .nav .wrap{flex-wrap:wrap;gap:0 12px;align-content:center}
+  .nav .logo{height:56px;margin-right:auto}
+  .nav ul{order:9;width:100%;margin:0;justify-content:space-between;height:46px}
+  .nav ul a{padding:14px 6px 16px;font-size:13.5px;letter-spacing:.02em;color:var(--ink)}
+  .nav li.pc{display:none}
+}
+@media (max-width:980px){.books{grid-template-columns:repeat(2,minmax(0,1fr))}.sec-head .cta{margin-left:0}}
+@media (max-width:760px){
+  .cards{grid-template-columns:1fr;padding-top:32px}
+  #mapas{padding-top:44px}
+  .books{gap:14px}.book{padding:14px;gap:14px}.book.big{padding:16px;gap:18px;align-items:flex-start}
+  .book h3{font-size:16.5px}.book p{font-size:16px}.book .cov img{box-shadow:4px 4px 0 var(--shc)}
+  .book:not(.big) .btn{font-size:12.5px;letter-spacing:.02em}
 }
 .calm *,.calm *::before,.calm *::after{animation:none!important;transition:none!important}
 .calm{scroll-behavior:auto}
@@ -386,12 +422,12 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
       <b>CESIO</b><small>.dev</small>
     </a>
     <ul>
-      <li><a href="#proyectos">Proyectos</a></li>
+      <li><a href="#mapas">Mapas</a></li>
       <li><a href="#juegos">Juegos</a></li>
-      <li><a href="#herramientas">Herramientas</a></li>
-      <li><a href="#apps">Apps</a></li>
-      <li><a href="#lab">Laboratorio</a></li>
-      <li><a href="#contacto">Contacto</a></li>
+      <li><a href="#libros">Libros</a></li>
+      <li class="pc"><a href="#proyectos">Páginas web</a></li>
+      <li><a href="#herramientas">Programadores</a></li>
+      <li class="pc"><a href="#contacto">Contacto</a></li>
     </ul>
     <button class="tbtn mo" id="motion" type="button" aria-pressed="false" aria-label="Parar las animaciones" title="Activar o parar las animaciones">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14"/><rect x="13.8" y="5" width="4.2" height="14"/></svg>
@@ -400,10 +436,6 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
       <svg class="moon-i" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
       <svg class="sun-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
     </button>
-    <a class="btn btn-p btn-s" href="https://github.com/Ces107">
-      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
-      GitHub
-    </a>
   </div>
 </header>
 
@@ -414,8 +446,8 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
       <div class="rays"></div>
       <div class="sun"></div>
       <div class="band"><div class="bk"><div class="row">
-        <span>cesio.dev<i>■</i></span><span>juegos y páginas web<i>■</i></span><span>herramientas para programadores<i>■</i></span><span>cesio.dev<i>■</i></span><span>juegos y páginas web<i>■</i></span><span>herramientas para programadores<i>■</i></span>
-        <span>cesio.dev<i>■</i></span><span>juegos y páginas web<i>■</i></span><span>herramientas para programadores<i>■</i></span><span>cesio.dev<i>■</i></span><span>juegos y páginas web<i>■</i></span><span>herramientas para programadores<i>■</i></span>
+        <span>mapas de los pueblos de España<i>■</i></span><span>juegos<i>■</i></span><span>libros<i>■</i></span><span>mapas de los pueblos de España<i>■</i></span><span>juegos<i>■</i></span><span>libros<i>■</i></span><span>mapas de los pueblos de España<i>■</i></span><span>juegos<i>■</i></span><span>libros<i>■</i></span>
+        <span>mapas de los pueblos de España<i>■</i></span><span>juegos<i>■</i></span><span>libros<i>■</i></span><span>mapas de los pueblos de España<i>■</i></span><span>juegos<i>■</i></span><span>libros<i>■</i></span><span>mapas de los pueblos de España<i>■</i></span><span>juegos<i>■</i></span><span>libros<i>■</i></span>
       </div></div></div>
       <svg class="reg a" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="13" cy="13" r="6"/><path d="M13 0v26M0 13h26"/></svg>
       <svg class="reg b" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="13" cy="13" r="6"/><path d="M13 0v26M0 13h26"/></svg>
@@ -434,28 +466,20 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
 
     <div class="wrap hero-in">
       <h1 class="word" id="h" data-solid><span class="cs">CESIO</span><span class="dev">.dev</span></h1>
-      <p class="lead">Juegos, páginas web y herramientas <span>para programadores.</span></p>
+      <p class="lead">Mapas de los pueblos de España, <span>juegos y libros.</span></p>
       <div class="cta">
-        <a class="btn btn-a" href="#proyectos">Ver proyectos
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg></a>
-        <a class="btn btn-g" href="https://github.com/Ces107">GitHub</a>
-        <a class="btn btn-g" href="https://www.agensi.io/creators/cesar-pereiro">Skills para Claude Code</a>
+        <a class="btn btn-a" href="#mapas">Mapas</a>
+        <a class="btn btn-g" href="#juegos">Juegos</a>
+        <a class="btn btn-g" href="#libros">Libros</a>
       </div>
     </div>
   </section>
 
-  <div class="strip" aria-hidden="true">
-    <div class="tape"><div class="row">
-      <span>Python</span><span>FastAPI</span><span>Java</span><span>Spring</span><span>Kotlin</span><span>Android</span><span>React</span><span>DICOM</span><span>HL7</span><span>FHIR</span><span>GitHub Actions</span><span>Playwright</span><span>Claude Code</span>
-      <span>Python</span><span>FastAPI</span><span>Java</span><span>Spring</span><span>Kotlin</span><span>Android</span><span>React</span><span>DICOM</span><span>HL7</span><span>FHIR</span><span>GitHub Actions</span><span>Playwright</span><span>Claude Code</span>
-    </div></div>
-  </div>
-
-  <section id="proyectos" class="sec" aria-labelledby="hp">
+  <section id="mapas" class="sec" aria-labelledby="hw">
     <div class="wrap">
       <div class="sec-head rv">
-        <div><div class="kicker">Proyectos</div><h2 id="hp">Páginas web <span class="serif">y programas.</span></h2></div>
-        <p>Se usan en el navegador, sin registro.</p>
+        <div><h2 style="margin-top:0" id="hw">Mapas de <span class="serif">los pueblos.</span></h2></div>
+        <p>Gratis y sin registro.</p>
       </div>
 
       <article class="proj rv" id="pueblos">
@@ -471,8 +495,8 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
         <div class="shot">
           <div class="bg-tint" style="background:#c98a4b" aria-hidden="true"></div>
           <div class="browser"><div class="bar"><i></i><i></i><i></i><span>cesio.es/pueblos</span></div>
-            <img src="img/pueblos-d.webp" width="1280" height="800" alt="Un municipio de España visto desde el aire, con sus edificios en tres dimensiones" loading="lazy"></div>
-          <div class="phone"><img src="img/pueblos-m.webp" width="540" height="1169" alt="Mira crecer tu pueblo en el móvil" loading="lazy"></div>
+            <picture><source media="(max-width:700px)" srcset="img/pueblos-d7.webp"><img src="img/pueblos-d.webp" width="1280" height="800" alt="Un municipio de España visto desde el aire, con sus edificios en tres dimensiones" loading="lazy"></picture></div>
+          <div class="phone"><picture><source media="(max-width:700px)" srcset="img/pueblos-m3.webp"><img src="img/pueblos-m.webp" width="540" height="1169" alt="Mira crecer tu pueblo en el móvil" loading="lazy"></picture></div>
         </div>
       </article>
 
@@ -489,8 +513,8 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
         <div class="shot">
           <div class="bg-tint" style="background:#c9301c" aria-hidden="true"></div>
           <div class="browser"><div class="bar"><i></i><i></i><i></i><span>cesio.es/adivina-pueblos</span></div>
-            <img src="img/adivina-d.webp" width="1280" height="800" alt="Mapa de los pueblos de Sevilla con 64 de 106 rellenos en negro" loading="lazy"></div>
-          <div class="phone"><img src="img/adivina-m.webp" width="540" height="1169" alt="Mapa de los pueblos de Cádiz en el móvil" loading="lazy"></div>
+            <picture><source media="(max-width:700px)" srcset="img/adivina-d7.webp"><img src="img/adivina-d.webp" width="1280" height="800" alt="Mapa de los pueblos de Sevilla con 64 de 106 rellenos en negro" loading="lazy"></picture></div>
+          <div class="phone"><picture><source media="(max-width:700px)" srcset="img/adivina-m3.webp"><img src="img/adivina-m.webp" width="540" height="1169" alt="Mapa de los pueblos de Cádiz en el móvil" loading="lazy"></picture></div>
         </div>
       </article>
 
@@ -507,220 +531,77 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
         <div class="shot">
           <div class="bg-tint" style="background:#1f6fb2" aria-hidden="true"></div>
           <div class="browser"><div class="bar"><i></i><i></i><i></i><span>cesio.es/pueblos-sumergidos</span></div>
-            <img src="img/sumergidos-d.webp" width="1280" height="800" alt="Mapa de 1943 de Riaño, con media imagen cubierta por el embalse" loading="lazy"></div>
-          <div class="phone"><img src="img/sumergidos-m.webp" width="540" height="1169" alt="Pueblos sumergidos en el móvil" loading="lazy"></div>
+            <picture><source media="(max-width:700px)" srcset="img/sumergidos-d7.webp"><img src="img/sumergidos-d.webp" width="1280" height="800" alt="Mapa de 1943 de Riaño, con media imagen cubierta por el embalse" loading="lazy"></picture></div>
+          <div class="phone"><picture><source media="(max-width:700px)" srcset="img/sumergidos-m3.webp"><img src="img/sumergidos-m.webp" width="540" height="1169" alt="Pueblos sumergidos en el móvil" loading="lazy"></picture></div>
         </div>
       </article>
 
-      <article class="proj rv" id="drowned">
-        <div>
-          <div class="num">04</div>
-          <h3>Drowned Towns</h3>
-          <p>37 pueblos de Estados Unidos que quedaron bajo un lago artificial. Arrastra la barra: a un lado el mapa de antes, al otro el lago de hoy.</p>
-          <ul class="chips"><li class="live">Gratis</li><li>En inglés</li></ul>
-          <div class="acts">
-            <a class="btn btn-a" href="https://cesio.es/drowned-towns/">Ver los mapas</a>
+      <!-- data-from: the card stays asleep until that moment, and also after it if its page is not online yet -->
+      <div class="cards">
+        <article class="app rv" id="enciende" data-from="2026-12-30T19:00:00+01:00" hidden>
+          <a class="pic" href="https://cesio.es/enciende/" tabindex="-1" aria-hidden="true"><img src="img/enciende-c.webp" width="800" height="500" alt="" loading="lazy"></a>
+          <div class="body">
+            <h3>Enciende tu pueblo</h3>
+            <p>Los 8.132 pueblos de España, de noche y a oscuras. Escribe el tuyo, toca tu casa y enciende su luz.</p>
+            <ul class="chips"><li class="live">Gratis</li><li>8.132 pueblos</li></ul>
+            <div class="acts"><a class="btn btn-a" href="https://cesio.es/enciende/">Buscar mi pueblo</a></div>
           </div>
-        </div>
-        <div class="shot">
-          <div class="bg-tint" style="background:#1f6fb2" aria-hidden="true"></div>
-          <div class="browser"><div class="bar"><i></i><i></i><i></i><span>cesio.es/drowned-towns</span></div>
-            <img src="img/drowned-d.webp" width="1280" height="800" alt="Mapa de 1891 de Browns Bridge, Georgia, con el lago Lanier dibujado encima en un lado" loading="lazy"></div>
-          <div class="phone"><img src="img/drowned-m.webp" width="540" height="1169" alt="Drowned Towns en el móvil" loading="lazy"></div>
-        </div>
-      </article>
-
-      <article class="proj rv" id="jubilacion">
-        <div>
-          <div class="num">05</div>
-          <h3>Se jubila un compañero</h3>
-          <p>Una porra para el grupo del trabajo: cada uno pone la hora a la que cree que se va a levantar el primer lunes. También hay frases para la tarjeta y juegos para la fiesta.</p>
-          <ul class="chips"><li class="live">Gratis</li><li>Tarjeta para imprimir</li><li>Se manda por WhatsApp</li></ul>
-          <div class="acts">
-            <a class="btn btn-a" href="https://cesio.es/jubilacion/">Abrir el reloj</a>
+        </article>
+        <article class="app rv" id="camino" data-from="2026-12-31T12:00:00+01:00" hidden>
+          <a class="pic" href="https://cesio.es/camino/" tabindex="-1" aria-hidden="true"><img src="img/camino-c.webp" width="800" height="500" alt="" loading="lazy"></a>
+          <div class="body">
+            <h3>El Camino de Sarria a Santiago, casa a casa</h3>
+            <p>Los 114,7 kilómetros en un mapa que se recorre bajando por la página, con los edificios que hay junto al camino.</p>
+            <ul class="chips"><li class="live">Gratis</li><li>Cuánto falta desde cada aldea</li></ul>
+            <div class="acts"><a class="btn btn-a" href="https://cesio.es/camino/">Ver el mapa</a></div>
           </div>
-        </div>
-        <div class="shot">
-          <div class="bg-tint" style="background:#e9be58" aria-hidden="true"></div>
-          <div class="browser"><div class="bar"><i></i><i></i><i></i><span>cesio.es/jubilacion</span></div>
-            <img src="img/jubilacion-d.webp" width="1280" height="800" alt="Un despertador rojo a las once y una hoja con los relojes que han firmado diez compañeros" loading="lazy"></div>
-          <div class="phone"><img src="img/jubilacion-m.webp" width="540" height="1169" alt="El reloj de la jubilación en el móvil" loading="lazy"></div>
-        </div>
-      </article>
-
-      <article class="proj rv" id="calendario">
-        <div>
-          <div class="num">06</div>
-          <h3>El Calendario Laboral</h3>
-          <p>Festivos 2027 de toda España: BOE, puentes, locales y calendario escolar.</p>
-          <ul class="chips"><li class="live">Gratis</li></ul>
-          <div class="acts">
-            <a class="btn btn-a" href="https://elcalendariolaboral.es/">Abrir el calendario laboral</a>
-            <a class="btn btn-g" href="https://elcalendariolaboral.es/calendario-escolar/">Calendario escolar</a>
-            <a class="btn btn-g" href="https://elcalendariolaboral.es/vacaciones-escolares/navidad/">Vacaciones de Navidad</a>
+        </article>
+        <article class="app rv" id="calles">
+          <a class="pic" href="https://cesio.es/teselo/calles/" tabindex="-1" aria-hidden="true"><img src="img/calles-c.webp" width="800" height="500" alt="" loading="lazy"></a>
+          <div class="body">
+            <h3>Por qué se llama así tu calle</h3>
+            <p>A quién deben su nombre 284 calles de 20 ciudades de España, y cómo eran desde el aire en 1956.</p>
+            <ul class="chips"><li class="live">Gratis</li><li>20 ciudades</li></ul>
+            <div class="acts"><a class="btn btn-a" href="https://cesio.es/teselo/calles/">Elegir ciudad</a></div>
           </div>
-        </div>
-        <div class="shot">
-          <div class="bg-tint" style="background:#dc2626" aria-hidden="true"></div>
-          <div class="browser"><div class="bar"><i></i><i></i><i></i><span>elcalendariolaboral.es/madrid</span></div>
-            <img src="img/calendario-d.webp" width="1280" height="800" alt="El Calendario Laboral: festivos 2027 de Madrid, mes a mes" loading="lazy"></div>
-          <div class="phone"><img src="img/calendario-m.webp" width="540" height="1169" alt="El Calendario Laboral en el móvil" loading="lazy"></div>
-        </div>
-      </article>
-
-      <article class="proj rv">
-        <div>
-          <div class="num">07</div>
-          <h3>riuà</h3>
-          <p>Mapa con el riesgo de lluvia extrema y de riadas en la Comunitat Valenciana.</p>
-          <ul class="chips"><li class="live">Gratis</li><li>Se actualiza cada hora</li><li>Código abierto</li></ul>
-          <div class="acts">
-            <a class="btn btn-a" href="https://cesio.es/riua/">Abrir el mapa</a>
-            <a class="btn btn-g" href="https://github.com/Ces107/riua">Código en GitHub</a>
+        </article>
+        <article class="app rv" id="abuelos">
+          <a class="pic" href="https://cesio.es/abuelos/" tabindex="-1" aria-hidden="true"><img src="img/abuelos-c.webp" width="800" height="500" alt="" loading="lazy"></a>
+          <div class="body">
+            <h3>La casa de los abuelos</h3>
+            <p>Preguntas para que los abuelos cuenten cómo era su casa, su calle y su pueblo. Hay una entrevista para imprimir.</p>
+            <ul class="chips"><li class="live">Gratis</li><li>29 preguntas</li></ul>
+            <div class="acts"><a class="btn btn-a" href="https://cesio.es/abuelos/">Ver las preguntas</a></div>
           </div>
-        </div>
-        <div class="shot">
-          <div class="bg-tint" style="background:#c9a96a" aria-hidden="true"></div>
-          <div class="browser"><div class="bar"><i></i><i></i><i></i><span>cesio.es/riua</span></div>
-            <img src="img/riua-d.webp" width="1280" height="800" alt="riuà: mapa de la Comunitat Valenciana con el aviso de lluvia por municipio" loading="lazy"></div>
-          <div class="phone"><img src="img/riua-m.webp" width="540" height="1169" alt="riuà en el móvil" loading="lazy"></div>
-        </div>
-      </article>
-
-      <article class="proj rv">
-        <div>
-          <div class="num">08</div>
-          <h3>Oposición de controlador aéreo</h3>
-          <p>Temario para preparar la oposición de controlador aéreo, con un plan de estudio para cada día.</p>
-          <ul class="chips"><li class="live">Gratis</li><li>Temario</li><li>Exámenes de prueba</li></ul>
-          <div class="acts">
-            <a class="btn btn-a" href="https://cesio.es/atc-oposicion/">Abrir el temario</a>
+        </article>
+        <article class="app rv" id="jubilacion">
+          <a class="pic" href="https://cesio.es/jubilacion/" tabindex="-1" aria-hidden="true"><img src="img/jubilacion-c.webp" width="800" height="500" alt="" loading="lazy"></a>
+          <div class="body">
+            <h3>Se jubila un compañero</h3>
+            <p>Una porra para el grupo del trabajo: cada uno pone la hora a la que cree que se va a levantar el primer lunes. También hay frases para la tarjeta y juegos para la fiesta.</p>
+            <ul class="chips"><li class="live">Gratis</li><li>Tarjeta para imprimir</li><li>Se manda por WhatsApp</li></ul>
+            <div class="acts"><a class="btn btn-a" href="https://cesio.es/jubilacion/">Abrir el reloj</a></div>
           </div>
-        </div>
-        <div class="shot">
-          <div class="bg-tint" style="background:#3b63c9" aria-hidden="true"></div>
-          <div class="browser"><div class="bar"><i></i><i></i><i></i><span>cesio.es/atc-oposicion</span></div>
-            <img src="img/atc-d.webp" width="1280" height="800" alt="Índice del temario de la oposición de controlador aéreo" loading="lazy"></div>
-          <div class="phone"><img src="img/atc-m.webp" width="540" height="1169" alt="Temario de la oposición de controlador aéreo en el móvil" loading="lazy"></div>
-        </div>
-      </article>
-
-      <article class="proj rv">
-        <div>
-          <div class="num">09</div>
-          <h3>Launch Check</h3>
-          <p>Escribe la dirección de tu web y verás sus fallos marcados en la pantalla de un móvil.</p>
-          <ul class="chips"><li class="live">Gratis</li><li>Código abierto</li></ul>
-          <div class="acts">
-            <a class="btn btn-a" href="https://launch-check-upz2.onrender.com">Probar con mi web</a>
-            <a class="btn btn-g" href="https://github.com/Ces107/agent-forge/tree/main/skills/launch-check">Código en GitHub</a>
+        </article>
+        <article class="app rv" id="drowned">
+          <a class="pic" href="https://cesio.es/drowned-towns/" tabindex="-1" aria-hidden="true"><img src="img/drowned-c.webp" width="800" height="500" alt="" loading="lazy"></a>
+          <div class="body">
+            <h3>Drowned Towns</h3>
+            <p>37 pueblos de Estados Unidos que quedaron bajo un lago artificial. Arrastra la barra: a un lado el mapa de antes, al otro el lago de hoy.</p>
+            <ul class="chips"><li class="live">Gratis</li><li>En inglés</li></ul>
+            <div class="acts"><a class="btn btn-a" href="https://cesio.es/drowned-towns/">Ver los mapas</a></div>
           </div>
-        </div>
-        <div class="shot">
-          <div class="bg-tint" style="background:#22c55e" aria-hidden="true"></div>
-          <div class="browser"><div class="bar"><i></i><i></i><i></i><span>launch-check-upz2.onrender.com</span></div>
-            <img src="img/launchcheck-d.webp" width="1280" height="800" alt="Launch Check: una web en un móvil con tres fallos marcados" loading="lazy"></div>
-          <div class="phone"><img src="img/launchcheck-m.webp" width="540" height="1169" alt="Launch Check en el móvil" loading="lazy"></div>
-        </div>
-      </article>
-
-      <article class="proj rv">
-        <div>
-          <div class="num">10</div>
-          <h3>Faro</h3>
-          <p>Ejemplos de páginas web para negocios locales, como un bar o un gimnasio.</p>
-          <ul class="chips"><li class="live">Demostración</li><li>7 diseños</li></ul>
-          <div class="acts">
-            <a class="btn btn-a" href="https://cesio.es/faro/">Ver los ejemplos</a>
-            <a class="btn btn-g" href="https://github.com/Ces107/faro">Código en GitHub</a>
-          </div>
-        </div>
-        <div class="shot">
-          <div class="bg-tint" style="background:#4f6bff" aria-hidden="true"></div>
-          <div class="browser"><div class="bar"><i></i><i></i><i></i><span>cesio.es/faro</span></div>
-            <img src="img/faro-d.webp" width="1280" height="800" alt="Faro: portada con ejemplos de webs para un bar y un gimnasio" loading="lazy"></div>
-          <div class="phone"><img src="img/faro-m.webp" width="540" height="1169" alt="Faro en el móvil" loading="lazy"></div>
-        </div>
-      </article>
-
-      <article class="proj rv">
-        <div>
-          <div class="num">11</div>
-          <h3>zesFin</h3>
-          <p>Apunta tus ahorros e inversiones y calcula cuándo podrías dejar de trabajar.</p>
-          <ul class="chips"><li class="live">Demostración</li><li>Finanzas personales</li></ul>
-          <div class="acts">
-            <a class="btn btn-a" href="https://cesio.es/zesFin">Probar zesFin</a>
-            <a class="btn btn-g" href="https://github.com/Ces107/zesFin">Código en GitHub</a>
-          </div>
-        </div>
-        <div class="shot">
-          <div class="bg-tint" style="background:#10b981" aria-hidden="true"></div>
-          <div class="browser"><div class="bar"><i></i><i></i><i></i><span>cesio.es/zesFin</span></div>
-            <img src="img/zesfin-d.webp" width="1280" height="800" alt="zesFin: resumen de ahorros e inversiones" loading="lazy"></div>
-          <div class="phone"><img src="img/zesfin-m.webp" width="540" height="1169" alt="zesFin en el móvil" loading="lazy"></div>
-        </div>
-      </article>
+        </article>
+      </div>
     </div>
   </section>
 
   <section id="juegos" class="sec" aria-labelledby="hg">
     <div class="wrap">
       <div class="sec-head rv">
-        <div><div class="kicker">Juegos y simuladores</div><h2 id="hg">Juegos <span class="serif">gratis.</span></h2></div>
+        <div><h2 style="margin-top:0" id="hg">Juegos <span class="serif">gratis.</span></h2></div>
         <p>En el navegador, en el móvil o en Windows.</p>
       </div>
-
-      <article class="game rv">
-        <div class="stage">
-          <div class="win tilt" data-gallery="atc">
-            <div class="tb"><img src="img/atcsim-icon.png" alt="" width="16" height="16">ATC Sim<span class="ctl" aria-hidden="true"><i>—</i><i>☐</i><i>✕</i></span></div>
-            <div class="scr"><img src="img/atcsim-radar.webp" width="1280" height="720" alt="ATC Sim: pantalla de radar con aviones y un aviso de fallo de radio" loading="lazy"></div>
-          </div>
-          <div class="thumbs" role="group" aria-label="Capturas de ATC Sim">
-            <button type="button" aria-pressed="true" data-for="atc" data-src="img/atcsim-radar.webp" data-alt="Pantalla de radar con un aviso de fallo de radio"><img src="img/atcsim-radar.webp" alt="" loading="lazy"></button>
-            <button type="button" aria-pressed="false" data-for="atc" data-src="img/atcsim-r31.webp" data-alt="Pantalla de radar con una zona cerrada al paso de aviones"><img src="img/atcsim-r31.webp" alt="" loading="lazy"></button>
-            <button type="button" aria-pressed="false" data-for="atc" data-src="img/atcsim-debrief.webp" data-alt="Resultado de la partida: 90 puntos de 100"><img src="img/atcsim-debrief.webp" alt="" loading="lazy"></button>
-            <button type="button" aria-pressed="false" data-for="atc" data-src="img/atcsim-menu.webp" data-alt="Menú para elegir el modo de juego y el nivel"><img src="img/atcsim-menu.webp" alt="" loading="lazy"></button>
-          </div>
-        </div>
-        <div>
-          <div class="num">01</div>
-          <h3>ATC Sim</h3>
-          <p>Simulador de controlador aéreo: evita que los aviones se acerquen demasiado mientras atiendes avisos y emergencias.</p>
-          <div class="gnums"><div><b>10</b><span>niveles</span></div><div><b>~30</b><span>aviones a la vez</span></div></div>
-          <ul class="chips"><li class="live">Gratis</li><li>Windows</li></ul>
-          <div class="acts">
-            <a class="btn btn-a dl" href="https://cesio.es/atc-oposicion/descargas/ATC-Sim-Setup.exe">Descargar para Windows<small>16 MB</small></a>
-            <a class="btn btn-g" href="https://cesio.es/atc-oposicion/practica/aptitude/game-sector-sim.html">Jugar en el navegador</a>
-          </div>
-        </div>
-      </article>
-
-      <article class="game rev rv">
-        <div class="stage">
-          <div class="arcade tilt" data-gallery="ship" data-auto="2600">
-            <div class="scr"><img src="img/shipit-chaos.webp" width="630" height="500" alt="Ship It!: errores, correos y peticiones de última hora alrededor de un portátil" loading="lazy">
-              <a class="play" href="ship-it/"><span>▶ Jugar ahora</span></a></div>
-            <div class="leds" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></div>
-          </div>
-          <div hidden>
-            <button data-for="ship" data-src="img/shipit-chaos.webp"></button><button data-for="ship" data-src="img/shipit-start.webp"></button>
-            <button data-for="ship" data-src="img/shipit-report.webp"></button><button data-for="ship" data-src="img/shipit-week.webp"></button>
-            <button data-for="ship" data-src="img/shipit-zen.webp"></button>
-          </div>
-        </div>
-        <div>
-          <div class="num">02</div>
-          <h3>Ship It!</h3>
-          <p>Publica tu programa antes de que acabe el tiempo: aplasta los errores y rechaza las ideas de última hora.</p>
-          <div class="gnums"><div><b>60<small style="font-size:.5em"> s</small></b><span>por partida</span></div><div><b>3</b><span>niveles de dificultad</span></div></div>
-          <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Móvil</li></ul>
-          <div class="acts">
-            <a class="btn btn-a" href="ship-it/">▶ Jugar ahora</a>
-          </div>
-        </div>
-      </article>
 
       <article class="game rv">
         <div class="stage">
@@ -735,43 +616,20 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
           </div>
         </div>
         <div>
-          <div class="num">03</div>
+          <div class="num">01</div>
           <h3>Teselo</h3>
           <p>Puzle de bloques: encaja las piezas para llenar filas y columnas. Cada día hay un reto nuevo.</p>
           <div class="gnums"><div><b>1</b><span>reto al día</span></div></div>
           <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Móvil</li></ul>
           <div class="acts">
             <a class="btn btn-a" href="teselo/">▶ Jugar ahora</a>
+            <a class="btn btn-g" href="https://play.google.com/store/apps/details?id=io.github.ces107.teselo&amp;referrer=utm_source%3Dcesio%26utm_medium%3Dportada">Instalar en Android</a>
             <a class="btn btn-g" href="teselo/gigante/">Convierte una calle en un gigante</a>
           </div>
         </div>
       </article>
 
       <article class="game rev rv">
-        <div class="stage">
-          <div class="arcade tilt" data-gallery="atascazo" data-auto="2600">
-            <div class="scr"><img src="img/atascazo-play.webp" width="630" height="500" alt="Atascazo: un parking lleno de coches de colores y el camión que espera los de su color" loading="lazy">
-              <a class="play" href="atascazo/"><span>▶ Jugar ahora</span></a></div>
-            <div class="leds" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
-          </div>
-          <div hidden>
-            <button data-for="atascazo" data-src="img/atascazo-play.webp"></button><button data-for="atascazo" data-src="img/atascazo-menu.webp"></button>
-            <button data-for="atascazo" data-src="img/atascazo-map.webp"></button><button data-for="atascazo" data-src="img/atascazo-daily.webp"></button>
-          </div>
-        </div>
-        <div>
-          <div class="num">04</div>
-          <h3>Atascazo</h3>
-          <p>Saca los coches del parking y súbelos al camión de su color antes de que se llene el arcén. Cada día hay un nivel nuevo.</p>
-          <div class="gnums"><div><b>1</b><span>reto al día</span></div><div><b>240</b><span>niveles</span></div></div>
-          <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Móvil</li></ul>
-          <div class="acts">
-            <a class="btn btn-a" href="atascazo/">▶ Jugar ahora</a>
-          </div>
-        </div>
-      </article>
-
-      <article class="game rv">
         <div class="stage">
           <div class="arcade tilt" data-gallery="hilvana" data-auto="2600">
             <div class="scr"><img src="img/hilvana-play.webp" width="630" height="500" alt="Hilvana: la rueda de letras y el crucigrama a medio resolver" loading="lazy">
@@ -784,13 +642,88 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
           </div>
         </div>
         <div>
-          <div class="num">05</div>
+          <div class="num">02</div>
           <h3>Hilvana</h3>
           <p>Juego de palabras en español: une letras para completar el crucigrama y adivina la palabra del día.</p>
           <div class="gnums"><div><b>1</b><span>palabra al día</span></div><div><b>600</b><span>niveles</span></div></div>
           <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Móvil</li></ul>
           <div class="acts">
             <a class="btn btn-a" href="hilvana/">▶ Jugar ahora</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="game rv">
+        <div class="stage">
+          <div class="arcade tilt" data-gallery="atascazo" data-auto="2600">
+            <div class="scr"><img src="img/atascazo-play.webp" width="630" height="500" alt="Atascazo: un parking lleno de coches de colores y el camión que espera los de su color" loading="lazy">
+              <a class="play" href="atascazo/"><span>▶ Jugar ahora</span></a></div>
+            <div class="leds" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+          </div>
+          <div hidden>
+            <button data-for="atascazo" data-src="img/atascazo-play.webp"></button><button data-for="atascazo" data-src="img/atascazo-menu.webp"></button>
+            <button data-for="atascazo" data-src="img/atascazo-map.webp"></button><button data-for="atascazo" data-src="img/atascazo-daily.webp"></button>
+          </div>
+        </div>
+        <div>
+          <div class="num">03</div>
+          <h3>Atascazo</h3>
+          <p>Saca los coches del parking y súbelos al camión de su color antes de que se llene el arcén. Cada día hay un nivel nuevo.</p>
+          <div class="gnums"><div><b>1</b><span>reto al día</span></div><div><b>240</b><span>niveles</span></div></div>
+          <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Móvil</li></ul>
+          <div class="acts">
+            <a class="btn btn-a" href="atascazo/">▶ Jugar ahora</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="game rev rv">
+        <div class="stage">
+          <div class="win tilt" data-gallery="atc">
+            <div class="tb"><img src="img/atcsim-icon.png" alt="" width="16" height="16">ATC Sim<span class="ctl" aria-hidden="true"><i>—</i><i>☐</i><i>✕</i></span></div>
+            <div class="scr"><img src="img/atcsim-radar.webp" width="1280" height="720" alt="ATC Sim: pantalla de radar con aviones y un aviso de fallo de radio" loading="lazy"></div>
+          </div>
+          <div class="thumbs" role="group" aria-label="Capturas de ATC Sim">
+            <button type="button" aria-pressed="true" data-for="atc" data-src="img/atcsim-radar.webp" data-alt="Pantalla de radar con un aviso de fallo de radio"><img src="img/atcsim-radar.webp" alt="" loading="lazy"></button>
+            <button type="button" aria-pressed="false" data-for="atc" data-src="img/atcsim-r31.webp" data-alt="Pantalla de radar con una zona cerrada al paso de aviones"><img src="img/atcsim-r31.webp" alt="" loading="lazy"></button>
+            <button type="button" aria-pressed="false" data-for="atc" data-src="img/atcsim-debrief.webp" data-alt="Resultado de la partida: 90 puntos de 100"><img src="img/atcsim-debrief.webp" alt="" loading="lazy"></button>
+            <button type="button" aria-pressed="false" data-for="atc" data-src="img/atcsim-menu.webp" data-alt="Menú para elegir el modo de juego y el nivel"><img src="img/atcsim-menu.webp" alt="" loading="lazy"></button>
+          </div>
+        </div>
+        <div>
+          <div class="num">04</div>
+          <h3>ATC Sim</h3>
+          <p>Simulador de controlador aéreo: evita que los aviones se acerquen demasiado mientras atiendes avisos y emergencias.</p>
+          <div class="gnums"><div><b>10</b><span>niveles</span></div><div><b>~30</b><span>aviones a la vez</span></div></div>
+          <ul class="chips"><li class="live">Gratis</li><li>Windows</li></ul>
+          <div class="acts">
+            <a class="btn btn-a dl" href="https://cesio.es/atc-oposicion/descargas/ATC-Sim-Setup.exe">Descargar para Windows<small>16 MB</small></a>
+            <a class="btn btn-g" href="https://cesio.es/atc-oposicion/practica/aptitude/game-sector-sim.html">Jugar en el navegador</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="game rv">
+        <div class="stage">
+          <div class="arcade tilt" data-gallery="ship" data-auto="2600">
+            <div class="scr"><img src="img/shipit-chaos.webp" width="630" height="500" alt="Ship It!: errores, correos y peticiones de última hora alrededor de un portátil" loading="lazy">
+              <a class="play" href="ship-it/"><span>▶ Jugar ahora</span></a></div>
+            <div class="leds" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div hidden>
+            <button data-for="ship" data-src="img/shipit-chaos.webp"></button><button data-for="ship" data-src="img/shipit-start.webp"></button>
+            <button data-for="ship" data-src="img/shipit-report.webp"></button><button data-for="ship" data-src="img/shipit-week.webp"></button>
+            <button data-for="ship" data-src="img/shipit-zen.webp"></button>
+          </div>
+        </div>
+        <div>
+          <div class="num">05</div>
+          <h3>Ship It!</h3>
+          <p>Publica tu programa antes de que acabe el tiempo: aplasta los errores y rechaza las ideas de última hora.</p>
+          <div class="gnums"><div><b>60<small style="font-size:.5em"> s</small></b><span>por partida</span></div><div><b>3</b><span>niveles de dificultad</span></div></div>
+          <ul class="chips"><li class="live">Gratis</li><li>Navegador</li><li>Móvil</li></ul>
+          <div class="acts">
+            <a class="btn btn-a" href="ship-it/">▶ Jugar ahora</a>
           </div>
         </div>
       </article>
@@ -818,36 +751,208 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
         </div>
       </article>
 
-      <article class="game rv">
-        <div class="stage">
-          <div class="fde">
-            <img class="launcher tilt" src="img/fde-launcher.webp" width="340" height="330" alt="Ventana para empezar una partida de fde-lab en Windows" loading="lazy">
-            <div class="term big" aria-label="Ejemplo de los mensajes de una partida de fde-lab">
-              <div>Chat del equipo</div>
-              <div class="y">16:10 · Nuria</div>
-              <div>Un cliente dice que está recibiendo facturas duplicadas. ¿Puedes mirarlo?</div>
-              <div class="y">16:13 · Carla</div>
-              <div>Veo errores en la base de datos desde las 15:50. ¿Te ayudo?</div>
-              <div class="y">16:16 · Nuria</div>
-              <div>El cliente me llama cada diez minutos. ¿A qué hora estará arreglado?</div>
-              <div><span class="d">▌</span></div>
-            </div>
-          </div>
-        </div>
-        <div>
-          <div class="num">07</div>
-          <h3>fde-lab</h3>
-          <p>Juego para programadores: arregla un servicio caído mientras los clientes te escriben.</p>
-          <ul class="chips"><li>Windows</li><li class="priv">En desarrollo</li></ul>
-        </div>
-      </article>
     </div>
   </section>
+
+  <section id="libros" class="sec" aria-labelledby="hb">
+    <div class="wrap">
+      <div class="sec-head rv">
+        <div><h2 style="margin-top:0" id="hb">Libros <span class="serif">de papel.</span></h2></div>
+        <p>Se compran en Amazon.</p>
+      </div>
+
+      <!-- data-sale: asleep until libros.js has the address of the book (on_sale.py writes it) -->
+      <div class="books">
+        <article class="book big rv" data-sale="todos" hidden>
+          <a class="cov" href="#" rel="noopener" tabindex="-1" aria-hidden="true"><img src="img/libros/todos.webp" width="440" height="622" alt="" loading="lazy"></a>
+          <div class="txt">
+            <h3>Todos los pueblos de España</h3>
+            <p>El plano de los 8.132 municipios, casa a casa y a la misma escala.</p>
+            <div class="acts"><a class="btn btn-a" href="#" rel="noopener" aria-label="Comprar «Todos los pueblos de España» en Amazon">Comprar en Amazon</a></div>
+          </div>
+        </article>
+        <article class="book big rv" data-sale="abuelos" hidden>
+          <a class="cov" href="#" rel="noopener" tabindex="-1" aria-hidden="true"><img src="img/libros/abuelos.webp" width="440" height="550" alt="" loading="lazy"></a>
+          <div class="txt">
+            <h3>La casa de los abuelos</h3>
+            <p>100 preguntas sobre su casa y su pueblo, para que las contesten a mano.</p>
+            <div class="acts"><a class="btn btn-a" href="#" rel="noopener" aria-label="Comprar «La casa de los abuelos» en Amazon">Comprar en Amazon</a></div>
+          </div>
+        </article>
+        <article class="book big rv">
+          <a class="cov" href="https://www.amazon.es/dp/B0HXZ972R8" rel="noopener" tabindex="-1" aria-hidden="true"><img src="img/libros/atlas.webp" width="440" height="605" alt="" loading="lazy"></a>
+          <div class="txt">
+            <h3>Atlas de los pueblos sumergidos</h3>
+            <p>48 lugares que hoy están bajo un embalse: el mapa de antes, con el agua de ahora encima.</p>
+            <div class="price">22,07 € <small>tapa blanda</small></div>
+            <div class="acts"><a class="btn btn-a" href="https://www.amazon.es/dp/B0HXZ972R8" rel="noopener" aria-label="Comprar «Atlas de los pueblos sumergidos» en Amazon">Comprar en Amazon</a></div>
+          </div>
+        </article>
+        <article class="book big rv">
+          <a class="cov" href="https://www.amazon.es/dp/B0HY1WH7JN" rel="noopener" tabindex="-1" aria-hidden="true"><img src="img/libros/enigmas.webp" width="440" height="605" alt="" loading="lazy"></a>
+          <div class="txt">
+            <h3>Enigmas en el mapa de España</h3>
+            <p>40 trozos del mapa oficial, a toda página, y 240 retos para resolver mirándolos.</p>
+            <div class="price">14,94 € <small>tapa blanda</small></div>
+            <div class="acts"><a class="btn btn-a" href="https://www.amazon.es/dp/B0HY1WH7JN" rel="noopener" aria-label="Comprar «Enigmas en el mapa de España» en Amazon">Comprar en Amazon</a></div>
+          </div>
+        </article>
+        <article class="book rv">
+          <a class="cov" href="https://www.amazon.es/dp/B0HSNJYHWM" rel="noopener" tabindex="-1" aria-hidden="true"><img src="img/libros/camino-frances-es.webp" width="340" height="525" alt="" loading="lazy"></a>
+          <div class="txt">
+            <h3>Diario del Camino de Santiago 2027</h3>
+            <p>Para el Camino Francés: las 33 etapas y sitio para los sellos y los recuerdos.</p>
+            <div class="acts"><a class="btn btn-a" href="https://www.amazon.es/dp/B0HSNJYHWM" rel="noopener" aria-label="Comprar «Diario del Camino de Santiago 2027» en Amazon">Comprar en Amazon</a></div>
+          </div>
+        </article>
+        <article class="book rv">
+          <a class="cov" href="https://www.amazon.es/dp/B0HTZ3XNZ6" rel="noopener" tabindex="-1" aria-hidden="true"><img src="img/libros/camino-portugues-es.webp" width="340" height="525" alt="" loading="lazy"></a>
+          <div class="txt">
+            <h3>Diario del Camino Portugués 2027</h3>
+            <p>De Oporto a Santiago, por el centro o por la costa, con sitio para los sellos.</p>
+            <div class="acts"><a class="btn btn-a" href="https://www.amazon.es/dp/B0HTZ3XNZ6" rel="noopener" aria-label="Comprar «Diario del Camino Portugués 2027» en Amazon">Comprar en Amazon</a></div>
+          </div>
+        </article>
+        <article class="book rv">
+          <a class="cov" href="https://www.amazon.es/dp/B0HT2X5S5C" data-en rel="noopener" tabindex="-1" aria-hidden="true"><img src="img/libros/camino-frances-en.webp" width="340" height="525" alt="" loading="lazy"></a>
+          <div class="txt">
+            <h3>Camino de Santiago Journal 2027</h3>
+            <p>El diario del Camino Francés, en inglés.</p>
+            <div class="acts"><a class="btn btn-a" href="https://www.amazon.es/dp/B0HT2X5S5C" data-en rel="noopener" aria-label="Comprar «Camino de Santiago Journal 2027» en Amazon">Comprar en Amazon</a></div>
+          </div>
+        </article>
+        <article class="book rv">
+          <a class="cov" href="https://www.amazon.es/dp/B0HTZ1GZFW" data-en rel="noopener" tabindex="-1" aria-hidden="true"><img src="img/libros/camino-portugues-en.webp" width="340" height="525" alt="" loading="lazy"></a>
+          <div class="txt">
+            <h3>Camino Portugués Journal 2027</h3>
+            <p>El diario del Camino Portugués, en inglés.</p>
+            <div class="acts"><a class="btn btn-a" href="https://www.amazon.es/dp/B0HTZ1GZFW" data-en rel="noopener" aria-label="Comprar «Camino Portugués Journal 2027» en Amazon">Comprar en Amazon</a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="proyectos" class="sec" aria-labelledby="hp">
+    <div class="wrap">
+      <div class="sec-head rv">
+        <div><h2 style="margin-top:0" id="hp">Otras <span class="serif">páginas web.</span></h2></div>
+        <p>Se usan en el navegador, sin registro.</p>
+      </div>
+
+      <article class="proj rv" id="calendario">
+        <div>
+          <div class="num">01</div>
+          <h3>El Calendario Laboral</h3>
+          <p>Festivos 2027 de toda España: BOE, puentes, locales y calendario escolar.</p>
+          <ul class="chips"><li class="live">Gratis</li></ul>
+          <div class="acts">
+            <a class="btn btn-a" href="https://elcalendariolaboral.es/">Abrir el calendario laboral</a>
+            <a class="btn btn-g" href="https://elcalendariolaboral.es/calendario-escolar/">Calendario escolar</a>
+            <a class="btn btn-g" href="https://elcalendariolaboral.es/vacaciones-escolares/navidad/">Vacaciones de Navidad</a>
+          </div>
+        </div>
+        <div class="shot">
+          <div class="bg-tint" style="background:#dc2626" aria-hidden="true"></div>
+          <div class="browser"><div class="bar"><i></i><i></i><i></i><span>elcalendariolaboral.es/madrid</span></div>
+            <picture><source media="(max-width:700px)" srcset="img/calendario-d7.webp"><img src="img/calendario-d.webp" width="1280" height="800" alt="El Calendario Laboral: festivos 2027 de Madrid, mes a mes" loading="lazy"></picture></div>
+          <div class="phone"><picture><source media="(max-width:700px)" srcset="img/calendario-m3.webp"><img src="img/calendario-m.webp" width="540" height="1169" alt="El Calendario Laboral en el móvil" loading="lazy"></picture></div>
+        </div>
+      </article>
+
+      <article class="proj rv" id="riua">
+        <div>
+          <div class="num">02</div>
+          <h3>riuà</h3>
+          <p>Mapa con el riesgo de lluvia extrema y de riadas en la Comunitat Valenciana.</p>
+          <ul class="chips"><li class="live">Gratis</li><li>Se actualiza cada hora</li><li>Código abierto</li></ul>
+          <div class="acts">
+            <a class="btn btn-a" href="https://cesio.es/riua/">Abrir el mapa</a>
+            <a class="btn btn-g" href="https://github.com/Ces107/riua">Código en GitHub</a>
+          </div>
+        </div>
+        <div class="shot">
+          <div class="bg-tint" style="background:#c9a96a" aria-hidden="true"></div>
+          <div class="browser"><div class="bar"><i></i><i></i><i></i><span>cesio.es/riua</span></div>
+            <picture><source media="(max-width:700px)" srcset="img/riua-d7.webp"><img src="img/riua-d.webp" width="1280" height="800" alt="riuà: mapa de la Comunitat Valenciana con el aviso de lluvia por municipio" loading="lazy"></picture></div>
+          <div class="phone"><picture><source media="(max-width:700px)" srcset="img/riua-m3.webp"><img src="img/riua-m.webp" width="540" height="1169" alt="riuà en el móvil" loading="lazy"></picture></div>
+        </div>
+      </article>
+
+      <article class="proj rv">
+        <div>
+          <div class="num">03</div>
+          <h3>Oposición de controlador aéreo</h3>
+          <p>Temario para preparar la oposición de controlador aéreo, con un plan de estudio para cada día.</p>
+          <ul class="chips"><li class="live">Gratis</li><li>Temario</li><li>Exámenes de prueba</li></ul>
+          <div class="acts">
+            <a class="btn btn-a" href="https://cesio.es/atc-oposicion/">Abrir el temario</a>
+          </div>
+        </div>
+        <div class="shot">
+          <div class="bg-tint" style="background:#3b63c9" aria-hidden="true"></div>
+          <div class="browser"><div class="bar"><i></i><i></i><i></i><span>cesio.es/atc-oposicion</span></div>
+            <picture><source media="(max-width:700px)" srcset="img/atc-d7.webp"><img src="img/atc-d.webp" width="1280" height="800" alt="Índice del temario de la oposición de controlador aéreo" loading="lazy"></picture></div>
+          <div class="phone"><picture><source media="(max-width:700px)" srcset="img/atc-m3.webp"><img src="img/atc-m.webp" width="540" height="1169" alt="Temario de la oposición de controlador aéreo en el móvil" loading="lazy"></picture></div>
+        </div>
+      </article>
+
+      <article class="proj rv">
+        <div>
+          <div class="num">04</div>
+          <h3>zesFin</h3>
+          <p>Apunta tus ahorros e inversiones y calcula cuándo podrías dejar de trabajar.</p>
+          <ul class="chips"><li class="live">Demostración</li><li>Finanzas personales</li></ul>
+          <div class="acts">
+            <a class="btn btn-a" href="https://cesio.es/zesFin">Probar zesFin</a>
+            <a class="btn btn-g" href="https://github.com/Ces107/zesFin">Código en GitHub</a>
+          </div>
+        </div>
+        <div class="shot">
+          <div class="bg-tint" style="background:#10b981" aria-hidden="true"></div>
+          <div class="browser"><div class="bar"><i></i><i></i><i></i><span>cesio.es/zesFin</span></div>
+            <picture><source media="(max-width:700px)" srcset="img/zesfin-d7.webp"><img src="img/zesfin-d.webp" width="1280" height="800" alt="zesFin: resumen de ahorros e inversiones" loading="lazy"></picture></div>
+          <div class="phone"><picture><source media="(max-width:700px)" srcset="img/zesfin-m3.webp"><img src="img/zesfin-m.webp" width="540" height="1169" alt="zesFin en el móvil" loading="lazy"></picture></div>
+        </div>
+      </article>
+
+      <article class="proj rv" id="faro">
+        <div>
+          <div class="num">05</div>
+          <h3>Faro</h3>
+          <p>Ejemplos de páginas web para negocios locales, como un bar o un gimnasio.</p>
+          <ul class="chips"><li class="live">Demostración</li><li>7 diseños</li></ul>
+          <div class="acts">
+            <a class="btn btn-a" href="https://cesio.es/faro/">Ver los ejemplos</a>
+            <a class="btn btn-g" href="https://github.com/Ces107/faro">Código en GitHub</a>
+          </div>
+        </div>
+        <div class="shot">
+          <div class="bg-tint" style="background:#4f6bff" aria-hidden="true"></div>
+          <div class="browser"><div class="bar"><i></i><i></i><i></i><span>cesio.es/faro</span></div>
+            <picture><source media="(max-width:700px)" srcset="img/faro-d7.webp"><img src="img/faro-d.webp" width="1280" height="800" alt="Faro: portada con ejemplos de webs para un bar y un gimnasio" loading="lazy"></picture></div>
+          <div class="phone"><picture><source media="(max-width:700px)" srcset="img/faro-m3.webp"><img src="img/faro-m.webp" width="540" height="1169" alt="Faro en el móvil" loading="lazy"></picture></div>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <div class="strip" aria-hidden="true">
+    <div class="tape"><div class="row">
+      <span>Python</span><span>FastAPI</span><span>Java</span><span>Spring</span><span>Kotlin</span><span>Android</span><span>React</span><span>DICOM</span><span>HL7</span><span>FHIR</span><span>GitHub Actions</span><span>Playwright</span><span>Claude Code</span>
+      <span>Python</span><span>FastAPI</span><span>Java</span><span>Spring</span><span>Kotlin</span><span>Android</span><span>React</span><span>DICOM</span><span>HL7</span><span>FHIR</span><span>GitHub Actions</span><span>Playwright</span><span>Claude Code</span>
+    </div></div>
+  </div>
 
   <section id="herramientas" class="sec" aria-labelledby="ht">
     <div class="wrap">
       <div class="sec-head rv">
         <div><div class="kicker">Herramientas</div><h2 id="ht">Para <span class="serif">programadores.</span></h2></div>
+        <div class="cta">
+          <a class="btn btn-p" href="https://github.com/Ces107"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg> GitHub</a>
+          <a class="btn btn-g" href="https://www.agensi.io/creators/cesar-pereiro">Skills para Claude Code</a>
+        </div>
       </div>
 
       <div class="tools">
@@ -958,6 +1063,49 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
           <h3>Todo el código</h3>
           <p>github.com/Ces107</p>
         </a>
+      </div>
+      <div class="wide">
+      <article class="proj rv">
+        <div>
+          <h3>Launch Check</h3>
+          <p>Escribe la dirección de tu web y verás sus fallos marcados en la pantalla de un móvil.</p>
+          <ul class="chips"><li class="live">Gratis</li><li>Código abierto</li></ul>
+          <div class="acts">
+            <a class="btn btn-a" href="https://launch-check-upz2.onrender.com">Probar con mi web</a>
+            <a class="btn btn-g" href="https://github.com/Ces107/agent-forge/tree/main/skills/launch-check">Código en GitHub</a>
+          </div>
+        </div>
+        <div class="shot">
+          <div class="bg-tint" style="background:#22c55e" aria-hidden="true"></div>
+          <div class="browser"><div class="bar"><i></i><i></i><i></i><span>launch-check-upz2.onrender.com</span></div>
+            <picture><source media="(max-width:700px)" srcset="img/launchcheck-d7.webp"><img src="img/launchcheck-d.webp" width="1280" height="800" alt="Launch Check: una web en un móvil con tres fallos marcados" loading="lazy"></picture></div>
+          <div class="phone"><picture><source media="(max-width:700px)" srcset="img/launchcheck-m3.webp"><img src="img/launchcheck-m.webp" width="540" height="1169" alt="Launch Check en el móvil" loading="lazy"></picture></div>
+        </div>
+      </article>
+
+      <article class="game rv">
+        <div class="stage">
+          <div class="fde">
+            <img class="launcher tilt" src="img/fde-launcher.webp" width="340" height="330" alt="Ventana para empezar una partida de fde-lab en Windows" loading="lazy">
+            <div class="term big" aria-label="Ejemplo de los mensajes de una partida de fde-lab">
+              <div>Chat del equipo</div>
+              <div class="y">16:10 · Nuria</div>
+              <div>Un cliente dice que está recibiendo facturas duplicadas. ¿Puedes mirarlo?</div>
+              <div class="y">16:13 · Carla</div>
+              <div>Veo errores en la base de datos desde las 15:50. ¿Te ayudo?</div>
+              <div class="y">16:16 · Nuria</div>
+              <div>El cliente me llama cada diez minutos. ¿A qué hora estará arreglado?</div>
+              <div><span class="d">▌</span></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <h3>fde-lab</h3>
+          <p>Juego para programadores: arregla un servicio caído mientras los clientes te escriben.</p>
+          <ul class="chips"><li>Windows</li><li class="priv">En desarrollo</li></ul>
+        </div>
+      </article>
+
       </div>
     </div>
   </section>
@@ -1117,12 +1265,10 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
     <div class="wrap rv">
       <div class="kicker">Contacto</div>
       <h2 id="hc"><span class="serif">Escríbenos</span></h2>
-      <p>Para encargar una herramienta o preguntar por un proyecto.</p>
+      <p>Para preguntar por un mapa, un juego o un libro, o para encargar un programa.</p>
       <a class="mail" href="mailto:hello@cesio.dev">hello@cesio.dev</a>
       <div class="cta">
         <a class="btn btn-p" href="mailto:hello@cesio.dev">Escribir un correo</a>
-        <a class="btn btn-g" href="https://github.com/Ces107">GitHub</a>
-        <a class="btn btn-g" href="https://www.agensi.io/creators/cesar-pereiro">Skills para Claude Code</a>
       </div>
     </div>
   </section>
@@ -1136,7 +1282,24 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
   </div>
 </footer>
 
+<script src="libros.js" defer></script>
 <script src="js/matter.min.js" defer></script>
+<script>
+/* cards that wake up by themselves. On this PC, ?ver=todo shows them all */
+document.addEventListener('DOMContentLoaded', function(){
+  var all = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]ver=todo/.test(location.search), L = window.LIBROS || {}, each = function(q, f){ document.querySelectorAll(q).forEach(f); };
+  each('[data-sale]', function(b){ var u = L[b.dataset.sale]; if (!u && !all) return; b.querySelectorAll('a').forEach(function(a){ a.href = u || '#'; }); b.hidden = false; });
+  each('[data-from]', function(c){
+    if (all) { c.hidden = false; return; }
+    if (Date.now() < Date.parse(c.dataset.from)) return;
+    fetch(new URL(c.querySelector('a').href).pathname, {method: 'HEAD'}).then(function(r){ if (r.ok) c.hidden = false; }).catch(function(){});
+  });
+  /* the diaries in English: the visitor's own Amazon, by the clock of the phone */
+  var z = ''; try { z = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {}
+  var shop = /^America\//.test(z) ? 'com' : /^Europe\/(London|Belfast)$/.test(z) ? 'co.uk' : '';
+  if (shop) each('a[data-en]', function(a){ a.href = a.href.replace('amazon.es', 'amazon.' + shop); });
+});
+</script>
 <script>
 (function(){
   /* motion: full by default (the OS setting is not forced on you); the pause button turns the movement off and remembers it */
@@ -1283,12 +1446,12 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
     Composite.add(world, ceil);
 
     var SET = [
-      ['Cs', 55, 'cesio.dev', '#top', 'red'], ['Te', 52, 'Teselo', '#juegos', 'yel'], ['In', 49, 'riuà', '#proyectos', 'pap'],
-      ['He', 2, 'Herramientas', '#herramientas', 'ink'], ['Ca', 20, 'Calendario laboral', '#calendario', 'red'], ['At', 85, 'ATC Sim', '#juegos', 'yel'],
-      ['La', 57, 'Launch Check', '#proyectos', 'ink'], ['Hf', 72, 'Hilvana', '#juegos', 'pap'], ['As', 33, 'Atascazo', '#juegos', 'red'],
-      ['Ag', 47, 'Skills para Claude Code', '#herramientas', 'yel'], ['Pu', 94, 'Laboratorio', '#lab', 'ink'], ['F', 9, 'Faro', '#proyectos', 'pap']
+      ['Cs', 55, 'cesio.dev', '#top', 'red'], ['Pu', 94, 'Mira crecer tu pueblo', '#pueblos', 'yel'], ['Es', 99, 'Enigmas en el mapa de España', '#libros', 'pap'],
+      ['Te', 52, 'Teselo', '#juegos', 'ink'], ['At', 85, 'Atlas de los pueblos sumergidos', '#libros', 'red'], ['Po', 84, 'Por qué se llama así tu calle', '#calles', 'yel'],
+      ['La', 57, 'La casa de los abuelos', '#abuelos', 'ink'], ['Hf', 72, 'Hilvana', '#juegos', 'pap'], ['As', 33, 'Atascazo', '#juegos', 'red'],
+      ['Ca', 20, 'Diario del Camino de Santiago', '#libros', 'yel'], ['Se', 34, 'Se jubila un compañero', '#jubilacion', 'ink'], ['Ag', 47, 'Skills para Claude Code', '#herramientas', 'pap']
     ];
-    var EXTRA = [['Au', 79], ['Fe', 26], ['Ne', 10], ['Li', 3], ['Zn', 30], ['Si', 14], ['Ti', 22], ['Co', 27], ['Ni', 28], ['Cu', 29], ['Mg', 12], ['Na', 11], ['Ar', 18], ['Br', 35]];
+    var EXTRA = [['Au', 79], ['Fe', 26], ['Ne', 10], ['In', 49, 'riuà', '#riua'], ['Cl', 17, 'Calendario laboral', '#calendario'], ['F', 9, 'Faro', '#faro'], ['He', 2, 'Herramientas', '#herramientas'], ['Pa', 91, 'Parley', '#juegos'], ['S', 16, 'Ship It!', '#juegos'], ['Li', 3], ['Zn', 30], ['Si', 14], ['Ti', 22], ['Co', 27], ['Ni', 28], ['Cu', 29], ['Mg', 12], ['Na', 11], ['Ar', 18], ['Br', 35]];
     var SCH = {
       red: {bg: '#C8321E', fg: '#F2B705', edge: function(d){ return d ? '#0e0c0b' : '#161412'; }},
       yel: {bg: '#F2B705', fg: '#161412', edge: function(d){ return d ? '#0e0c0b' : '#161412'; }},
@@ -1447,7 +1610,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
         else if (b.dataset.a === 'add') {
           var d = EXTRA[(Math.random() * EXTRA.length) | 0], s = ts();
           if (tiles.length > 70) { Composite.remove(world, tiles.shift()); }
-          addTile([d[0], d[1], '', '', null], s + Math.random() * (W - 2 * s), mode === 'down' ? -s : H * .5); kick();
+          addTile([d[0], d[1], d[2], d[3], null], s + Math.random() * (W - 2 * s), mode === 'down' ? -s : H * .5); kick();
         } else if (b.dataset.a === 'reset') {
           tiles.forEach(function(t){ Composite.remove(world, t); }); tiles = []; setMode('down'); drop(); kick();
         }
