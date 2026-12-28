@@ -34,7 +34,11 @@
   const S = { street: false, pub: false, duels: 0, wins: 0, last: null, ready: false, M: null, k: null, city: link ? link.city : '', owner: null, shown: '' };
 
   // ---------------- counters (no ids, no cookies: city_public.py) ----------------
+  // our own browsers are not counted: ?nosotros=1 once on any page of cesio.es, ?nosotros=0 undoes it; nor is a page on any other host
+  const OURS = (() => { try { const q = new URLSearchParams(location.search).get('nosotros'); if (q !== null) localStorage.setItem('adivina:nosotros', q === '0' ? '0' : '1'); } catch (e) { /* closed store */ }
+    try { return location.hostname !== 'cesio.es' || localStorage.getItem('adivina:nosotros') === '1'; } catch (e) { return false; } })();
   function count(ev, extra) {
+    if (OURS) return;
     const body = JSON.stringify(Object.assign({ ev, city: calle ? 'calle' : S.city || 'none', block: calle ? -1 : S.k ? S.k.i : (link ? link.block : -1) }, extra || {}));
     try {
       if (navigator.sendBeacon && navigator.sendBeacon(API + '/v1/city/web', new Blob([body], { type: 'text/plain' }))) return;

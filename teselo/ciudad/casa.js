@@ -15,7 +15,11 @@
   const text = G ? G.parse(location.href) : '', gift = text ? G.unpack(text) : null;
   const backText = G && !text ? G.parseBack(location.href) : '', back = backText ? G.unpackBack(backText) : null, itself = text || backText;
 
+  // our own browsers are not counted: ?nosotros=1 once on any page of cesio.es, ?nosotros=0 undoes it; nor is a page on any other host
+  const OURS = (() => { try { const q = new URLSearchParams(location.search).get('nosotros'); if (q !== null) localStorage.setItem('adivina:nosotros', q === '0' ? '0' : '1'); } catch (e) { /* closed store */ }
+    try { return location.hostname !== 'cesio.es' || localStorage.getItem('adivina:nosotros') === '1'; } catch (e) { return false; } })();
   function count(ev) {
+    if (OURS) return;
     const body = JSON.stringify({ ev, city: 'casa', block: -1 });
     try { if (navigator.sendBeacon && navigator.sendBeacon(API + '/v1/city/web', new Blob([body], { type: 'text/plain' }))) return; } catch (e) { /* not counted */ }
   }

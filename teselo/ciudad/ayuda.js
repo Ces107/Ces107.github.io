@@ -10,7 +10,11 @@
   const $ = (id) => doc.getElementById(id), ANDROID = /Android/i.test(navigator.userAgent || ''), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const what = K ? K.parse(location.href) : null;
   let A = null, d = null, game = null, board = null, lost = 0, moves = [], face = 0, sent = '';
+  // our own browsers are not counted: ?nosotros=1 once on any page of cesio.es, ?nosotros=0 undoes it; nor is a page on any other host
+  const OURS = (() => { try { const q = new URLSearchParams(location.search).get('nosotros'); if (q !== null) localStorage.setItem('adivina:nosotros', q === '0' ? '0' : '1'); } catch (e) { /* closed store */ }
+    try { return location.hostname !== 'cesio.es' || localStorage.getItem('adivina:nosotros') === '1'; } catch (e) { return false; } })();
   function count(ev) {
+    if (OURS) return;
     const body = JSON.stringify({ ev, city: 'ayuda', block: -1 });
     try { if (navigator.sendBeacon && navigator.sendBeacon(API + '/v1/city/web', new Blob([body], { type: 'text/plain' }))) return; } catch (e) { /* not counted */ }
   }

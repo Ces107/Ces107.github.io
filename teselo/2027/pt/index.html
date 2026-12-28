@@ -1039,7 +1039,9 @@ root.TzCardMake = { words, tell, open, six };
 const E = window.TzEnds, P = window.CARD, C = window.TzCard, M = window.TzCardMake, API = 'https://gamekit-api.onrender.com', PKG = 'io.github.ces107.teselo', lang = P.lang, doc = document;
 const T = (es, en, pt) => { if (lang === 'pt') return pt; return lang === 'es' ? es : en; }, $ = (id) => doc.getElementById(id), host = $('scene'), say = $('say'), go = $('go'), snd = $('snd');
 const UA = navigator.userAgent || '', ANDROID = /Android/i.test(UA), APPLE = /iPhone|iPad|iPod/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
-const count = (ev) => { const body = JSON.stringify({ ev, city: String(P.year), block: -1 }); try { if (navigator.sendBeacon) navigator.sendBeacon(API + '/v1/city/web', new Blob([body], { type: 'text/plain' })); } catch (e) { /* not counted */ } };
+const OURS = (() => { try { const q = new URLSearchParams(location.search).get('nosotros'); if (q !== null) localStorage.setItem('adivina:nosotros', q === '0' ? '0' : '1'); } catch (e) { /* closed store */ }
+try { return location.hostname !== 'cesio.es' || localStorage.getItem('adivina:nosotros') === '1'; } catch (e) { return false; } })();
+const count = (ev) => { if (OURS) { return; } const body = JSON.stringify({ ev, city: String(P.year), block: -1 }); try { if (navigator.sendBeacon) navigator.sendBeacon(API + '/v1/city/web', new Blob([body], { type: 'text/plain' })); } catch (e) { /* not counted */ } };
 const log = (e) => { try { console.warn('[card]', e && e.message); } catch (x) { /* no console */ } };
 const NAMES = window.TzCityNames, HERE = window.TzCardCities;
 let zone = '';

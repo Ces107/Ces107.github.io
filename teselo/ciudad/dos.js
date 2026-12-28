@@ -9,8 +9,11 @@
   const ANDROID = /Android/i.test(navigator.userAgent || ''), here = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), q = new URLSearchParams(location.search);
   const api = here ? 'ws://' + location.hostname + ':' + (Number(q.get('api')) || 8124) : API.replace('https', 'wss');   // a look at it on a developer's machine never reaches the real server
   const seen = {};
+  // our own browsers are not counted: ?nosotros=1 once on any page of cesio.es, ?nosotros=0 undoes it; nor is a page on any other host
+  const OURS = (() => { try { const q = new URLSearchParams(location.search).get('nosotros'); if (q !== null) localStorage.setItem('adivina:nosotros', q === '0' ? '0' : '1'); } catch (e) { /* closed store */ }
+    try { return location.hostname !== 'cesio.es' || localStorage.getItem('adivina:nosotros') === '1'; } catch (e) { return false; } })();
   function count(ev) {   // each one once a visit
-    if (seen[ev] || here) return;
+    if (seen[ev] || OURS) return;
     seen[ev] = 1;
     const body = JSON.stringify({ ev, city: 'dos', block: -1 });
     try { if (navigator.sendBeacon) navigator.sendBeacon(API + '/v1/city/web', new Blob([body], { type: 'text/plain' })); } catch (e) { /* not counted */ }
