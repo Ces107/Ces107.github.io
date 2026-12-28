@@ -35,14 +35,14 @@ document.documentElement.setAttribute('data-theme',t);document.documentElement.c
   --sym:"Unbounded","Rubik Mono One",Impact,sans-serif;
   --nav:64px;
 }
-[data-theme=dark]{
+:root[data-theme=dark]{
   --bg:#161412;--bg2:#1d1a17;--ink:#EFE4CC;--mut:#b4a98f;--line:#34302a;--edge:#4a4338;--card:#1f1b17;--chip:#2a251f;
   --acc:#F2B705;--acc-ink:#161412;--hot:#F2B705;--ok:#F2B705;
   --grid:rgba(239,228,204,.035);--grid2:rgba(239,228,204,.06);--ray:rgba(200,50,30,.2);
   --shc:#C8321E;--btn-bg:#EFE4CC;--btn-ink:#161412;--tile-sh:rgba(0,0,0,.6);--sunalpha:.92;
   --shadow:0 24px 60px -24px rgba(0,0,0,.8);color-scheme:dark;
 }
-[data-theme=light]{
+:root[data-theme=light]{
   --bg:#EFE4CC;--bg2:#E6D9BD;--ink:#161412;--mut:#5a5142;--line:rgba(22,20,18,.22);--edge:#161412;--card:#F6EDD8;--chip:#E2D5B8;
   --acc:#C8321E;--acc-ink:#EFE4CC;--hot:#A82818;--ok:#A82818;
   --grid:rgba(42,111,176,.09);--grid2:rgba(42,111,176,.15);--ray:rgba(200,50,30,.2);
@@ -386,8 +386,8 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
 .book:not(.big) .btn{width:100%;padding:13px 8px}
 .wide{margin:28px 0 0}.wide .proj:first-child,.wide .game:first-child{border-top:0}
 .sec-head .cta{margin-left:auto}
-.noche~main .hero{min-height:600px}
-.noche~main .band{bottom:16%}
+.noche~main .hero{min-height:700px}
+.noche,.mas{--ink:#101214;--line:#20262c}
 @media (max-width:900px){
   :root{--nav:104px}
   .nav .wrap{flex-wrap:wrap;gap:0 12px;align-content:center}
@@ -399,6 +399,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
 @media (max-width:980px){.books{grid-template-columns:repeat(2,minmax(0,1fr))}.sec-head .cta{margin-left:0}}
 @media (max-width:760px){
   .cards{grid-template-columns:1fr;padding-top:32px}
+  .noche~main .hero{min-height:600px}
   #mapas{padding-top:44px}
   .books{gap:14px}.book{padding:14px;gap:14px}.book.big{padding:16px;gap:18px;align-items:flex-start}
   .book h3{font-size:16.5px}.book p{font-size:16px}.book .cov img{box-shadow:4px 4px 0 var(--shc)}
@@ -1341,7 +1342,7 @@ document.addEventListener('DOMContentLoaded', function(){
     requestAnimationFrame(function(){
       var h = document.documentElement.scrollHeight - innerHeight;
       bar.style.transform = 'scaleX(' + (h > 0 ? scrollY / h : 0) + ')';
-      if (hero && scrollY < innerHeight * 1.2) hero.style.setProperty('--sy', scrollY);
+      if (hero) { var sy = Math.max(0, 64 - hero.getBoundingClientRect().top); if (sy < innerHeight * 1.2) hero.style.setProperty('--sy', sy); }
       ticking = false;
     });
   }
