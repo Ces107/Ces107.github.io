@@ -109,5 +109,7 @@
   // the hands move once by themselves, ten minutes and back, so that the finger knows
   if (!moved && $('hour').textContent === HINT && !matchMedia('(prefers-reduced-motion: reduce)').matches) { setTimeout(() => { const t0 = performance.now(), from = t; (function step(now) { if (moved || t !== from) { return; } const u = Math.min(1, Math.max(0, now - t0) / 1000); hands($('hh'), $('mh'), from + 2 * Math.sin(Math.PI * u) ** 2); if (u < 1) { requestAnimationFrame(step); } })(t0); }, 700); }
   const book = (window.BOOKS || {}).jubilacion; if (book) { const a = $('book').firstChild; a.href = book; a.onclick = () => tell('book'); $('book').hidden = false; } tell('open');
+  // who comes from a search asked for the words of the card: that drawer opens and is the first thing on the screen
+  if (!location.search && !location.hash && /^https?:\/\/([a-z]+\.)*(google|bing|duckduckgo|ecosia|yahoo|qwant)\.[a-z.]+\//.test(document.referrer)) { const d = $('dcard'); d.open = true; requestAnimationFrame(() => d.scrollIntoView()); }
   window.JUB = { pack, unpack, say, get G() { return G; }, get t() { return t; }, set(v) { moved = true; t = v; show(); } };
 })();
