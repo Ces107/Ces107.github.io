@@ -32,7 +32,7 @@
   'use strict';
   const FIRST = 10000, EACH = 4000, UP = 500, TOUCH = 600, STEP = 450, MOST = 120000, SLICE = 10, ID = 'tz-alive';
   const CAN = 'button, [role=button], a[href], input, select, textarea, summary, [data-gk-act], .gk-tb-it, .gk-rail-it';
-  const LABEL = { es: 'Seguir', en: 'Continue', pt: 'Continuar' };
+  const LABEL = { es: 'Volver al juego', en: 'Back to the game', pt: 'Voltar ao jogo' };
   const doc = root.document;
   const now = () => (root.performance && root.performance.now ? root.performance.now() : Date.now());
   const safe = (f, d) => { try { return f ? f() : d; } catch (e) { return d; } };

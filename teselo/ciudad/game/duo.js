@@ -354,13 +354,14 @@
     }
     const shut = () => { const x = button('du-x', '', () => leave()); x.setAttribute('aria-label', T('Salir', 'Leave', 'Sair')); return x; };
     function faces(fn) {
-      const row = el('div', 'du-who');
+      const row = el('div', 'du-who'), say = el('p', '', T('Elige tu cara', 'Choose your face', 'Escolha o seu rosto'));
+      say.style.margin = '2px 0 4px';
       row.setAttribute('role', 'group'); row.setAttribute('aria-label', T('Tu cara', 'Your face', 'O seu rosto'));
       WHO.forEach((id, i) => { const f = button('', '', () => { mine = i; chosen = true; row.querySelectorAll('button').forEach((q, k) => q.setAttribute('aria-pressed', String(k === i))); people(); fn(); }); f.setAttribute('aria-pressed', String(i === mine)); f.setAttribute('aria-label', T('Cara', 'Face', 'Rosto') + ' ' + (i + 1)); f.append(face(i)); row.append(f); });
-      return row;
+      return [say, row];
     }
     const picture = () => { const p = el('div', 'du-pair du-big'), l = el('i'), r = el('i'); p.setAttribute('aria-hidden', 'true'); p.append(l, r); return p; };
-    const point = () => T('Que apunte aquí con la cámara. No hay que instalar nada.', 'Point their camera here. Nothing to install.', 'Aponte a câmera para cá. Não precisa instalar nada.');
+    const point = () => T('Tu amigo apunta aquí con la cámara y ya juega. No instala nada.', 'Your friend points a camera here and plays. Nothing to install.', 'Seu amigo aponta a câmera para cá e já joga. Não instala nada.');
     // the host's: the code the other one points at
     function door() {
       phase = 'door'; W.classList.remove('du-on', 'du-end'); W.classList.add('du-door');
@@ -368,7 +369,7 @@
       const q = el('div', 'du-qr'), c = el('canvas'), send = button('du-go', T('Enviar enlace', 'Send a link', 'Enviar link'), () => { if (!X.id || !o.share) return; track('share'); E.share(Promise.resolve(o.share(o.link(X.id))), 'duo').catch(() => null); });
       c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'QR'); q.append(c); door.c = c;
       send.disabled = true; door.send = send;
-      sheet([shut(), el('h1', '', T('Jugar los dos, ahora', 'Play together, right now', 'Jogar a dois, agora')), q, el('p', '', point()), faces(() => { if (X && here) greet(); }), send]);
+      sheet([shut(), el('h1', '', T('Jugar los dos, ahora', 'Play together, right now', 'Jogar a dois, agora')), q, el('p', '', point()), ...faces(() => { if (X && here) greet(); }), send]);
       code(); fit(); slow();
     }
     // a server that was asleep takes half a minute, and a phone may have no network: it is said, and it goes on trying
@@ -388,7 +389,7 @@
     // the guest's: one touch (the browser gives its sound, the whole screen and a lit screen only after one)
     function hello() {
       phase = 'door'; W.classList.add('du-door');
-      sheet([picture(), el('h1', '', T('Jugar los dos, ahora', 'Play together, right now', 'Jogar a dois, agora')), el('p', '', T('Un tablero en cada teléfono. Lo que no te cabe, pásalo al otro.', 'A board on each phone. What doesn’t fit yours, push to the other.', 'Um tabuleiro em cada celular. O que não cabe no seu, passe para o outro.')), faces(() => null), button('du-go', T('Jugar', 'Play', 'Jogar'), (x) => { x.classList.add('du-wait'); x.textContent = T('Un momento', 'One moment', 'Um momento'); if (o.full) o.full(); connect(); slow(); })]);
+      sheet([picture(), el('h1', '', T('Jugar los dos, ahora', 'Play together, right now', 'Jogar a dois, agora')), el('p', '', T('Un tablero en cada teléfono. Lo que no te cabe, pásalo al otro.', 'A board on each phone. What doesn’t fit yours, push to the other.', 'Um tabuleiro em cada celular. O que não cabe no seu, passe para o outro.')), ...faces(() => null), button('du-go', T('Jugar', 'Play', 'Jogar'), (x) => { x.classList.add('du-wait'); x.textContent = T('Un momento', 'One moment', 'Um momento'); if (o.full) o.full(); connect(); slow(); })]);
       fit();
     }
     function bare(words, fresh) {

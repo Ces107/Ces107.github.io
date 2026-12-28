@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Gigante</title>
-<link rel="stylesheet" href="giant.css?v=4abaa7a0">
+<link rel="stylesheet" href="giant.css?v=ca8c17fa5">
 </head>
 <body>
 <main id="stage" class="gp-stage"><canvas id="gl" class="gp-view"></canvas><canvas id="over" class="gp-view gp-over"></canvas>
@@ -15,6 +15,7 @@
 <header class="gp-top">
   <div class="gp-bar">
     <button id="back" class="gp-ib gp-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <b id="name" class="gp-name"></b>
     <div class="gp-chips"><span id="c1" class="gp-chip" hidden><b></b></span><span id="c2" class="gp-chip" hidden><i></i><b></b></span><span id="c3" class="gp-chip" hidden><b></b></span></div>
     <button id="more" class="gp-ib gp-more" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
   </div>
@@ -25,14 +26,18 @@
 <div id="cover" class="gp-cover"><div class="gp-busy" aria-hidden="true"><i></i><i></i><i></i></div><p id="wait" class="gp-wait"></p><div id="retry" class="gp-retry"></div></div>
 <div id="shade" class="gp-shade" hidden></div>
 <section id="sheet" class="gp-sheet" role="dialog" aria-modal="true" hidden></section>
-<script src="three.min.js?v=4abaa7a0"></script>
-<script src="words.js?v=4abaa7a0"></script>
-<script src="taught.js?v=4abaa7a0"></script>
-<script src="sim.js?v=4abaa7a0"></script>
-<script src="layout.js?v=4abaa7a0"></script>
-<script src="street.js?v=4abaa7a0"></script>
-<script src="teacher.js?v=4abaa7a0"></script>
-<script src="world.js?v=4abaa7a0"></script>
-<script src="main.js?v=4abaa7a0"></script>
+<script src="../game/fingers.js"></script>
+<script src="../game/ends.js"></script>
+<script src="../game/alive.js"></script>
+<script src="../lab/kit.js"></script>
+<script src="three.min.js?v=ca8c17fa5"></script>
+<script src="words.js?v=ca8c17fa5"></script>
+<script src="taught.js?v=ca8c17fa5"></script>
+<script src="sim.js?v=ca8c17fa5"></script>
+<script src="layout.js?v=ca8c17fa5"></script>
+<script src="street.js?v=ca8c17fa5"></script>
+<script src="teacher.js?v=ca8c17fa5"></script>
+<script src="world.js?v=ca8c17fa5"></script>
+<script src="main.js?v=ca8c17fa5"></script>
 </body>
 </html>

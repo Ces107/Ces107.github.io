@@ -472,5 +472,13 @@
     'Estas piezas salen primero. Toca una para girarla.': 'Estas peças saem primeiro. Toque em uma para girá-la.',
     'Elige 1 o 2 etiquetas': 'Escolha 1 ou 2 etiquetas',
     'Toca otra vez para borrar el nivel': 'Toque de novo para apagar o nível',
+    // 1.10.0: buttons that say what they do
+    'Seguir jugando': 'Continuar jogando',
+    'Salir del nivel': 'Sair do nível',
+    'Jugar en Infinito': 'Jogar no Infinito',
+    'Nuevo reto en': 'Novo desafio em',
+    'Seguir la partida': 'Continuar a partida',
+    '{n:punto|puntos}': '{n:ponto|pontos}',
+    'Juega {n:el reto diario|{n} retos diarios}': 'Jogue {n:o desafio diário|{n} desafios diários}',
   });
 })(this);

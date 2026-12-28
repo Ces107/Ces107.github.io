@@ -58,7 +58,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 .tz-card { position: fixed; inset: 0; z-index: calc(var(--z-overlay) + 3); overflow: hidden; background: #0b1036; }
 .tz-card .btn.cta { width: 100%; margin: 0 !important; }
 #app #menu > .tz-card-env { position: absolute; z-index: var(--z-under); display: flex; flex-direction: column; align-items: center; width: 96px; min-height: 64px; margin: -58px 0 0 -48px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: rgb(0 0 0 / 0); }
-.tz-card-env img { width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 3px 2px rgb(40 24 10 / .4)); animation: tz-card-env 3.6s ease-in-out infinite; transform-origin: 50% 90%; }
+.tz-card-env img { width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 3px 2px rgb(40 24 10 / .4)); animation: tz-card-env 3.6s ease-in-out 2; transform-origin: 50% 90%; }
 .tz-card-env span { margin-top: 1px; padding: 2px 8px 3px; border-radius: 9px; background: #fff9ea; box-shadow: 0 0 0 1.5px #e8b04a; color: #4a2c17; font: 400 13px/1.15 var(--font-d); white-space: nowrap; }
 .tz-card-env:focus-visible { outline: 3px solid #ffd24d; border-radius: 12px; }
 @keyframes tz-card-env { 0%, 72%, 100% { transform: none; } 78% { transform: rotate(-6deg); } 84% { transform: rotate(6deg); } 90% { transform: rotate(-3deg); } }
@@ -187,7 +187,34 @@ function image(src, ms, k) {
 const im = new root.Image();
 return wait(new Promise((ok) => { im.onload = () => ok(im.naturalWidth === 0 ? null : im); im.onerror = () => ok(null); im.src = src; }), ms || 10000, null, k || 'image');
 }
-const blob = (c, type, q) => wait(new Promise((ok) => { c.toBlob(ok, type || 'image/png', q); }), 8000, null, 'blob');
+function byHand(c, type, q) {
+let m = null;
+try { m = /^data:([^;,]+);base64,(.+)$/.exec(c.toDataURL(type, q)); } catch (e) { if (root.console && root.console.warn) root.console.warn('blob', e); }   // it holds a picture that may not be read
+return m ? new root.Blob([Uint8Array.from(root.atob(m[2]), (x) => x.codePointAt(0))], { type: m[1] }) : null;   // «data:,»: too large, or lost
+}
+function smaller(c, k) {
+const d = doc().createElement('canvas');
+d.width = Math.max(1, Math.round(c.width * k)); d.height = Math.max(1, Math.round(c.height * k));
+const g = d.getContext('2d');
+if (g) { g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, d.width, d.height); }
+return d;
+}
+function byLess(c, type, q, o) {
+const d = smaller(c, 0.75), n = byHand(d, type, q);
+d.width = d.height = 1;
+if (n) o.k = 0.75;
+return n;
+}
+function blob(c, type, q, o) {
+const t = type || 'image/png';
+if (o) o.k = 1;
+return wait(new Promise((ok) => { c.toBlob(ok, t, q); }).catch(() => null), 2500, null, 'blob').then((b) => {
+const g = c.getContext ? c.getContext('2d') : null;
+if (g && g.isContextLost && g.isContextLost()) return null;   // the phone has thrown away what was on it: a file of it would be a blank page
+const f = b || byHand(c, t, q);
+return f || !(o && o.less) ? f : byLess(c, t, q, o);
+});
+}
 const text64 = (b) => wait(new Promise((ok, no) => {
 const r = new root.FileReader();
 r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(r.error || new Error('unread')); r.readAsDataURL(b);
@@ -1038,7 +1065,7 @@ if (!o.c || !NAMES[o.c]) return '';
 const h = HERE[o.c], s = streets[o.c];
 let n = h && o.b === h[0] ? h[1] : '';
 if (!n && s && o.b >= 0) n = s.n[s.b[o.b]] || '';
-return n ? n + ' · ' + cityName(o.c) : cityName(o.c);
+return n ? n + ', ' + cityName(o.c) : cityName(o.c);
 }
 function named(o) {
 const h = o.c && HERE[o.c];

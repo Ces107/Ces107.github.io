@@ -1,32 +1,33 @@
-/* Teselo 1.5.0 S13: the web host of the city frame (cesio.es/teselo/ciudad/). The game's look: paper, ink, glossy cream buttons */
-:root { --paper: #f3efe7; --paper2: #efe4cc; --ink: #2b2620; --ink2: #6b6156; --blue: #2f6f9f; --blue2: #24587f; --line: #d9cdb6;
+/* Teselo 1.5.0 S13: the web host of the city frame (cesio.es/teselo/ciudad/). The game's look: wood, cream sheets with a gold edge, one glossy green button */
+:root { --paper: #fff6e2; --ink: #5a3320; --ink2: #7a5b45; --line: #d9c39a; --gold: #f2a93b; --gold2: #c97f1e;
   --night: #1c2627; --bar: 52px; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink); overflow: hidden;
   font: 16px/1.35 "GK Fredoka", ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
 .h-bar { position: fixed; left: 0; right: 0; top: 0; height: calc(var(--bar) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 10px 0;
-  display: flex; align-items: center; gap: 10px; background: var(--paper); border-bottom: 1px solid var(--line); z-index: 3; }
+  display: flex; align-items: center; gap: 10px; background: url("../lab/art/wood.webp"), linear-gradient(#c99559, #9c6a36); background-size: 256px 64px, auto; box-shadow: inset 0 -3px 0 #5e3d1c; color: #fff6e0; text-shadow: 0 2px 0 #4a2c12; z-index: 3; }
 .h-bar img { width: 34px; height: 34px; border-radius: 8px; display: block; }
 .h-bar b { font-size: 1.15rem; letter-spacing: .01em; }
 .h-bar .h-sp { flex: 1; }
-.h-get { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: var(--blue); color: #fff;
-  text-decoration: none; font-weight: 700; font-size: .95rem; box-shadow: inset 0 -3px 0 var(--blue2), 0 2px 6px rgba(0, 0, 0, .18); }
+.h-get { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 14px; background: linear-gradient(#fffdf8, #f1e6cf); color: var(--ink); text-shadow: none;
+  text-decoration: none; font-weight: 600; font-size: .95rem; box-shadow: 0 3px 0 #c3a97c; }
+.h-get.h-off { visibility: hidden; }
 .h-get svg { width: 16px; height: 16px; }
 #stage { position: fixed; left: 0; right: 0; bottom: 0; top: calc(var(--bar) + env(safe-area-inset-top)); }
 .h-frame { width: 100%; height: 100%; border: 0; display: block; background: var(--night); }
 /* the card: a bottom sheet on phones, a centred card on wide screens */
-.h-card { position: fixed; inset: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: center; background: rgba(12, 16, 17, .45);
+.h-card { position: fixed; inset: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: center; background: rgba(12, 16, 17, .26);
   opacity: 0; pointer-events: none; transition: opacity .2s ease-out; }
 .h-card.on { opacity: 1; pointer-events: auto; }
-.h-in { width: 100%; max-width: 460px; margin: 0 8px calc(8px + env(safe-area-inset-bottom)); padding: 20px 18px 16px; border-radius: 22px;
-  background: var(--paper); box-shadow: 0 10px 40px rgba(0, 0, 0, .35); text-align: center; transform: translateY(24px);
+.h-in { width: 100%; max-width: 460px; margin: 0 12px calc(18px + env(safe-area-inset-bottom)); padding: 20px 18px 14px; border-radius: 22px;
+  background: linear-gradient(#fffaf0, #f6ebd2); box-shadow: 0 0 0 3px var(--gold), 0 5px 0 3px var(--gold2), 0 14px 40px rgba(0, 0, 0, .4); text-align: center; transform: translateY(24px);
   transition: transform .24s cubic-bezier(.2, .8, .2, 1); max-height: calc(100% - 70px); overflow: auto; }
 .h-card.on .h-in { transform: none; }
 @media (min-width: 700px) { .h-card { align-items: center; } }
 @media (prefers-reduced-motion: reduce) { .h-card, .h-in { transition: none; } }
-.h-in h1 { margin: 4px 0 6px; font-size: 1.5rem; line-height: 1.15; }
+.h-in h1 { text-wrap: balance; margin: 4px 0 6px; font-size: 1.5rem; line-height: 1.15; }
 .h-in p { margin: 6px 0; color: var(--ink); }
-.h-in .h-big { font-size: 1.12rem; font-weight: 700; }
+.h-in .h-big { min-height: 1.35em; font-size: 1.12rem; font-weight: 700; }
 .h-in .h-mini { font-size: .86rem; color: var(--ink2); }
 .h-emb { width: 96px; height: 96px; display: block; margin: -6px auto 2px; object-fit: contain; }
 .h-hero { width: 140px; height: 140px; display: block; margin: -10px auto 0; object-fit: contain; }
@@ -34,11 +35,15 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .h-score span { font-size: 1rem; color: var(--ink2); }
 .h-row { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-top: 14px; }
 .h-btn { font: inherit; font-weight: 700; font-size: 1.05rem; padding: 13px 16px; border-radius: 16px; border: 0; cursor: pointer;
-  background: var(--blue); color: #fff; box-shadow: inset 0 -4px 0 var(--blue2), 0 2px 8px rgba(0, 0, 0, .15); text-decoration: none; display: block; }
-.h-btn.h-w { background: #fffaf0; color: var(--ink); box-shadow: inset 0 -4px 0 var(--line), 0 1px 4px rgba(0, 0, 0, .12); }
-.h-btn.h-wait { opacity: .6; pointer-events: none; }
-.h-btn:active { transform: translateY(2px); box-shadow: inset 0 -2px 0 var(--blue2); }
-.h-btn.h-w:active { box-shadow: inset 0 -2px 0 var(--line); }
+  background: linear-gradient(#fffaf0, #f5ead5); color: var(--ink); box-shadow: inset 0 -4px 0 var(--line), 0 1px 4px rgba(0, 0, 0, .12); text-decoration: none; display: block; }
+/* the main one: the game's glossy green */
+.h-btn.h-go { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 60px; padding: 10px 16px 12px; font-size: 1.5rem; color: #fff; text-shadow: -1px -1px 0 #16632b, 1px -1px 0 #16632b, -1px 1px 0 #16632b, 1px 1px 0 #16632b, 0 2px 0 #16632b;
+  background: linear-gradient(rgba(255, 255, 255, .4), rgba(255, 255, 255, .08)) top / 100% 46% no-repeat, linear-gradient(#78e07f, #34b352);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .4), inset 0 -3px 0 rgba(0, 0, 0, .12), 0 0 0 1.5px #1f7f39, 0 4px 0 1.5px #1f7f39, 0 10px 14px -7px rgba(0, 0, 0, .5); margin: 0 2px 6px; }
+.h-btn.h-go svg { flex: none; width: 26px; height: 26px; fill: #fff; filter: drop-shadow(0 2px 0 #16632b); }
+.h-btn.h-wait { font-size: 1.15rem; filter: saturate(.55); pointer-events: none; }
+.h-btn:active { transform: translateY(2px); box-shadow: inset 0 -2px 0 var(--line); }
+.h-btn.h-go:active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .4), 0 0 0 1.5px #1f7f39, 0 1px 0 1.5px #1f7f39; }
 .h-play { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 9px 16px; border-radius: 14px; background: #111;
   color: #fff; text-decoration: none; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
 .h-play svg { width: 28px; height: 28px; }
@@ -50,8 +55,8 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .h-toast.on { opacity: 1; }
 .h-seo { position: fixed; inset: auto 0 0 0; padding: 18px; background: var(--paper); z-index: 1; }
 .h-seo h2 { margin: 0 0 6px; font-size: 1.1rem; }
-.h-legal { margin-top: 10px; font-size: .78rem; color: var(--ink2); }
-.h-legal a { color: var(--ink2); }
+.h-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; margin-top: 8px; font-size: .8rem; color: var(--ink2); }
+.h-legal a { padding: 6px 0; color: var(--ink2); }
 /* 1.9.0: a player's street, or a block built by two (calle.js) */
 .c-page { position: fixed; inset: calc(var(--bar) + env(safe-area-inset-top)) 0 0; z-index: 2; display: flex; flex-direction: column; background: #cfe9f7; }
 .c-page[hidden] { display: none; }
@@ -61,9 +66,8 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .c-s { position: relative; flex: 0 0 100%; overflow: hidden; scroll-snap-align: center; scroll-snap-stop: always; }
 .c-pic { position: absolute; inset: 0; width: 100%; height: 100%; }
 .c-foot { flex: none; width: 100%; max-width: 480px; box-sizing: border-box; margin: 0 auto; padding: 16px 18px calc(14px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0;
-  background: var(--paper); box-shadow: 0 -6px 24px rgba(40, 24, 8, .25); text-align: center; }
+  background: linear-gradient(#fffaf0, #f6ebd2); box-shadow: 0 -3px 0 var(--gold), 0 -6px 24px rgba(40, 24, 8, .25); text-align: center; }
 .c-foot h1 { margin: 0 0 4px; font-size: 1.4rem; line-height: 1.15; }
 .c-foot p { margin: 0; }
 .c-foot .h-legal { margin-top: 10px; }
-.h-btn.c-go { background: #4fc04a; color: #10350f; box-shadow: inset 0 -4px 0 #2f9d3a, 0 2px 8px rgba(0, 0, 0, .15); font-size: 1.15rem; }
 .c-line { padding: 8px; border: 0; background: none; color: var(--ink2); font: inherit; text-decoration: underline; cursor: pointer; }

@@ -3,6 +3,7 @@
   'use strict';
   const W = {
     title: ['Gigante', 'Giant', 'Gigante'],
+    step: ['Paso {n} de 3', 'Step {n} of 3', 'Passo {n} de 3'],
     wait: ['Preparando la calle…', 'Getting the street ready…', 'Preparando a rua…'],
     waitcity: ['Abriendo {c}…', 'Opening {c}…', 'Abrindo {c}…'],
     pull: ['La casa con luz será el pecho del gigante. Toca otra, o arrastra la bola dorada hacia arriba.', 'The lit house will be the giant’s chest. Tap another, or drag the golden ball up.', 'A casa com luz será o peito do gigante. Toque em outra, ou arraste a bola dourada para cima.'],

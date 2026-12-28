@@ -1306,7 +1306,7 @@
       grant(n, 'kept');
       M.whenMap(() => sheet('<div class="me"><h2>' + T('Te hemos guardado ' + fmt(n) + ' monedas', 'We kept ' + fmt(n) + ' coins for you', 'Guardamos ' + fmt(n) + ' moedas para você') + '</h2>' + hero(ART('pile'), n) +
         '<p>' + T('La ciudad ya no tiene misiones, álbum, pase ni cofre. Estas monedas son por lo que tenías a medias, y ya están en tu cuenta.', 'The city no longer has missions, album, pass or chest. These coins are for what you had half done, and they are already yours.',
-        'A cidade não tem mais missões, álbum, passe nem baú. Estas moedas são pelo que você tinha pela metade, e já são suas.') + '</p></div>', [[T('Seguir', 'Continue', 'Continuar'), 'g', null]], { queue: true }));
+        'A cidade não tem mais missões, álbum, passe nem baú. Estas moedas são pelo que você tinha pela metade, e já são suas.') + '</p></div>', [[T('Volver al mapa', 'Back to the map', 'Voltar ao mapa'), 'g', null]], { queue: true }));
     }
     saveSoon(); hud();
   }
@@ -1496,7 +1496,7 @@
     const pc = Math.round(cfg.dist.rent * 100);
     sheet('<div class="me">' + ART('flag', 'me-art me-art-l') + '<h2>' + T('Barrio completo', 'District complete', 'Bairro completo') + '</h2><p class="me-big">+' + fmt(pay) + ' ' + COIN + '</p>' +
       '<div class="v151-chips">' + chip(dotOf(d.col), dName(d)) + chip(ART('rent', 'v151-ci'), '+' + pc + T(' % de alquiler', ' % rent', ' % de aluguel'), 'v151-gold') + '</div></div>',
-    [[T('Vale', 'OK', 'OK'), 'g', null]], { queue: true, gold: true });
+    [[T('Volver al mapa', 'Back to the map', 'Voltar ao mapa'), 'g', null]], { queue: true, gold: true });
   }
   // «● Barrio: 3 de 7 manzanas +240»: how many are mine and what the whole pays; whole: what it adds to the rent
   function districtLine(i) {
@@ -2079,7 +2079,7 @@
     let cells = '';
     for (let j = 1; j <= TIERS; j++) cells += tierHtml(j, t);
     const over = t >= TIERS ? '<p class="me-sub">' + T('Pase completo. El lunes empieza otro.', 'Pass complete. A new one starts on Monday.', 'Passe completo. Na segunda começa outro.') + '</p>' : '';
-    const level = T('Nivel ' + t + ' de ' + TIERS, 'Level ' + t + ' of ' + TIERS, 'Nível ' + t + ' de ' + TIERS) + ' · ' + (M.EN ? leftText() + ' left' : T('quedan ', 'left: ', 'restam ') + leftText());
+    const level = T('Nivel ' + t + ' de ' + TIERS, 'Level ' + t + ' of ' + TIERS, 'Nível ' + t + ' de ' + TIERS) + ', ' + (M.EN ? leftText() + ' left' : T('quedan ', 'left: ', 'restam ') + leftText());
     const html = '<div class="me"><h2>' + ART('chest') + T('Pase de la semana', 'Weekly pass', 'Passe da semana') + '<small>' + level + '</small></h2>' +
       '<div class="me-bar v151-barn"><u style="width:' + (t >= TIERS ? 100 : Math.round(p.pts / need * 100)) + '%"></u><em>' + (t >= TIERS ? TIERS + ' / ' + TIERS : Math.floor(p.pts) + ' / ' + need + T(' puntos', ' points', ' pontos')) + '</em></div>' + over +
       '<div class="sk-ph"><span>' + T('Gratis', 'Free', 'Grátis') + '</span><span>' + ART('crown') + 'Premium</span></div><div class="me-track">' + cells + '</div></div>';

@@ -132,7 +132,7 @@
   function explain() {
     const row = (x) => '<li>' + imgTag(x, 'du-gb') + '<p><b>' + GENES[x][0] + '</b>' + GENES[x][1] + (wxWord(x) ? '<small>' + M.esc(wxWord(x)) + '</small>' : '') + '</p></li>';
     M.sheet('<h2 class="du-won"><span>' + T('Hoy en', THE.has(M.cc) ? 'Today in the' : 'Today in') + ' ' + M.esc(cname()) + '</span></h2><ul class="du-rules">' + shown().map(row).join('') + '</ul>' +
-      '<p class="du-small">' + T('Mañana habrá otras reglas', 'Tomorrow there are other rules', 'Amanhã haverá outras regras') + '</p>', [[T('Vale', 'OK'), 'g']], { cls: 'du-end' });
+      '<p class="du-small">' + T('Mañana habrá otras reglas', 'Tomorrow there are other rules', 'Amanhã haverá outras regras') + '</p>', [[T('Volver al mapa', 'Back to the map', 'Voltar ao mapa'), 'g']], { cls: 'du-end' });
   }
   // a landmark block plays with one rule more: the first of this list (from a seed) that is not on already
   const EXTRA = ['ice', 'fog', 'wind', 'golden', 'gold', 'surround', 'mirror', 'double', 'lines', 'steal'];

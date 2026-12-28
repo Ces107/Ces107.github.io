@@ -10,7 +10,7 @@
   const below = (x, b) => (x > b ? b : x), cl = (x, a, b) => (x < a ? a : below(x, b)), ss = x => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k, ease = x => 1 - (1 - cl(x, 0, 1)) ** 3, angle = a => Math.atan2(Math.sin(a), Math.cos(a));
   const track = (s, n) => { try { host.track(s, n || 0); } catch (e) { /* only a count */ } }, sound = n => { try { host.sound(n); } catch (e) { /* silent */ } };
   const credit = () => host.credit || t('credit');   // who made the map of these houses
-  document.documentElement.lang = words.lang; document.title = t('title'); $('credit').textContent = credit(); $('back').setAttribute('aria-label', t('back')); $('more').setAttribute('aria-label', t('menu')); $('wait').textContent = t('wait');
+  document.documentElement.lang = words.lang; document.title = t('title'); $('credit').textContent = credit(); $('name').textContent = t('title'); $('back').setAttribute('aria-label', t('back')); $('more').setAttribute('aria-label', t('menu')); $('wait').textContent = t('wait');
 
   // ---------- leaving, before anything can go wrong. finished: a stage has ended since the page opened (it walks alone, it left, it arrived)
   let W = null, freed = false, closing = false, sheetOn = false, finished = false, save = () => { }, halt = () => { }, wakeUp = () => { }, freeAll = () => { };
@@ -76,12 +76,15 @@
   // ---------- words on screen. say: the line that stands; notice: something that has just happened, for a few seconds, and
   // then the standing line is back. The same line with new numbers changes in place
   const standing = ['', null], news = []; let shownKey = '', shownText = '', holdTo = 0;
+  // lifting the street, making the body, teaching it to walk: which of the three it is stands over the words until it walks alone
+  const STEPS = { pull: 1, wind: 2, teach: 3 }, GLAD = ['wakes', 'first', 'coins10', 'walked', 'gift'];
+  function stepWord() { const n = st.did10 ? 0 : STEPS[st.scene]; return n ? t('step', { n }) : ''; }
   function show(k, o) {
     if (k === shownKey && !o) { return; }
     const text = k ? t(k, o) : '', e = $('say'); if (text === shownText) { return; }
     shownText = text; if (k === shownKey) { e.textContent = text; return; }
     shownKey = k; e.classList.remove('in');
-    setTimeout(() => { if (shownKey !== k) { return; } e.textContent = shownText; if (shownText) { requestAnimationFrame(() => e.classList.add('in')); } }, calm ? 0 : 150);
+    setTimeout(() => { if (shownKey !== k) { return; } e.textContent = shownText; e.dataset.step = stepWord(); if (shownText) { requestAnimationFrame(() => { e.classList.add('in'); if (window.LabKit && GLAD.includes(k)) { window.LabKit.party(e); } }); } }, calm ? 0 : 150);
   }
   const say = (k, o) => { standing[0] = k; standing[1] = o || null; if (!holdTo) { show(k, o); } };
   const notice = (k, o, secs) => { if (holdTo) { news.push([k, o, secs]); return; } holdTo = st.t + (secs || 5); show(k, o); };
@@ -112,6 +115,7 @@
     if (st.t < chipAt) { return; }
     chipAt = st.t + .2; const c = chipWords(), k = c.join('|'); if (k === chipKey) { return; }
     chipKey = k; for (const i of [0, 1, 2]) { const e = $('c' + (i + 1)); e.hidden = !c[i]; e.lastElementChild.textContent = c[i]; }
+    $('name').hidden = c.slice(0, 3).some(Boolean);
     $('c2').firstElementChild.style.transform = 'scaleX(' + cl(c[3], 0, 1).toFixed(3) + ')';
   }
   function dropTouch() { touch.clear(); grips[0] = grips[1] = null; dragAt = null; }
@@ -178,6 +182,7 @@
   const lineAt = (u, out) => { const k = cl(u, 0, 1) * (L0.length - 1), i = Math.min(L0.length - 2, Math.floor(k)); return out.lerpVectors(L0[i], L0[i + 1], k - i); };
 
   // ---------- long pieces of work, a few milliseconds in each picture
+  // waits: the next picture; in the background there is none, and it goes on when the page is back
   const picture = () => new Promise(r => requestAnimationFrame(r)), beats = []; let building = 0, loading = true;
   async function build(gen, ms, on) {   // undefined: on() says that nobody wants it any more
     let at = 0;
@@ -200,7 +205,7 @@
   }
   function dropPlace() { if (place) { W.drop(place.group); } place = null; for (const h of holes) { W.drop(h); } holes = []; }
   function curve(k) { W.U.uK.value = k; if (place) { for (const m of place.group.userData.tiles) { m.frustumCulled = !k; } } }
-  function put(p) { place = p; W.scene.add(p.group); W.mood(p.night); W.scene.fog.near = p.night ? 420 : 560; W.scene.fog.far = 1450; W.ground.material.color.set(p.open ? '#3b8078' : '#2f6472'); curve(p.open ? 6e-5 : 0); }
+  function put(p) { place = p; W.scene.add(p.group); W.mood(p.night); W.scene.fog.near = p.night ? 420 : 560; W.scene.fog.far = 1450; W.ground.material.color.set(p.open ? '#86bf78' : '#7fb887'); curve(p.open ? 6e-5 : 0); }
   async function veil(text) {   // down it comes. 0: something newer took its place
     const mine = ++building; making++; buttons(); hush(); $('more').hidden = true; await cover(true, text); if (mine !== building || closing) { return 0; }
     loading = true; halt(); buttons(); hush(); dropTouch(); return mine;
@@ -272,7 +277,7 @@
   function fitStreet() {   // the lit house and the golden ball both in the picture, under the words: from the usual place if they are, from further back if not
     const h = H[st.mine], b = L0[0], key = h ? st.mine + ' ' + VW + ' ' + VH + ' ' + h.c : ''; if (key === fit.key) { return; } fit.key = key; fit.back = 1; fit.side = 0; if (!h) { return; }
     fit.x = (h.c[0] + b.x) / 2; fit.z = (h.c[1] + b.z) / 2; probe.aspect = VW / VH; probe.updateProjectionMatrix();
-    const inside = (x, y, z) => { seen.set(x, y, z).project(probe); return Math.abs(seen.x) < .84 && seen.y > -.8 && seen.y < .5 && seen.z < 1; };
+    const inside = (x, y, z) => { seen.set(x, y, z).project(probe); return Math.abs(seen.x) < .84 && seen.y > -.8 && seen.y < .42 && seen.z < 1; };
     for (let back = 1; back < 2.3; back += .1) {
       for (const side of [0, .35, .7, 1]) {
         const dx = (fit.x - wantL.x) * side, dz = (fit.z - wantL.z) * side; tA.set(wantL.x + dx, wantL.y, wantL.z + dz); probe.position.set(wantP.x + dx, wantP.y, wantP.z + dz).sub(tA).multiplyScalar(back).add(tA); probe.lookAt(tA); probe.updateMatrixWorld();
@@ -508,7 +513,7 @@
     T.offer = true; if (place.id === st.home.id) { buttons([t('send'), choosePlace, 'gp-gold']); return; }
     const more = again(); buttons(...more, [t('home', { c: st.home.name }), () => depart(st.home.id, st.home.name), more.length ? '' : 'gp-gold'], [t('other'), choosePlace]);
   }
-  function follow(dt) { const s = sim, x = s.pos[0] * S, z = s.pos[2] * S, k = 1 - Math.exp(-2.2 * dt); T.camP.x = cut ? x : mix(T.camP.x, x, k); T.camP.z = cut ? z : mix(T.camP.z, z, k); T.camYaw += angle(s.heading - T.camYaw) * (1 - Math.exp(-.9 * dt)); const a = T.camYaw - .5, d = wide ? 440 : 560, low = 1 - cl(s.pos[1] / .66, 0, 1); wantF = 33; camK = 3.2; wantP.set(T.camP.x + Math.sin(a) * d, mix(150, 175, low), T.camP.z + Math.cos(a) * d); wantL.set(T.camP.x, (wide ? 74 : 71) - W.U.uK.value * d * d, T.camP.z); }
+  function follow(dt) { const s = sim, x = s.pos[0] * S, z = s.pos[2] * S, k = 1 - Math.exp(-2.2 * dt); T.camP.x = cut ? x : mix(T.camP.x, x, k); T.camP.z = cut ? z : mix(T.camP.z, z, k); T.camYaw += angle(s.heading - T.camYaw) * (1 - Math.exp(-.9 * dt)); const a = T.camYaw - .5, d = wide ? 440 : 560, low = 1 - cl(s.pos[1] / .66, 0, 1); wantF = 33; camK = 3.2; wantP.set(T.camP.x + Math.sin(a) * d, mix(150, 175, low), T.camP.z + Math.cos(a) * d); wantL.set(T.camP.x, (wide ? 74 : 82) - W.U.uK.value * d * d, T.camP.z); }
 
   // ---------- the journey and the arrival
   const kmDone = () => { const r = st.trip; return r ? r.km * cl((Date.now() - r.at) / Math.max(1, r.eta - r.at), 0, 1) : 0; }, arrived = () => !!st.trip && Date.now() >= st.trip.eta;
@@ -581,7 +586,7 @@
   };
   function comeTick(dt) {
     const s = sim, gx = place.home[0], gz = place.home[1], d = gz - s.pos[2] * S; T.t += dt; readThumbs(dt); coming[T.phase](s, dt, gx, d); if (st.scene !== 'come') { return; }
-    const near = 1 - cl((d - 30) / 560, 0, 1); W.U.uK.value = 4.6e-4 * (1 - .9 * ss(near * 1.15)); wantF = mix(30, 34, near); camK = 1.5; wantP.set(gx + mix(6, 70, near), mix(52, 86, ss(near)), gz + mix(170, wide ? 300 : 405, ss(near * 1.2 - .15))); wantL.set(mix(gx, s.pos[0] * S, .85), mix(46, wide ? 66 : 50, near), gz - mix(260, 0, near));
+    const near = 1 - cl((d - 30) / 560, 0, 1); W.U.uK.value = 4.6e-4 * (1 - .9 * ss(near * 1.15)); wantF = mix(30, 34, near); camK = 1.5; const gone = (s.pos[0] * S - gx) * .6; wantP.set(gx + gone + mix(6, 70, near), mix(52, 86, ss(near)), gz + mix(170, wide ? 300 : 405, ss(near * 1.2 - .15))); const eye = wantP.z - gz, on = Math.min(1, (eye + mix(260, 0, near)) / Math.max(1, eye + d)); wantL.set(mix(wantP.x, s.pos[0] * S, on), mix(-14, wide ? 66 : 50, near), gz - mix(260, 0, near));
   }
   function teachTick(dt) { if (T.settle) { const k = W.U.uK.value * Math.exp(-dt); if (k < 1e-7) { T.settle = false; curve(0); } else { W.U.uK.value = k; } } control(dt); follow(dt); }
   const tapeOff = () => { W.strand.mesh.visible = ball.visible = false; };

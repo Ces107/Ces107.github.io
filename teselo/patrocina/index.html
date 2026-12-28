@@ -2,122 +2,202 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Anuncia tu negocio en el juego Teselo / Advertise your business in the Teselo game</title>
-<meta name="description" content="Anuncia tu negocio en el mapa de Teselo, un juego gratis para el móvil. Desde 9 €/mes, el primer mes gratis.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b98146">
+<title>Anuncia tu negocio en el juego Teselo</title>
+<meta name="description" content="El nombre y la oferta de tu negocio en el mapa de Teselo, un juego gratis para el móvil. Desde 9 € al mes. El primer mes es gratis.">
 <link rel="canonical" href="https://cesio.es/teselo/patrocina/">
+<link rel="icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cesio.es/teselo/patrocina/">
+<meta property="og:title" content="Anuncia tu negocio en el juego Teselo">
+<meta property="og:description" content="Tu nombre y tu oferta, en el mapa, donde está tu local. Desde 9 € al mes. El primer mes es gratis.">
+<meta property="og:image" content="https://cesio.es/teselo/patrocina/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="image" href="map.webp">
 <style>
-:root { --bg: #f3efe7; --card: #fbf8f2; --ink: #2f3437; --mute: #6b6b66; --line: #ddd6c8; --acc: #3d7f6c; --gold: #c87d0e; --sand: #f0e4cc; --block: #d9d1c1; --street: #ece6da; }
-@media (prefers-color-scheme: dark) { :root { --bg: #1a1c21; --card: #22252c; --ink: #ecebe6; --mute: #a3a6ad; --line: #30343c; --acc: #7fb3a3; --gold: #ffbf3a; --sand: #2c2a24; --block: #3a3e47; --street: #262930; } }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
-h1 { font-size: 30px; margin: 8px 0 4px; letter-spacing: -0.02em; line-height: 1.15; }
-h2 { font-size: 20px; margin: 0 0 8px; }
-.mute { color: var(--mute); font-size: 14px; }
-nav { display: flex; gap: 12px; justify-content: flex-end; }
-nav button { background: none; border: 0; color: var(--acc); font: inherit; font-weight: 600; cursor: pointer; padding: 4px; }
-nav button[aria-pressed="true"] { text-decoration: underline; }
-section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin-bottom: 20px; }
-.hero { display: grid; grid-template-columns: 1fr 260px; gap: 16px; align-items: center; }
-@media (max-width: 640px) { .hero { grid-template-columns: 1fr; } }
-.hero svg { width: 100%; height: auto; border-radius: 14px; background: var(--street); }
-.price { font-size: 22px; font-weight: 700; color: var(--gold); margin: 8px 0 0; }
-ol.steps { margin: 0; padding-left: 20px; }
-ol.steps li { margin: 4px 0; }
-label { display: block; font-weight: 600; margin: 14px 0 4px; }
-label small { font-weight: 400; color: var(--mute); }
-input[type=text], input[type=email], input[type=search], select { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; }
-input[type=color] { width: 56px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 2px; }
-.row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
-.row > div { flex: 1; min-width: 160px; }
-.blocks { max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 6px; }
-.blocks label { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; margin: 0; padding: 8px 10px; border-top: 1px solid var(--line); cursor: pointer; }
-.blocks label:first-child { border-top: 0; }
-.blocks input { margin-top: 4px; }
-.check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
-.preview { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 12px; background: var(--sand); margin-top: 14px; }
-.preview img, .preview i { width: 44px; height: 44px; border-radius: 8px; object-fit: contain; background: #fff; flex: none; }
-.preview b { display: block; font-size: 18px; }
-.preview .tag { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--gold); }
-button.go { margin-top: 18px; width: 100%; padding: 14px; border: 0; border-radius: 12px; background: var(--acc); color: #fff; font: inherit; font-weight: 700; font-size: 18px; cursor: pointer; }
-button.go:disabled { opacity: 0.5; cursor: default; }
-.msg { margin-top: 12px; font-weight: 600; }
-.msg.bad { color: #b8452f; }
-.code { font-size: 44px; font-weight: 800; letter-spacing: 0.18em; text-align: center; margin: 8px 0 0; }
+@font-face { font-family: "GK Fredoka"; src: url("../lab/predict/art/fredoka.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }
+:root { --ink: #5a3320; --deep: #4a2c17; --soft: #7a5b45; --cream: #fff9ea; --cream2: #f6ebd2; --edge: #d9c39a; --gold: #f2a93b; --gold2: #c97f1e; --red: #b8452f; --c: #1e8f77; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #ecd9b6 radial-gradient(#e4cda4 1.5px, transparent 2px) 0 0 / 26px 26px; color: var(--ink); font: 17px/1.4 "GK Fredoka", ui-rounded, system-ui, sans-serif; }
+h1, h2, p, ol { margin: 0; }
+h1, h2, h3 { font-weight: 600; color: var(--deep); text-wrap: balance; }
+a { color: var(--soft); }
 [hidden] { display: none !important; }
-a { color: var(--acc); }
+
+/* the game's wooden bar */
+.bar { position: relative; z-index: 3; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: calc(6px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 12px calc(14px + env(safe-area-inset-left)); color: #fff6e0;
+  background: url("../lab/art/wood.webp"), linear-gradient(#c99559, #9c6a36); background-size: 256px 64px, auto; box-shadow: inset 0 -6px 0 #5e3d1c, 0 8px 10px -6px rgb(0 0 0 / .45); }
+.bar .home { display: flex; align-items: center; gap: 10px; color: #fff6e0; font-size: 23px; font-weight: 600; text-decoration: none; text-shadow: 0 2px 0 #4a2c12, 0 0 3px #4a2c12; }
+.bar .home img { display: block; width: 38px; height: 38px; border-radius: 10px; }
+.bar nav { display: flex; gap: 6px; margin-left: auto; }
+.bar nav button { min-width: 46px; min-height: 40px; padding: 4px 8px; border: 0; border-radius: 12px; background: rgb(74 44 18 / .55); color: #fff6e0; font: 600 16px/1 "GK Fredoka", system-ui, sans-serif; cursor: pointer; }
+.bar nav button[aria-pressed="true"] { background: linear-gradient(#fffdf8, #f1e6cf); color: var(--deep); box-shadow: 0 3px 0 #c3a97c; }
+
+/* the real map of the game (Madrid), and over it the sign, on the roof where the game puts it: --x --y say where that roof stands in the box */
+.map { position: relative; overflow: hidden; background: #f3e6cc; }
+.map > img { position: absolute; left: calc(var(--x) - var(--w) * .48); top: calc(var(--y) - var(--w) * .375); width: var(--w); height: calc(var(--w) * .625); max-width: none; }
+.sign { position: absolute; left: var(--x); top: var(--y); }
+.sign::before { content: ""; position: absolute; left: -2px; bottom: 0; width: 5px; height: 92px; border-radius: 3px; background: #3a2a1e; }
+.sign::after { content: ""; position: absolute; left: -6px; bottom: 88px; width: 13px; height: 13px; border-radius: 50%; background: #ffd257; box-shadow: 0 1px 0 #b98417; }
+.sign span { position: absolute; left: 3px; bottom: 38px; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 14px 0 10px; white-space: nowrap; color: #fff; font-size: 25px; font-weight: 600; line-height: 1;
+  background: linear-gradient(rgb(255 255 255 / .28) 44%, transparent 44%), var(--c); box-shadow: 0 5px 0 color-mix(in srgb, var(--c) 62%, #000), 0 10px 12px -4px rgb(40 24 8 / .45); transform-origin: 0 100%;
+  text-shadow: -1.5px 0 0 rgb(0 0 0 / .5), 1.5px 0 0 rgb(0 0 0 / .5), 0 -1.5px 0 rgb(0 0 0 / .5), 0 2px 0 rgb(0 0 0 / .5); }
+.sign span img { width: 34px; height: 34px; object-fit: contain; border-radius: 6px; background: #fff; }
+.sign em { position: absolute; left: 3px; bottom: 6px; padding: 4px 10px 5px; border-radius: 12px; background: #fffaf0; color: #5f5748; font-size: 14px; font-style: normal; line-height: 1; white-space: nowrap; box-shadow: 0 2px 4px rgb(40 24 8 / .3); }
+
+/* the first screen */
+.top { position: relative; }
+.top .map { --w: max(1250px, 142vw); --x: 40%; --y: 220px; height: 330px; }
+.sheet { background: linear-gradient(var(--cream), var(--cream2)); box-shadow: 0 0 0 3px var(--gold), 0 5px 0 3px var(--gold2), 0 16px 26px -8px rgb(60 40 10 / .5); border-radius: 24px; }
+.say { position: relative; z-index: 2; margin: -34px 14px 0; padding: 20px 18px 22px; text-align: center; }
+.say h1 { font-size: 30px; line-height: 1.08; }
+.say p { margin-top: 10px; text-wrap: pretty; }
+.say .price { margin: 14px 0 16px; font-size: 21px; line-height: 1.25; color: var(--deep); font-weight: 600; }
+.say .price small { display: block; font-size: 17px; font-weight: 500; color: #2b7d3a; }
+.go { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; padding: 8px 18px 12px; border: 0; border-radius: 18px; color: #fff; font: 600 23px/1.1 "GK Fredoka", system-ui, sans-serif; text-decoration: none; cursor: pointer; text-shadow: -1px -1px 0 #16632b, 1px -1px 0 #16632b, -1px 1px 0 #16632b, 1px 1px 0 #16632b, 0 2px 0 #16632b;
+  background: linear-gradient(rgb(255 255 255 / .4), rgb(255 255 255 / .08)) top / 100% 46% no-repeat, linear-gradient(#78e07f, #34b352); box-shadow: inset 0 2px 0 rgb(255 255 255 / .4), inset 0 -3px 0 rgb(0 0 0 / .12), 0 0 0 1.5px #1f7f39, 0 4px 0 1.5px #1f7f39, 0 10px 14px -7px rgb(0 0 0 / .5); }
+.go:active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgb(255 255 255 / .4), 0 0 0 1.5px #1f7f39, 0 1px 0 1.5px #1f7f39; }
+.go:disabled { filter: saturate(.5); cursor: default; }
+:focus-visible { outline: 3px solid #2f8a33; outline-offset: 3px; }
+
+main { max-width: 1120px; margin: 0 auto; padding: 0 14px 40px; }
+main > h2 { margin: 44px 0 18px; font-size: 27px; line-height: 1.1; text-align: center; }
+
+/* what a player sees: three pictures of the game */
+.see { display: grid; gap: 26px; margin: 0; padding: 0; list-style: none; counter-reset: n; }
+.see li { position: relative; display: flex; flex-direction: column; overflow: hidden; counter-increment: n; }
+.see li::before { content: counter(n); position: absolute; z-index: 1; left: 12px; top: 12px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(#6fd662, #2f9d3a); box-shadow: 0 0 0 3px #fff, 0 4px 0 3px #1f7428; color: #fff; font-size: 21px; font-weight: 600; line-height: 1; text-shadow: 0 1.5px 0 #1f7428; }
+.see img { display: block; width: 100%; height: auto; }
+.see p { padding: 14px 18px 18px; text-align: center; text-wrap: balance; }
+
+/* the form */
+.ask { max-width: 620px; margin: 0 auto; overflow: hidden; }
+.ask .map { --w: 1100px; --x: 30%; --y: 128px; height: 172px; }
+form { padding: 6px 18px 24px; }
+label { display: block; margin: 16px 0 5px; font-weight: 600; color: var(--deep); }
+label small { font-size: 15px; font-weight: 400; color: var(--soft); }
+input[type=text], input[type=email], input[type=search], select { width: 100%; min-height: 50px; padding: 10px 14px; border: 2px solid var(--edge); border-radius: 14px; background: #fff; color: var(--deep); font: inherit; }
+input:focus, select:focus { border-color: #34b352; outline: 0; }
+input[type=color] { display: block; width: 64px; height: 50px; padding: 4px; border: 2px solid var(--edge); border-radius: 14px; background: #fff; cursor: pointer; }
+input[type=file] { width: 100%; font: inherit; font-size: 15px; color: var(--soft); }
+input[type=file]::file-selector-button { min-height: 46px; margin-right: 12px; padding: 6px 16px 9px; border: 0; border-radius: 14px; background: linear-gradient(#fffdf8, #f1e6cf); box-shadow: inset 0 0 0 2px var(--edge), inset 0 -5px 0 var(--edge); color: var(--ink); font: 600 16px/1.1 "GK Fredoka", system-ui, sans-serif; cursor: pointer; }
+input[type=checkbox], input[type=radio] { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: #2f9d3a; }
+.row { display: flex; gap: 12px; align-items: flex-end; }
+.row > div { flex: 1; min-width: 0; }
+.row > .col { flex: none; }
+.blocks { max-height: 212px; overflow: auto; margin-top: 8px; border: 2px solid var(--edge); border-radius: 14px; background: #fff; }
+.blocks label, .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; color: var(--ink); cursor: pointer; }
+.blocks label { margin: 0; padding: 11px 12px; border-top: 2px solid #f3e7cf; line-height: 1.25; }
+.blocks label:first-child { border-top: 0; }
+.blocks label:has(input:checked) { background: #e9f7df; }
+.blocks p { padding: 12px; color: var(--soft); }
+.check { margin-top: 14px; }
+form .go { margin-top: 22px; }
+.calm { margin-top: 16px; font-size: 16px; color: var(--soft); text-align: center; text-wrap: balance; }
+.msg { margin-top: 14px; font-weight: 600; color: #2b7d3a; text-align: center; }
+.msg.bad { color: var(--red); }
+.msg:empty { display: none; }
+
+/* for a business that is on the map already */
+details { max-width: 620px; margin: 34px auto 0; }
+summary { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 10px 18px; font-weight: 600; color: var(--deep); text-align: center; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .16s ease-out; }
+details[open] summary svg { transform: rotate(180deg); }
+details > div { padding: 0 18px 22px; }
+.code { margin-top: 14px; font-size: 46px; font-weight: 600; letter-spacing: .16em; text-indent: .16em; text-align: center; color: var(--deep); }
+.day { text-align: center; color: var(--soft); }
+.two > div + div label { margin-top: 12px; }
+
+footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 22px; margin-top: 34px; font-size: 15px; }
+footer a { padding: 8px 0; }
+
+/* a short phone: the button is on the first screen all the same */
+@media (max-width: 759px) and (max-height: 720px) { .top .map { --w: 1100px; --y: 168px; height: 232px; } .say { padding: 16px 16px 20px; } .say h1 { font-size: 27px; } .say .price { margin: 10px 0 12px; } }
+@media (min-width: 760px) {
+  .top .map { --x: max(56%, 500px); --y: 330px; height: 560px; }
+  .say { position: absolute; left: max(24px, 50% - 560px); top: 50%; width: 400px; margin: 0; padding: 28px 26px 30px; transform: translateY(-50%); text-align: left; }
+  .say h1 { font-size: 38px; }
+  .say p { font-size: 18px; }
+  .say .price { font-size: 25px; }
+  main { padding: 0 24px 56px; }
+  main > h2 { margin: 56px 0 24px; font-size: 34px; }
+  .see { grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .ask .map { height: 210px; --x: 36%; --y: 154px; }
+  form, details > div { padding-right: 28px; padding-left: 28px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } summary svg { transition: none; } }
 </style>
 </head>
 <body>
-<main>
-<nav><button type="button" data-l="es" aria-pressed="true">ES</button><button type="button" data-l="en" aria-pressed="false">EN</button></nav>
+<header class="bar"><a class="home" href="../"><img src="../icon-192.png" alt="" width="38" height="38">Teselo</a>
+<nav><button type="button" data-l="es" aria-pressed="true">ES</button><button type="button" data-l="en" aria-pressed="false">EN</button></nav></header>
 
-<section class="hero">
-  <div>
-    <p class="mute" data-t="kicker"></p>
-    <h1 data-t="title"></h1>
-    <p data-t="lead"></p>
-    <p class="price" data-t="price"></p>
-    <p class="mute" data-t="pay"></p>
+<section class="top">
+  <div class="map"><img src="map.webp" alt="" width="2000" height="1250"><div class="sign"><span><b data-t="yourBiz">Tu negocio</b></span><em data-t="sponsored">Patrocinado</em></div></div>
+  <div class="say sheet">
+    <h1 data-t="title">Tu negocio, en el mapa de Teselo</h1>
+    <p data-t="lead">Teselo es un juego gratis en el mapa de tu ciudad. Quien juega cerca de tu local ve tu nombre y tu oferta.</p>
+    <p class="price"><span data-t="price">Desde 9 € al mes.</span> <small data-t="free">El primer mes es gratis.</small></p>
+    <a class="go" href="#pedir" data-t="want">Pedir mi anuncio</a>
   </div>
-  <svg viewBox="0 0 260 200" role="img" aria-label="">
-    <g fill="var(--block)">
-      <rect x="10" y="10" width="70" height="50" rx="6"/><rect x="95" y="10" width="70" height="50" rx="6"/><rect x="180" y="10" width="70" height="50" rx="6"/>
-      <rect x="10" y="75" width="70" height="50" rx="6"/><rect x="180" y="75" width="70" height="50" rx="6"/>
-      <rect x="10" y="140" width="70" height="50" rx="6"/><rect x="95" y="140" width="70" height="50" rx="6"/><rect x="180" y="140" width="70" height="50" rx="6"/>
-    </g>
-    <rect id="pv-block" x="95" y="75" width="70" height="50" rx="6" fill="#2a9d84"/>
-    <line x1="130" y1="78" x2="130" y2="36" stroke="var(--ink)" stroke-width="2"/>
-    <path id="pv-flag" d="M130 36 h58 l-8 9 l8 9 h-58 z" fill="#2a9d84"/>
-    <text id="pv-name" x="134" y="49" font-size="10" font-weight="700" fill="#fff">Tu negocio</text>
-  </svg>
 </section>
 
-<section>
-  <h2 data-t="howT"></h2>
-  <ol class="steps"><li data-t="how1"></li><li data-t="how2"></li><li data-t="how3"></li><li data-t="how4"></li></ol>
-</section>
+<main>
+<h2 data-t="howT">Así lo ve un jugador</h2>
+<ol class="see">
+  <li class="sheet"><img data-i="1" src="1-es.webp" alt="" width="788" height="600" loading="lazy"><p data-t="how1">Tu nombre está en el mapa, en la manzana de tu local.</p></li>
+  <li class="sheet"><img data-i="2" src="2-es.webp" alt="" width="788" height="600" loading="lazy"><p data-t="how2">Al tocarlo aparece tu oferta. Para conseguirla hay que ganar una partida ahí.</p></li>
+  <li class="sheet"><img data-i="3" src="3-es.webp" alt="" width="788" height="600" loading="lazy"><p data-t="how3">Quien gana recibe un código y te lo enseña ese día en tu local.</p></li>
+</ol>
 
-<section>
-  <h2 data-t="formT"></h2>
+<h2 id="pedir" data-t="formT">Pide tu anuncio</h2>
+<div class="ask sheet">
+  <div class="map" aria-hidden="true"><img src="map.webp" alt="" loading="lazy" width="2000" height="1250"><div class="sign" id="pv"><span><b id="pvName"></b></span><em data-t="sponsored"></em></div></div>
   <form id="f" novalidate>
-    <label for="city" data-t="city"></label>
-    <select id="city"></select>
-    <label for="q"><span data-t="block"></span> <small data-t="blockHint"></small></label>
-    <input id="q" type="search" autocomplete="off">
-    <div class="blocks" id="blocks"></div>
-    <label class="check"><input type="checkbox" id="nofind"> <span data-t="nofind"></span></label>
-    <div id="streetBox" hidden><label for="street" data-t="street"></label><input id="street" type="text" maxlength="80"></div>
     <div class="row">
-      <div><label for="name"><span data-t="name"></span> <small data-t="max28"></small></label><input id="name" type="text" maxlength="28" required></div>
-      <div style="flex:0"><label for="color" data-t="color"></label><input id="color" type="color" value="#2a9d84"></div>
+      <div><label for="name" data-t="name"></label><input id="name" type="text" maxlength="28" required autocomplete="organization"></div>
+      <div class="col"><label for="color" data-t="color"></label><input id="color" type="color" value="#1e8f77"></div>
     </div>
-    <label for="offer"><span data-t="offer"></span> <small data-t="max60"></small></label>
+    <label for="offer" data-t="offer"></label>
     <input id="offer" type="text" maxlength="60">
     <label for="logo"><span data-t="logo"></span> <small data-t="logoHint"></small></label>
     <input id="logo" type="file" accept="image/png,image/jpeg,image/webp">
-    <div class="preview"><i id="pvLogo"></i><div><span class="tag" data-t="sponsored"></span><b id="pvName"></b><span id="pvOffer" class="mute"></span></div></div>
+    <label for="city" data-t="city"></label>
+    <select id="city"></select>
+    <label for="q" data-t="block"></label>
+    <input id="q" type="search" autocomplete="off">
+    <div class="blocks" id="blocks"></div>
+    <label class="check"><input type="checkbox" id="nofind"> <span data-t="nofind"></span></label>
+    <div id="streetBox" hidden><label for="street" data-t="street"></label><input id="street" type="text" maxlength="80" autocomplete="street-address"></div>
     <label for="email" data-t="email"></label>
     <input id="email" type="email" maxlength="120" required autocomplete="email">
     <label class="check"><input type="checkbox" id="ok"> <span data-t="consent"></span></label>
     <button class="go" type="submit" data-t="send"></button>
     <p class="msg" id="msg" role="status"></p>
+    <p class="calm" data-t="pay"></p>
   </form>
-</section>
+</div>
 
-<section>
-  <h2 data-t="codeT"></h2>
-  <p class="mute" data-t="codeHelp"></p>
-  <div class="row">
-    <div><label for="ccity" data-t="city"></label><select id="ccity"></select></div>
-    <div><label for="cblock" data-t="blockN"></label><select id="cblock"></select></div>
+<details class="sheet" id="codes">
+  <summary><span data-t="codeT"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary>
+  <div>
+    <p data-t="codeHelp"></p>
+    <div class="two">
+      <div><label for="ccity" data-t="city"></label><select id="ccity"></select></div>
+      <div><label for="cblock" data-t="blockN"></label><select id="cblock"></select></div>
+    </div>
+    <p class="code" id="code">····</p>
+    <p class="day" id="codeDay"></p>
   </div>
-  <p class="code" id="code">····</p>
-  <p class="mute" id="codeDay" style="text-align:center"></p>
-</section>
+</details>
 
-<p class="mute"><a href="../privacy.html">Privacidad / Privacy</a> · <a href="../">Teselo</a></p>
+<footer><a href="../privacy.html" data-t="priv">Privacidad</a><a href="https://www.openstreetmap.org/copyright" data-t="osm">Mapa © OpenStreetMap</a><a href="../../">Cesio</a></footer>
 </main>
 <script>
 (function () {
@@ -125,40 +205,38 @@ a { color: var(--acc); }
   var API = 'https://gamekit-api.onrender.com';
   var TX = {
     es: {
-      max28: '(máximo 28 letras)', max60: '(máximo 60 letras)',
-      kicker: 'Teselo · para negocios', title: 'Anuncia tu negocio en el juego Teselo',
-      lead: 'Teselo es un juego gratis para el móvil que se juega sobre el mapa de tu ciudad. Tu nombre y tu logo salen en el lugar del mapa donde está tu local, con la etiqueta «Patrocinado».',
-      price: 'Desde 9 €/mes · el primer mes gratis', pay: 'Aquí no se paga nada. Revisamos tu solicitud y te escribimos con la factura si la aprobamos.',
-      howT: 'Cómo funciona', how1: 'Eliges en el mapa la manzana de edificios donde está tu local y escribes una oferta corta, por ejemplo «Café gratis».',
-      how2: 'Tu negocio sale en el mapa del juego. Al tocarlo, el jugador ve tu oferta.',
-      how3: 'Quien gana una partida en ese lugar recibe un código para usar tu oferta ese día.',
-      how4: 'El jugador te enseña el código en tu local y tú lo compruebas al final de esta página.',
-      formT: 'Solicitar el anuncio', city: 'Ciudad', block: 'Manzana de edificios de tu local', blockHint: '(busca tu edificio o tu calle)', blockN: 'Manzana de edificios',
-      nofind: 'Mi local no está en la lista', street: 'Dirección del local', name: 'Nombre del negocio', color: 'Color', offer: 'Oferta para el jugador que gane',
-      logo: 'Logo', logoHint: '(opcional, PNG o JPG)', sponsored: 'Patrocinado', email: 'Email de contacto',
-      consent: 'Guardamos este email solo para contestarte y facturar. No sale en el juego.', send: 'Enviar solicitud',
-      sent: 'Solicitud recibida. Te escribiremos en unos días.', bad: 'Falta algún dato: ciudad, manzana de edificios o dirección, nombre, email o la casilla del final.',
-      fail: 'No se ha podido enviar la solicitud. Inténtalo más tarde.', big: 'El archivo del logo es demasiado grande. Prueba con otro.', none: 'No hay ningún edificio ni calle con ese nombre.',
-      codeT: 'Comprobar el código de un jugador', codeHelp: 'El código del jugador tiene que ser igual que este. Cambia cada día.',
-      yourBiz: 'Tu negocio', today: 'Hoy, '
+      title: 'Tu negocio, en el mapa de Teselo',
+      lead: 'Teselo es un juego gratis en el mapa de tu ciudad. Quien juega cerca de tu local ve tu nombre y tu oferta.',
+      price: 'Desde 9 € al mes.', free: 'El primer mes es gratis.', want: 'Pedir mi anuncio',
+      howT: 'Así lo ve un jugador', how1: 'Tu nombre está en el mapa, en la manzana de tu local.',
+      how2: 'Al tocarlo aparece tu oferta. Para conseguirla hay que ganar una partida ahí.',
+      how3: 'Quien gana recibe un código y te lo enseña ese día en tu local.',
+      formT: 'Pide tu anuncio', city: 'Ciudad', block: 'Busca tu edificio, o uno que esté en tu manzana', blockN: 'Tu manzana',
+      nofind: 'No lo encuentro', street: 'Dirección del local', name: 'Nombre del negocio', color: 'Color', offer: 'Tu oferta, por ejemplo «Café gratis»',
+      logo: 'Logo', logoHint: '(si quieres)', sponsored: 'Patrocinado', email: 'Tu correo electrónico',
+      consent: 'Guardamos este correo solo para contestarte y enviarte la factura. No sale en el juego.', send: 'Enviar',
+      pay: 'Ahora no pagas nada. Revisamos cada anuncio y te escribimos antes de publicarlo.',
+      sent: 'Recibido. Te escribiremos en unos días.', bad: 'Falta algún dato: nombre, edificio o dirección, correo o la casilla del final.',
+      fail: 'No se ha podido enviar. Inténtalo más tarde.', big: 'El archivo del logo es demasiado grande. Prueba con otro.', none: 'No hay ningún edificio con ese nombre.',
+      codeT: '¿Ya estás en el mapa? Comprueba un código', codeHelp: 'El código que te enseña el jugador tiene que ser igual que este. Cambia cada día.',
+      yourBiz: 'Tu negocio', today: 'Hoy, ', priv: 'Privacidad', osm: 'Mapa © OpenStreetMap', page: 'Anuncia tu negocio en el juego Teselo'
     },
     en: {
-      max28: '(28 letters at most)', max60: '(60 letters at most)',
-      kicker: 'Teselo · for businesses', title: 'Advertise your business in the Teselo game',
-      lead: 'Teselo is a free mobile game played on the map of your city. Your name and logo appear on the map where your shop is, labelled «Sponsored».',
-      price: 'From €9/month · first month free', pay: 'Nothing is paid here. We review your request and email you the invoice if we approve it.',
-      howT: 'How it works', how1: 'Choose the city block where your shop is and write a short offer, for example «Free coffee».',
-      how2: 'Your business appears on the game map. Players tap it to see your offer.',
-      how3: 'A player who wins a match there gets a code to use your offer that day.',
-      how4: 'The player shows you the code in your shop and you check it at the end of this page.',
-      formT: 'Request the ad', city: 'City', block: 'City block of your shop', blockHint: '(search your building or street)', blockN: 'City block',
-      nofind: 'My shop is not in the list', street: 'Address of the shop', name: 'Business name', color: 'Colour', offer: 'Offer for the player who wins',
-      logo: 'Logo', logoHint: '(optional, PNG or JPG)', sponsored: 'Sponsored', email: 'Contact email',
-      consent: 'We keep this email only to answer you and invoice. It never shows in the game.', send: 'Send request',
-      sent: 'Request received. We will email you within a few days.', bad: 'Something is missing: city, city block or address, name, email or the box at the end.',
-      fail: 'The request could not be sent. Try again later.', big: 'The logo file is too big. Try another one.', none: 'No building or street with that name.',
-      codeT: 'Check a player\'s code', codeHelp: 'The player\'s code must be the same as this one. It changes every day.',
-      yourBiz: 'Your business', today: 'Today, '
+      title: 'Your business on the Teselo map',
+      lead: 'Teselo is a free game on the map of your city. People who play near your shop see your name and your offer.',
+      price: 'From €9 a month.', free: 'The first month is free.', want: 'Ask for my ad',
+      howT: 'What a player sees', how1: 'Your name is on the map, on the block where your shop is.',
+      how2: 'A tap on it shows your offer. To get it, they have to win a match there.',
+      how3: 'The winner gets a code and shows it to you in your shop that day.',
+      formT: 'Ask for your ad', city: 'City', block: 'Search for your building, or one on your block', blockN: 'Your block',
+      nofind: 'I cannot find it', street: 'Address of the shop', name: 'Business name', color: 'Colour', offer: 'Your offer, for example “Free coffee”',
+      logo: 'Logo', logoHint: '(if you like)', sponsored: 'Sponsored', email: 'Your email',
+      consent: 'We keep this email only to answer you and send you the invoice. It never shows in the game.', send: 'Send',
+      pay: 'You pay nothing now. We check every ad and write to you before it goes live.',
+      sent: 'Received. We will write to you within a few days.', bad: 'Something is missing: name, building or address, email, or the box at the end.',
+      fail: 'It could not be sent. Try again later.', big: 'The logo file is too big. Try another one.', none: 'No building with that name.',
+      codeT: 'Already on the map? Check a code', codeHelp: 'The code the player shows you must be the same as this one. It changes every day.',
+      yourBiz: 'Your business', today: 'Today, ', priv: 'Privacy', osm: 'Map © OpenStreetMap', page: 'Advertise your business in the game Teselo'
     }
   };
   var L = /^en/.test(new URLSearchParams(location.search).get('lang') || navigator.language || '') ? 'en' : 'es';
@@ -183,6 +261,8 @@ a { color: var(--acc); }
     L = l;
     document.documentElement.lang = l;
     document.querySelectorAll('[data-t]').forEach(function (e) { e.textContent = TX[l][e.getAttribute('data-t')] || ''; });
+    document.title = TX[l].page;
+    document.querySelectorAll('[data-i]').forEach(function (e) { e.src = e.getAttribute('data-i') + '-' + l + '.webp'; });
     document.querySelectorAll('nav button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-l') === l)); });
     preview();
     showCode();
@@ -204,33 +284,35 @@ a { color: var(--acc); }
     box.innerHTML = '';
     if (!c) return;
     var hits = c.blocks.filter(function (b) { return !q || norm(b[1]).indexOf(q) >= 0; }).slice(0, 60);
-    if (!hits.length) { var p = document.createElement('p'); p.className = 'mute'; p.style.padding = '8px 10px'; p.textContent = TX[L].none; box.appendChild(p); return; }
+    if (!hits.length) { var p = document.createElement('p'); p.textContent = TX[L].none; box.appendChild(p); return; }
     hits.forEach(function (b) {
       var lab = document.createElement('label'), r = document.createElement('input'), sp = document.createElement('span');
       r.type = 'radio'; r.name = 'blk'; r.value = String(b[0]);
-      sp.textContent = b[1];
+      sp.textContent = b[1].split(' · ').join(', ');
       lab.appendChild(r); lab.appendChild(sp); box.appendChild(lab);
     });
   }
   function fillCodeBlocks() {
     var id = $('ccity').value, c = DATA.cities.filter(function (x) { return x.id === id; })[0], sel = $('cblock');
     sel.innerHTML = '';
-    (c ? c.blocks : []).forEach(function (b) { var o = document.createElement('option'); o.value = String(b[0]); o.textContent = b[1]; sel.appendChild(o); });
+    (c ? c.blocks : []).forEach(function (b) { var o = document.createElement('option'); o.value = String(b[0]); o.textContent = b[1].split(' · ').join(', '); sel.appendChild(o); });
     showCode();
   }
   function showCode() {
     var id = $('ccity').value, b = $('cblock').value;
     $('code').textContent = id && b !== '' ? code(id, Number(b), day()) : '····';
-    $('codeDay').textContent = TX[L].today + day();
+    $('codeDay').textContent = TX[L].today + new Date().toLocaleDateString(L, { day: 'numeric', month: 'long', timeZone: 'UTC' });
   }
+  // the sign on the map says what is being typed; a long name makes it smaller, never cut
   function preview() {
-    var nm = $('name').value.trim() || TX[L].yourBiz, col = $('color').value;
-    $('pvName').textContent = nm; $('pvOffer').textContent = $('offer').value.trim();
-    $('pv-name').textContent = nm.slice(0, 11); $('pv-flag').setAttribute('fill', col); $('pv-block').setAttribute('fill', col);
-    var holder = $('pvLogo');
-    if (logo) { var img = document.createElement('img'); img.src = logo; img.alt = ''; img.id = 'pvLogo'; holder.replaceWith(img); }
-    else if (holder.tagName === 'IMG') { var i = document.createElement('i'); i.id = 'pvLogo'; holder.replaceWith(i); }
-    if (!logo) $('pvLogo').style.background = col;
+    var sign = $('pv'), cloth = sign.querySelector('span'), was = cloth.querySelector('img');
+    $('pvName').textContent = $('name').value.trim() || TX[L].yourBiz;
+    sign.style.setProperty('--c', $('color').value);
+    if (was) was.remove();
+    if (logo) { var img = document.createElement('img'); img.src = logo; img.alt = ''; cloth.insertBefore(img, cloth.firstChild); }
+    cloth.style.transform = '';
+    var room = sign.parentNode.clientWidth - sign.offsetLeft - 14, w = cloth.offsetWidth;
+    if (w > room && room > 0) cloth.style.transform = 'scale(' + (room / w).toFixed(3) + ')';
   }
   function shrink(file) {
     return new Promise(function (ok, bad) {
@@ -255,7 +337,7 @@ a { color: var(--acc); }
     var okBlock = (pick && !nofind) || (nofind && body.street.length >= 4);
     if (!body.city || !okBlock || body.name.length < 2 || !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(body.email) || !$('ok').checked) { say(TX[L].bad, true); return; }
     if (logo && logo.length > 54000) { say(TX[L].big, true); return; }
-    var btn = document.querySelector('button.go');
+    var btn = document.querySelector('form .go');
     btn.disabled = true;
     fetch(API + '/v1/city/sponsor/request', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), mode: 'cors' })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
@@ -268,13 +350,16 @@ a { color: var(--acc); }
   $('ccity').addEventListener('change', fillCodeBlocks);
   $('cblock').addEventListener('change', showCode);
   $('nofind').addEventListener('change', function () { $('streetBox').hidden = !$('nofind').checked; });
-  ['name', 'offer', 'color'].forEach(function (id) { $(id).addEventListener('input', preview); });
+  ['name', 'color'].forEach(function (id) { $(id).addEventListener('input', preview); });
   $('logo').addEventListener('change', function () {
     var f = $('logo').files && $('logo').files[0];
     if (!f) { logo = ''; preview(); return; }
     shrink(f).then(function (d) { logo = d; if (d.length > 54000) say(TX[L].big, true); preview(); }, function () { logo = ''; preview(); });
   });
   $('f').addEventListener('submit', submit);
+  window.addEventListener('resize', preview);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(preview);
+  if (location.hash === '#codes') $('codes').open = true;
   lang(L);
   fetch('blocks.json').then(function (r) { return r.json(); }).then(function (d) { DATA = d; fillCities(); }, function () { /* the list stays empty: «No encuentro mi manzana» still works */ });
 })();

@@ -8,6 +8,7 @@
   L.addPt({
     // ---- onboard / tabbar / pages ----
     'Saltar': 'Pular',
+    'Entendido': 'Entendi',
     'Ayuda nueva': 'Ajuda nova',
     'gratis': 'grátis',
     'Nuevo': 'Novo',
@@ -1304,6 +1305,24 @@
     // ---- R3: a pet's power read aloud (name: what it does) ----
     'Ayuda gratis: {}': 'Ajuda grátis: {}',
     'Pieza justa: {}': 'Peça certa: {}',
-    'Línea gratis: {}': 'Linha grátis: {}'
+    'Línea gratis: {}': 'Linha grátis: {}',
+
+    // ---- 1.10.0: buttons that say what they do, titles without capitals ----
+    'Seguir jugando': 'Continuar jogando',
+    'Cerrar': 'Fechar',
+    'Cambiar aspecto': 'Mudar visual',
+    'quedan {t}': 'restam {t}',
+    'Volver al álbum': 'Voltar ao álbum',
+    'Ir a la Tienda': 'Ir à Loja',
+    'Jugar el nivel {n}': 'Jogar o nível {n}',
+    'Pierdes {t}': 'Você perde {t}',
+    '1 vida': '1 vida',
+    '{n:1 ayuda|{n} ayudas}': '{n:1 ajuda|{n} ajudas}',
+    'la racha': 'a sequência',
+    'Llena': 'Cheio',
+    'Hucha llena': 'Cofrinho cheio',
+    'Hucha: {n}': 'Cofrinho: {n}',
+    'Primera oferta': 'Primeira oferta',
+    'Oferta del finde': 'Oferta de fim de semana',
   });
 })(this);

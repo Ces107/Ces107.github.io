@@ -6,6 +6,12 @@ function makeTeacher(SimLib, L, hints) {
   const CODE = 'const L=(' + SimLib.toString() + ')();onmessage=(e)=>{const d=e.data;if(d.t==="exam")postMessage({t:"exam",job:d.job,ix:d.ix,F:d.X.map((x)=>L.exam(d.body,x,d.style,d.g,d.secs))});else postMessage(Object.assign({t:"check",job:d.job},L.ready(d.body,d.th,d.style)));};';
   // open: what this round has asked and nobody has answered yet
   let ws = [], url = '', dead = '', S = null, body = null, style = null, busy = false, job = 0, X = null, F = null, open = [], told = null, queue = [], run = null;
+  // 1.9.0 L6: a worker that never answers is a broken one (no round takes this long, not even on a weak phone)
+  let deaf = null;
+  function watch() {
+    if (deaf) { deaf(); deaf = null; }
+    if (busy && ws.length && globalThis.TzEnds) { deaf = globalThis.TzEnds.clock(30000, () => { deaf = null; broken(); }, 'giant'); }
+  }
   function broken() {   // from now on work() does it, from where it was
     if (dead) { return; }
     dead = 'a worker broke'; pause(); again();
@@ -14,21 +20,22 @@ function makeTeacher(SimLib, L, hints) {
     if (dead || ws.length) { return; }
     try {
       url = url || URL.createObjectURL(new Blob([CODE], { type: 'text/javascript' }));
+      // waits: watch() above: 30 s without an answer and work() does it
       for (let i = 0; i < COUNT; i++) { const w = new Worker(url); w.onmessage = (e) => got(e.data); w.onerror = broken; ws.push(w); }
     } catch (e) { dead = 'no workers: ' + e; fire(); }   // no workers on this phone: work() does it
   }
   const fire = () => { for (const w of ws) { w.terminate(); } ws = []; };
   const give = (m, i) => { if (ws.length) { ws[i % ws.length].postMessage(m); } else { queue.push(m); } };
-  const ask = (list) => { open = list; list.forEach(give); };
+  const ask = (list) => { open = list; list.forEach(give); watch(); };
   function got(d) {
     if (!busy || d.job !== job) { return; }
     if (d.t === 'exam') {
       d.ix.forEach((k, i) => { F[k] = d.F[i]; });
       open = open.filter((m) => m.ix[0] !== d.ix[0]);
-      if (!open.length) { S.tell(X, F); ask([{ t: 'check', job, body, th: S.m, style }]); }
+      if (!open.length) { S.tell(X, F); ask([{ t: 'check', job, body, th: S.m, style }]); } else { watch(); }
       return;
     }
-    busy = false; open = []; api.gens++;
+    busy = false; open = []; api.gens++; watch();
     if (d.k >= api.goodK - 0.02) { api.good = [...S.m]; api.goodK = d.k; }
     if (told) { told(d); }
   }
@@ -36,8 +43,8 @@ function makeTeacher(SimLib, L, hints) {
     if (m.t === 'exam') { const out = []; for (const x of m.X) { out.push(yield* L.examG(m.body, x, m.style, m.g, m.secs)); } return { t: 'exam', job: m.job, ix: m.ix, F: out }; }
     return { t: 'check', job: m.job, ...(yield* L.readyG(m.body, m.th, m.style)) };
   }
-  function pause() { fire(); queue = []; run = null; }
-  function again() { if (busy && open.length && !ws.length && !queue.length && !run) { hire(); open.forEach(give); } }
+  function pause() { fire(); queue = []; run = null; watch(); }
+  function again() { if (busy && open.length && !ws.length && !queue.length && !run) { hire(); open.forEach(give); watch(); } }
   function stop() { job++; busy = false; open = []; pause(); }
   const api = {
     gens: 0, good: null, goodK: 0, limit: 45,

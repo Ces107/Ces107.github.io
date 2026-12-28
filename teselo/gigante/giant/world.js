@@ -138,7 +138,7 @@ const makeWorld = (() => {
     // ---------- the city
     // R: the buildings that stay, own: the places of the houses that left. A generator: the caller gives it a few milliseconds at a time
     function* city(R, own, mid, r) {
-      const tiles = Array.from({ length: 9 }, () => new Mesh3()), pads = new Mesh3(), pc = hex('#5d97a0'), side = Math.max(120, r * 0.9), cell = (v) => Math.max(0, Math.min(2, Math.floor(v / side + 1.5))), tint = tints(CREAM.length);
+      const tiles = Array.from({ length: 9 }, () => new Mesh3()), pads = new Mesh3(), pc = hex('#b3cfae'), side = Math.max(120, r * 0.9), cell = (v) => Math.max(0, Math.min(2, Math.floor(v / side + 1.5))), tint = tints(CREAM.length);
       const pad = (p) => { try { pads.cap(grow(p, 3.2), .35, pc); } catch (e) { /* an outline that crosses itself: no pavement there */ } };
       let i = -1;
       for (const raw of R) {
@@ -152,7 +152,7 @@ const makeWorld = (() => {
       for (const m of tiles) { yield; if (m.p.length) { const a = new THREE.Mesh(m.geo(), matCity); a.geometry.computeBoundingSphere(); a.geometry.boundingSphere.radius += 12; a.castShadow = a.receiveShadow = true; a.customDepthMaterial = depthCity; g.add(a); g.userData.tiles.push(a); } }
       return g; }
     // open country on the way between two cities: it repeats every 600, so it never ends
-    const GREEN = ['#4fae7d', '#3f9a78', '#6cbf83', '#e0b65a'].map(hex), FIELD = ['#3f8577', '#4a8f86', '#8fae74', '#c7b56c'].map(hex), TRUNK = hex('#8f4a2e');
+    const GREEN = ['#4ba35f', '#3a8f5c', '#64b364', '#e0b65a'].map(hex), FIELD = ['#97cb80', '#a9d28a', '#c9d987', '#e8d27c'].map(hex), TRUNK = hex('#8f4a2e');
     function thing(m, i, z0) {   // field, farm, hill or tree number i of a stretch that begins at z0
       const n = chance, z = z0 + n(i + 1) * 600, sd = i % 2 ? 1 : -1, x = sd * (74 + n(i + 71) ** 1.6 * 720), k = n(i + 143), s = .8 + n(i + 211) * .8;
       if (i < 12) { m.cap(rect(sd * (150 + n(i + 71) * 520), z, 60 + 50 * k, 34 + 40 * n(i + 9)), .3 + i * .01, FIELD[i % 4]); }
@@ -195,10 +195,10 @@ const makeWorld = (() => {
       pits.mesh.geometry.setDrawRange(0, n); pits.mesh.visible = n > 0; pits.grown = pits.stale = false; }
 
     // ---------- ground, sky, light
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200, 90, 90).rotateX(-Math.PI / 2), matPlain('#2f6472', { roughness: 1 })); ground.receiveShadow = true; ground.frustumCulled = false; scene.add(ground);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200, 90, 90).rotateX(-Math.PI / 2), matPlain('#7fb887', { roughness: 1 })); ground.receiveShadow = true; ground.frustumCulled = false; scene.add(ground);
     const sky = new THREE.Mesh(new THREE.SphereGeometry(3600, 24, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: hex('#2f7f8f') }, b: { value: hex('#9fd0c4') }, c: { value: hex('#ffe2a8') }, s: { value: new V3(0, 0, 1) }, sc: { value: hex('#fff1c4') } }, vertexShader: 'varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform vec3 a,b,c,s,sc; varying vec3 d; void main(){ vec3 n=normalize(d); float y=n.y; vec3 k=mix(c,b,smoothstep(-.02,.2,y)); k=mix(k,a,smoothstep(.16,.75,y)); float g=max(0.,dot(n,s)); k=mix(k,sc,pow(g,10.)*.5+pow(g,260.)*.9); gl_FragColor=vec4(k,1.); \n#include <colorspace_fragment>\n }' })); sky.frustumCulled = false; scene.add(sky);
-    scene.fog = new THREE.Fog('#fbe6b8', 560, 1450);
-    const SPAN = 330, sun = new THREE.DirectionalLight('#ffe2ac', 3.3), hemi = new THREE.HemisphereLight('#cfeef0', '#4d7f86', 1.25), fill = new THREE.DirectionalLight('#fff0d8', .9); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -SPAN, right: SPAN, top: SPAN, bottom: -SPAN, near: 10, far: 1700 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = 1.1; scene.add(sun, sun.target, hemi, fill, fill.target);
+    scene.fog = new THREE.Fog('#f3ecc9', 560, 1450);
+    const SPAN = 330, sun = new THREE.DirectionalLight('#ffe2ac', 3.3), hemi = new THREE.HemisphereLight('#cfeef0', '#7a9c72', 1.25), fill = new THREE.DirectionalLight('#fff0d8', .9); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -SPAN, right: SPAN, top: SPAN, bottom: -SPAN, near: 10, far: 1700 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = 1.1; scene.add(sun, sun.target, hemi, fill, fill.target);
 
     // ---------- how fine the picture is: 0 the finest .. 3. The step itself is never seen: the picture gets finer or simpler a little at a
     // time, and the edge of a shadow is as wide on the small map as on the big one. Shadows are painted every picture or every other one
@@ -328,7 +328,13 @@ const makeWorld = (() => {
     const tick = dt => { for (const q of puffs) { if (!q.s.visible) { continue; } q.t += dt; const u = q.t / q.d; if (u >= 1) { q.s.visible = false; continue; } const e = 1 - (1 - u) ** 3; q.s.position.set(q.p.x + q.v.x * e, q.p.y + q.v.y * e, q.p.z + q.v.z * e); q.s.scale.setScalar((18 + 46 * e) * q.k); q.s.material.opacity = .5 * (1 - u) ** 1.4 * Math.min(1, u * 9); } };
 
     // ---------- day and evening, the sun, from the stage to the screen
-    const mood = night => { U.uNight.value = night; const u = sky.material.uniforms, l = (a, b) => hex(a).lerp(hex(b), night); u.a.value = l('#2f8494', '#1d3f5c'); u.b.value = l('#a5d6c8', '#3f7f92'); u.c.value = l('#ffe2a8', '#ffb469'); u.sc.value = l('#fff3cc', '#ffc27a'); scene.fog.color = l('#fbe6b8', '#c79a78'); sun.color = l('#ffdca0', '#ffb070'); sun.intensity = 3 - night * 1.5; hemi.intensity = 1.7 - night * .6; fill.intensity = .8 - night * .25; hemi.color = l('#dff4f0', '#7fa9c8'); };
+    // clouds far away, all round, three soft puffs each. They go with the sky, so they never come nearer
+    const cloudMat = new THREE.SpriteMaterial({ map: glowTex, color: '#ffffff', transparent: true, opacity: .85, depthWrite: false, fog: false });
+    for (let i = 0; i < 9; i++) {
+      const a = i * .7 + (i % 3) * .16, y = 620 + (i * 37 % 5) * 150, k = .8 + (i * 3 % 4) * .18;
+      for (const [dx, dy, big] of [[-.075, -20, .8], [0, 30, 1.15], [.08, -14, .9]]) { const c = new THREE.Sprite(cloudMat); c.position.set(Math.sin(a + dx * k) * 3000, y + dy * k, Math.cos(a + dx * k) * 3000); c.scale.set(620 * big * k, 300 * big * k, 1); sky.add(c); }
+    }
+    const mood = night => { U.uNight.value = night; const u = sky.material.uniforms, l = (a, b) => hex(a).lerp(hex(b), night); u.a.value = l('#3f9fd6', '#1d3f5c'); u.b.value = l('#a9ddee', '#3f7f92'); u.c.value = l('#ffeab8', '#ffb469'); cloudMat.opacity = .85 - night * .5; cloudMat.color = l('#ffffff', '#ffd2a0'); u.sc.value = l('#fff3cc', '#ffc27a'); scene.fog.color = l('#f3ecc9', '#c79a78'); sun.color = l('#ffdca0', '#ffb070'); sun.intensity = 3 - night * 1.5; hemi.intensity = 1.7 - night * .6; fill.intensity = .8 - night * .25; hemi.color = l('#dff4f0', '#7fa9c8'); };
     // the sun follows the giant by whole dots of the shadow map, counted across the light: so the edges of the shadows never tremble
     const sunDir = new V3(-.1, .44, .9).normalize(), across = new V3(0, 1, 0).cross(sunDir).normalize(), above = new V3().crossVectors(sunDir, across), DOT = 2 * SPAN / 1024; sky.material.uniforms.s.value.copy(sunDir);
     const light = (x, z) => {

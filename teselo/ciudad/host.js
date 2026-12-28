@@ -86,22 +86,37 @@
     a.addEventListener('click', (e) => { e.preventDefault(); install(); });
     return a;
   }
+  // three links of their own, never one line of text; the credit of the map stays
+  function legalRow() {
+    const p = document.createElement('p');
+    p.className = 'h-legal';
+    p.innerHTML = '<a href="../privacy.html">' + T('Privacidad', 'Privacy', 'Privacidade') + '</a><a href="https://www.openstreetmap.org/copyright">' + T('Mapa', 'Map', 'Mapa') + ' © OpenStreetMap</a><a href="../../">Cesio</a>';
+    return p;
+  }
+  // one single way to Google Play on the screen: the bar's goes while the sheet has its own
+  function oneStore(box) { $('h-get').classList.toggle('h-off', !!box && !!box.querySelector('.h-play, .h-store')); }
+  // under a sheet of this page the map keeps its own «Jugar» out of sight: one button, not two
+  function mapButton(on) {
+    const f = $('f');
+    try { const b = f && f.contentDocument && f.contentDocument.getElementById('bot'); if (b) b.style.visibility = on ? '' : 'hidden'; } catch (e) { /* the map is not here yet */ }
+  }
   function show(name, html, buttons) {
     S.shown = name;
+    mapButton(false);
     cardIn.innerHTML = html;
     const row = document.createElement('div');
     row.className = 'h-row';
     for (const b of buttons) if (b) row.appendChild(b);
     cardIn.appendChild(row);
-    const legal = document.createElement('p');
-    legal.className = 'h-legal';
-    legal.innerHTML = '<a href="../privacy.html">' + T('Privacidad', 'Privacy', 'Privacidade') + '</a> · ' + T('Mapa', 'Map', 'Mapa') + ' © OpenStreetMap · Cesio';
-    cardIn.appendChild(legal);
+    cardIn.appendChild(legalRow());
+    oneStore(cardIn);
     card.classList.add('on');
     card.setAttribute('aria-hidden', 'false');
   }
   function hide() {
     S.shown = '';
+    mapButton(true);
+    oneStore(null);
     card.classList.remove('on');
     card.setAttribute('aria-hidden', 'true');
   }
@@ -130,18 +145,24 @@
     const o = S.owner;
     if (!o && !S.pub && !S.ready) return '';   // not known yet: never say «nobody» before the server answered
     if (!o) return T('Juegas contra el ordenador.', 'You play against the computer.', 'Você joga contra o computador.');
-    const fl = o.floors ? T(' · ' + o.floors + (o.floors === 1 ? ' planta' : ' plantas'), ' · ' + o.floors + (o.floors === 1 ? ' floor' : ' floors'), ' · ' + o.floors + (o.floors === 1 ? ' andar' : ' andares')) : '';
+    const fl = o.floors ? T(' (' + o.floors + (o.floors === 1 ? ' planta)' : ' plantas)'), ' (' + o.floors + (o.floors === 1 ? ' floor)' : ' floors)'), ' (' + o.floors + (o.floors === 1 ? ' andar)' : ' andares)')) : '';
     if (o.kind === 'guardian') return T('Juegas contra el ordenador', 'You play against the computer', 'Você joga contra o computador') + fl;
     return T('Juegas contra el robot de ', 'You play against the robot of ', 'Você joga contra o robô de ') + '<b style="color:' + esc(o.color || '#333') + '">' + esc(o.nick) + '</b>' + fl;
   }
+  // «Jugar» can be pressed from the first moment: before the map is here the touch is remembered, and the match begins by itself
+  function playButton() {
+    const waits = S.want && !S.ready;
+    return btn(waits ? T('Cargando el mapa…', 'Loading the map…', 'Carregando o mapa…') : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.2v15.6a1 1 0 0 0 1.5.8l12.4-7.8a1 1 0 0 0 0-1.6L8.5 3.4A1 1 0 0 0 7 4.2z"/></svg>' + T('Jugar', 'Play', 'Jogar'),
+      'h-go' + (waits ? ' h-wait' : ''), () => go());
+  }
   function introLink() {
     const html = emblem(S.city) + '<h1>' + T('Te han retado a Teselo', 'You have been challenged at Teselo', 'Você foi desafiado no Teselo') + '</h1>' +
-      '<p class="h-big">' + esc(blockName(S.k)) + ' · ' + esc(cityName()) + '</p>' +
+      '<p class="h-big">' + esc(blockName(S.k)) + ', ' + esc(cityName()) + '</p>' +
       '<p>' + ownerLine() + '</p>' +
       '<p class="h-mini">' + T('Partida por turnos: coloca piezas y completa filas para ganar las casillas de tu rival.',
         'A turn-by-turn match: place pieces and complete rows to win your rival\'s squares.',
         'Partida por turnos: coloque peças e complete filas para ganhar as casas do rival.') + '</p>';
-    show('intro', html, [btn(S.ready ? T('Jugar', 'Play', 'Jogar') : T('Cargando el mapa…', 'Loading the map…', 'Carregando o mapa…'), 'h-go' + (S.ready ? '' : ' h-wait'), () => go())]);
+    show('intro', html, [playButton()]);
   }
   function introSample() {
     const html = emblem(S.city) + '<h1>' + T('Puzle de bloques en el mapa de tu ciudad', 'Block puzzle on the map of your city', 'Quebra-cabeça de blocos no mapa da sua cidade') + '</h1>' +
@@ -149,7 +170,7 @@
       '<p>' + T('Partida por turnos: coloca piezas y completa filas para ganar las casillas de tu rival.',
         'A turn-by-turn match: place pieces and complete rows to win your rival\'s squares.',
         'Partida por turnos: coloque peças e complete filas para ganhar as casas do rival.') + '</p>';
-    show('intro', html, [btn(S.ready ? T('Jugar', 'Play', 'Jogar') : T('Cargando el mapa…', 'Loading the map…', 'Carregando o mapa…'), 'h-go' + (S.ready ? '' : ' h-wait'), () => go()), playBadge()]);
+    show('intro', html, [playButton()]);
   }
   function intro() { if (link && (S.k || !S.ready)) introLink(); else introSample(); }
   function otherOrMap() {
@@ -159,7 +180,7 @@
     const l = S.last || {};
     const html = '<img class="h-hero" src="app/art/hero/trophy.webp" alt="" onerror="this.remove()">' +
       '<h1>' + T('¡Has ganado!', 'You won!', 'Você ganhou!') + '</h1>' +
-      '<p class="h-big">' + esc(blockName(l.k)) + ' · ' + esc(cityName()) + '</p>' +
+      '<p class="h-big">' + esc(blockName(l.k)) + ', ' + esc(cityName()) + '</p>' +
       '<p class="h-score"><b>' + (l.me | 0) + '</b><span>' + T('a', 'to', 'a') + '</span><b>' + (l.rv | 0) + '</b></p>' +
       '<p>' + T('Instala Teselo para jugar en todo el mapa de tu ciudad.', 'Install Teselo to play on the whole map of your city.', 'Instale o Teselo para jogar em todo o mapa da sua cidade.') + '</p>';
     show('won', html, [playBadge(), btn(T('Retar a un amigo', 'Challenge a friend', 'Desafiar um amigo'), 'h-w', share), otherOrMap(), webOnly()]);
@@ -201,7 +222,7 @@
     M.duelAt(k);
   }
   function go() {
-    if (!S.ready) return;
+    if (!S.ready) { S.want = true; intro(); return; }
     hide();
     duelOn(S.k || (S.M.nearestFree ? S.M.nearestFree(S.M.ctr[0], S.M.ctr[1]) : null));
   }
@@ -290,6 +311,7 @@
     if (e) S.owner = { nick: e.nick, color: e.color, floors: e.floors | 0, name: e.name, kind: e.kind, lvl: e.robot ? e.robot.lvl : 1 };
     else if (S.k && M.world && M.world.owners && Object.keys(M.world.owners).length) S.owner = null;
     if (link && !S.k) toast(T('Ese lugar ya no está en el mapa. Juega en otro.', 'That place is no longer on the map. Play in another one.', 'Esse lugar não está mais no mapa. Jogue em outro.'));
+    if (S.want) { S.want = false; go(); return; }
     if (S.shown === 'intro' || !S.shown) intro();
   }
   function watch(f) {
@@ -325,10 +347,8 @@
     $('c-t').textContent = title;
     $('c-p').textContent = text;
     $('c-p').hidden = !text;
-    const legal = document.createElement('p');
-    legal.className = 'h-legal';
-    legal.innerHTML = '<a href="../privacy.html">' + T('Privacidad', 'Privacy', 'Privacidade') + '</a> · ' + T('Mapa', 'Map', 'Mapa') + ' © OpenStreetMap · Cesio';
-    $('c-b').replaceChildren(...buttons.filter(Boolean), legal);
+    $('c-b').replaceChildren(...buttons.filter(Boolean), legalRow());
+    oneStore($('c-b'));
     $('calle').hidden = false;
   }
   function small(label, fn) {
@@ -343,7 +363,7 @@
     S.street = true;
     const list = j.blocks.map((x) => ({ c: x.city, b: x.block, n: x.n, f: (x.look || {}).f || {}, d: (x.look || {}).d || {}, r: (x.look || {}).r || {} })), at = Math.max(0, list.findIndex((e) => e.c === link.city && e.b === link.block));
     const own = T('La calle de ' + (j.nick || 'un jugador'), (j.nick ? j.nick + '’s' : 'A player’s') + ' street', 'A rua de ' + (j.nick || 'um jogador')), rule = T('Cada nivel ganado en Teselo levanta un edificio de una calle real.', 'Every level won in Teselo raises a building on a real street.', 'Cada nível vencido no Teselo ergue um prédio de uma rua real.');
-    const go = btn(T('Haz la tuya', 'Make yours', 'Faça a sua'), 'c-go', () => { if (ANDROID) { install(); return; } count('install'); location.href = '../'; });
+    const go = btn(T('Haz la tuya', 'Make yours', 'Faça a sua'), 'h-go' + (ANDROID ? ' h-store' : ''), () => { if (ANDROID) { install(); return; } count('install'); location.href = '../'; });
     page(own, rule, [go, ANDROID ? null : playBadge(), small(T('Jugar una partida contra ' + (j.nick || 'su robot'), 'Play a match against ' + (j.nick || 'their robot'), 'Jogar uma partida contra ' + (j.nick || 'o robô')), () => { S.street = false; $('calle').hidden = true; challenge(); })]);
     window.WebCalle.blocks($('c-pic'), list, at).then((r) => r.on((i) => { const n = r.name(i); $('c-p').textContent = (n ? n + '. ' : '') + rule; })).catch(noPic);
   }
@@ -356,7 +376,7 @@
       return;
     }
     const title = T((n || 'Alguien') + ' quiere construir una manzana contigo', (n || 'Someone') + ' wants to build a block with you', (n || 'Alguém') + ' quer construir um quarteirão com você');
-    const go = btn(esc(n ? T('Construir con ' + n, 'Build with ' + n, 'Construir com ' + n) : T('Construir', 'Build', 'Construir')), 'c-go', ANDROID ? install : web);
+    const go = btn(esc(n ? T('Construir con ' + n, 'Build with ' + n, 'Construir com ' + n) : T('Construir', 'Build', 'Construir')), 'h-go' + (ANDROID ? ' h-store' : ''), ANDROID ? install : web);
     // the game is there already, and this page opened all the same (a browser inside another app)
     const have = ANDROID ? small(T('Ya tengo Teselo', 'I already have Teselo', 'Já tenho o Teselo'), () => { location.href = 'intent://cesio.es/teselo/r/?calle=' + calle + '#Intent;scheme=https;package=' + PKG + ';S.browser_fallback_url=' + encodeURIComponent(playUrl()) + ';end'; }) : null;
     page(title, T('Teselo es un puzle de bloques gratis. Cada nivel que gane uno de los dos levanta una casa.', 'Teselo is a free block puzzle. Each level either of you wins raises a house.', 'Teselo é um quebra-cabeça de blocos grátis. Cada nível que um de vocês vencer ergue uma casa.'), [go, have, ANDROID ? null : playBadge()]);
@@ -373,6 +393,8 @@
     $('h-get').addEventListener('click', (e) => { e.preventDefault(); install(); });
     $('h-get').href = playUrl();
     $('h-get-t').textContent = T('Instalar gratis', 'Get it free', 'Instalar grátis');
+    document.title = T('Teselo, puzle de bloques en el mapa de tu ciudad', 'Teselo, a block puzzle on the map of your city', 'Teselo, quebra-cabeça de blocos no mapa da sua cidade');
+    card.addEventListener('click', (e) => { if (e.target === card && S.shown === 'intro') go(); });   // a touch on the map behind the sheet is «Jugar» too
     start();
   }
   // the duel of the link, or a sample one

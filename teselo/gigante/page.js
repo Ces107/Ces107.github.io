@@ -19,6 +19,7 @@
 
   // ---------------- small things ----------------
   const legal = document.createElement('a'); legal.textContent = T('Privacidad', 'Privacy', 'Privacidade');
+  const maker = document.createElement('a'); maker.textContent = 'Cesio'; maker.href = '../../';
   function count(ev) {
     const body = JSON.stringify({ ev, city: 'giant', block: -1 });
     try {
@@ -58,7 +59,7 @@
   const spain = () => (window.SpainTowns ? Promise.resolve(window.SpainTowns) : script('spain.js').then(() => window.SpainTowns));
   function houses(id) {
     if (BY.has(id)) { return script('../ciudad/app/city/' + id + '.js').then(() => window.CITY_DATA[id]); }
-    return SPAIN.test(id) ? spain().then((s) => s.map(id, casa)) : server('/v1/city/data/' + id, {});
+    return SPAIN.test(id) ? spain().then((s) => s.map(id, casa)) : server('/v1/city/data/' + id, { v: 2 });
   }
   function mapOf(id) {
     if (!maps.has(id)) {
@@ -84,7 +85,7 @@
   const catastro = (id) => '© ' + (REGISTER[id.slice(1, 3)] || 'Dirección General del Catastro');
   function credits() {
     const c = $('credit'); c.textContent = '';
-    c.append(C && SPAIN.test(C.id) ? T('Edificios: ', 'Buildings: ', 'Prédios: ') + catastro(C.id) : T('Mapa: © colaboradores de OpenStreetMap', 'Map: © OpenStreetMap contributors', 'Mapa: © colaboradores do OpenStreetMap'), ' · ', legal);
+    c.append(C && SPAIN.test(C.id) ? T('Edificios: ', 'Buildings: ', 'Prédios: ') + catastro(C.id) : T('Mapa: © colaboradores de OpenStreetMap', 'Map: © OpenStreetMap contributors', 'Mapa: © colaboradores do OpenStreetMap'), legal, maker);
   }
   function city(id, d) {
     const a = (d.ang || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), turn = (q) => [q[0] * c - q[1] * s, q[0] * s + q[1] * c];
@@ -248,7 +249,7 @@
   function address() {
     const start = !opened; opened = true; if (start && first !== c) { return; }
     const n = nameOf(C.id), s = lang === qs.get('lang') ? 'lang=' + lang : '', at = BY.has(C.id) ? C.id + '/' : '';
-    document.title = T('Convierte una calle de ' + n + ' en un gigante', 'Turn a street in ' + n + ' into a giant', 'Transforme uma rua de ' + n + ' em um gigante') + ' · Teselo';
+    document.title = T('Teselo: convierte una calle de ' + n + ' en un gigante', 'Teselo: turn a street in ' + n + ' into a giant', 'Teselo: transforme uma rua de ' + n + ' em um gigante');
     if (start || (history.state && history.state.giant)) { return; }   // this step belongs to an open giant
     const ask = [at ? '' : 'c=' + C.id, s].filter(Boolean).join('&');
     try { history.replaceState(null, '', new URL(at + (ask ? '?' + ask : ''), document.baseURI)); } catch (e) { /* opened from a file */ }
@@ -418,10 +419,10 @@
 
   // ---------------- start ----------------
   document.documentElement.lang = lang;
-  document.title = T('Convierte una calle de tu ciudad en un gigante · Teselo', 'Turn a street in your city into a giant · Teselo', 'Transforme uma rua da sua cidade em um gigante · Teselo');
+  document.title = T('Teselo: convierte una calle de tu ciudad en un gigante', 'Teselo: turn a street in your city into a giant', 'Teselo: transforme uma rua da sua cidade em um gigante');
   const q = $('q'), get = $('get');
   q.placeholder = T('Ciudad o calle', 'City or street', 'Cidade ou rua'); q.setAttribute('aria-label', T('Busca una ciudad o una calle', 'Search for a city or a street', 'Busque uma cidade ou uma rua'));
-  get.textContent = T('Teselo gratis', 'Teselo, free', 'Teselo grátis'); get.setAttribute('aria-label', T('Teselo, juego gratis en Google Play', 'Teselo, free game on Google Play', 'Teselo, jogo grátis no Google Play')); get.href = playUrl(); get.addEventListener('click', () => count('install'));
+  get.textContent = T('Instalar Teselo', 'Install Teselo', 'Instalar Teselo'); get.setAttribute('aria-label', T('Teselo, juego gratis en Google Play', 'Teselo, free game on Google Play', 'Teselo, jogo grátis no Google Play')); get.href = playUrl(); get.addEventListener('click', () => count('install'));
   legal.href = '../privacy.html'; credits();
   q.addEventListener('input', search); q.addEventListener('focus', search);
   q.addEventListener('keydown', (e) => { if (e.key === 'Escape') { shutList(); q.blur(); } if (e.key === 'Enter') { const b = $('found').querySelector('button'); if (b && q.value.trim()) { q.blur(); b.click(); } } });
