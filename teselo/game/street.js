@@ -1132,10 +1132,18 @@
     return fly;
   }
   // 1.9.0 L10 I2: a block on the canvas c in the pauses (work.js 'win:' + part), its houses plain until it is whole -> a promise, or null when it is painted already.
-  // It is asked for with the screen it belongs to: on another one it is dropped. After 1.5 s it is painted in one go: the house that falls waits for it
+  // It is asked for with the screen it belongs to: on another one it is dropped. After 1.5 s the rest goes in larger pieces: the house that falls waits for it
   // the block of a won level on its piece of street, at its own hour (street-picture.js); before that file is here, the block alone
   const posing = () => (root.TzStreet && root.TzStreet.pose ? root.TzStreet : null);
   function pose(g, v, up, whole, e) { if (posing()) posing().pose(g, v, up, whole, e); else paint(g, v, up, whole, e); }
+  // only what is left of a painting, 40 ms at a time: the screen still moves in between
+  async function toEnd(it, here) {
+    for (let more = true; more && here();) {
+      const end = root.performance.now() + 40;
+      while (more && root.performance.now() < end) more = !it.next().done;
+      if (more) await after(0);
+    }
+  }
   function calmly(part, c, v, up, whole, e, bare) {
     const W = root.TzWork, C = root.TzCity, name = 'win:' + part, at = root.Teselo && root.Teselo.screen;
     const here = () => !root.Teselo || root.Teselo.screen === at, now = () => { c.g.clearRect(0, 0, v.w, v.h); pose(c.g, v, up, whole, e); }, Q = posing();
@@ -1144,12 +1152,12 @@
     const t = bare ? canvas(v.w, v.h, c.c.className) : c;          // not seen yet: on its own canvas
     const it = (Q ? Q.poseSteps : steps)(t.g, v, up, whole, e);
     let late = false;                                              // the queue has it no more
-    const job = (Q ? Q.poseReady(v, e) : Promise.resolve()).then(() => !late && W.run(name, it, { first: true, alive: here }));
-    return root.TzEnds.wait(job, 1500, 'late', 'win_block').then((ok) => {
+    const job = (Q ? Q.poseReady(v, e) : Promise.resolve()).then(() => !late && W.run(name, it, { first: true, ms: 28, alive: here }));
+    return root.TzEnds.wait(job, 1500, 'late', 'win_block').then(async (ok) => {
       if (ok === 'late') {
         late = true;
         W.drop(name);
-        while (here() && !it.next().done);                         // only what is left of it
+        await toEnd(it, here);
       }
       if (here() && (ok === true || ok === 'late')) {
         if (t !== c) { c.c.replaceWith(t.c); c.c.width = c.c.height = 0; Object.assign(c, t); }   // its place is taken, not copied: a copy is a stop of its own
@@ -1354,8 +1362,8 @@
     homeSig = sig;
     const w = z[0] || Math.max(96, Math.min(150, box.clientWidth || 150)), h = z[1] || Math.round(w * 0.613), ui = strip(name, k, n, w), c = canvas(w, h, 'tz-st-c');
     if (!c.g) return;
-    // 1.9.0 L5 I2: the block is Inicio itself (home-street.js), so this card shows the city as the player last saw it
-    if (city) { city.draw(c.g, w, h); ui.box.classList.add('tz-st-city'); } else pose(c.g, view(g, w, h), whole ? g.l.length : k, whole, e);
+    // 1.9.0 L5 I2: the block is Inicio itself (home-street.js), so this card shows the city as the player last saw it, from edge to edge whatever size it was kept at
+    if (city) { city.draw(c.g, w, h); ui.box.classList.add('tz-st-city'); ui.pic.style.width = ''; } else pose(c.g, view(g, w, h), whole ? g.l.length : k, whole, e);
     ui.pic.append(c.c);
     ui.box.classList.add('tz-st-home');
     if (hour !== undefined && !whole) ui.num.textContent = missing(n - k);
