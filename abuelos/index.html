@@ -13,7 +13,7 @@ h1{position:absolute;margin:0;display:grid;place-items:center;font-weight:700;li
 #under{text-align:center;padding:0 16px 36px}#act{height:112px;display:flex;flex-direction:column-reverse;justify-content:flex-end;align-items:center;padding-top:8px}
 #under #hint{margin:0;font-size:24px;line-height:56px}.asked #hint{font-size:19px!important;line-height:36px!important}.open2 #hint{visibility:hidden}
 #send{display:grid;place-items:center;width:300px;height:56px;background:url(boton.svg) center/100% 100%;color:#fff;font-weight:700;font-size:23px;text-decoration:none}#send:focus-visible{outline:3px solid #000;outline-offset:4px}
-#under p{margin:0 auto 12px;max-width:22em}small{display:block;font-size:15px}
+#under p{margin:0 auto 12px;max-width:22em}small,details{display:block;max-width:26em;margin:0 auto 6px;font-size:15px}summary{cursor:pointer;line-height:32px}.wide details,.wide small{margin:0 0 6px}
 .wide #under{position:absolute;text-align:left;padding:0;max-width:330px}.wide #act{align-items:flex-start}.wide #under p{margin:0 0 12px}.wide #scene{height:100vh}
 </style></head>
 <body><div id="scene">
@@ -24,5 +24,5 @@ h1{position:absolute;margin:0;display:grid;place-items:center;font-weight:700;li
 <div id="under"><div id="act"><p id="hint">Toca la puerta</p><a id="send" hidden target="_blank" rel="noopener">Mándasela a tu madre</a></div>
 <p><a id="print" href="mesa.pdf" target="_blank">Hoja para imprimir: dónde se sentaba cada uno a la mesa</a></p>
 <p id="book" hidden><a target="_blank" rel="noopener">El libro, con 100 preguntas, en Amazon</a></p>
-<small>Contamos cuántas veces se abre y se usa esta página, sin saber quién eres. <a href="https://cesio.es/">Cesio</a></small></div>
+<details><summary>Privacidad</summary>Contamos cuántas veces se abre y se usa esta página, y de dónde viene la visita (WhatsApp, TikTok, un periódico…). No sabemos quién es cada persona. Nuestro servidor usa tu dirección de internet un minuto para frenar a los robots y la borra. Las empresas que nos alojan (GitHub y Render) pueden guardarla en sus registros de seguridad.</details><small><a href="https://cesio.es/">Cesio</a></small></div>
 <script src="books.js"></script><script src="abuelos.js"></script></body></html>
