@@ -1,0 +1,112 @@
+/* the pages of the streets (products/tools/web_streets.py). The page is the wall of the street: its plaque, and under it what is known */
+@font-face { font-family: "GK Fredoka"; src: url(fredoka.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "GK Abril"; src: url(abril.woff2) format("woff2"); font-display: swap; }
+:root { --ink: #3a2413; --link: #1f6a57; --wall: #f4dcae; --wall2: #eccb93; --foot: #cdb58c; --line: #a98d62; }
+[data-look="tile"] { --wall: #fdf6e8; --wall2: #f0e4cd; --foot: #e3b04b; --line: #b98427; }
+[data-look="marble"] { --wall: #d8c8ab; --wall2: #c3b191; --foot: #b3a48c; --line: #8c7e69; }
+[data-look="sand"] { --wall: #ebc994; --wall2: #dcb27a; --foot: #cb9f66; --line: #a87b43; }
+* { box-sizing: border-box; }
+html { background: #fff9ea; -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--ink); font: 400 19px/1.45 "GK Fredoka", system-ui, sans-serif; }
+a { color: var(--link); text-underline-offset: 3px; }
+a:focus-visible, input:focus-visible + .bar i, .go:focus-visible { outline: 3px solid #1d4a93; outline-offset: 3px; }
+
+/* the wall fills the first screen: the shadow of the eave above, the plaque in the sun, the first course of stone at the foot */
+.wall { position: relative; display: flex; flex-direction: column; min-height: min(86svh, 760px); padding: 0 18px 34px; background: linear-gradient(rgb(70 40 20 / .38), rgb(70 40 20 / 0) 54px), linear-gradient(0deg, var(--foot) 0 20px, var(--line) 20px 23px, transparent 23px), radial-gradient(ellipse 80% 70% at 24% 26%, rgb(255 255 255 / .55), transparent), linear-gradient(var(--wall), var(--wall2)); }
+.up { display: flex; flex-wrap: wrap; align-items: center; margin: 0 -4px; padding-top: 12px; gap: 0 6px; font-size: 16px; }
+.up a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--ink); }
+.hang { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; padding: 26px 0; gap: 30px; }
+
+/* the plaque: real text, in the manner of each city */
+.sign { position: relative; display: grid; place-items: center; width: min(100%, 620px); min-height: min(42vw, 230px); margin: 0; padding: 34px 40px; border-radius: 18px; background: linear-gradient(118deg, rgb(255 255 255 / .3), rgb(255 255 255 / 0) 42%, rgb(10 10 40 / .16)), #1f4fa3; box-shadow: 4px 9px 7px rgb(70 40 20 / .38); color: #fff; font: 600 clamp(28px, 9.6vw, 66px)/1.06 "GK Fredoka", system-ui, sans-serif; text-align: center; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; hyphens: manual; }
+.sign.long { font-size: clamp(24px, 7.2vw, 52px); }
+.sign::before { position: absolute; inset: 11px; border: 5px solid #fff; border-radius: 10px; content: ""; }
+.sign::after { position: absolute; inset: 0; background: radial-gradient(circle at 24px 50%, #fff 0 1px, #a4a09b 3px 5.5px, transparent 6px), radial-gradient(circle at calc(100% - 24px) 50%, #fff 0 1px, #a4a09b 3px 5.5px, transparent 6px); content: ""; }
+[data-look="tile"] .sign { border-radius: 5px; background: linear-gradient(118deg, rgb(255 255 255 / .55), rgb(255 255 255 / 0) 42%, rgb(10 10 60 / .1)), repeating-linear-gradient(90deg, transparent 0 calc(16.666% - 1.5px), rgb(110 122 136 / .4) calc(16.666% - 1.5px) 16.666%), repeating-linear-gradient(transparent 0 calc(33.333% - 1.5px), rgb(110 122 136 / .4) calc(33.333% - 1.5px) 33.333%), #fbf7ea; color: #1d4c9b; font-family: "GK Abril", Georgia, serif; font-weight: 400; }
+[data-look="tile"] .sign::before { border: 6px solid #2a62b8; border-radius: 1px; box-shadow: inset 0 0 0 4px #fbf7ea, inset 0 0 0 6px #e2b13c; }
+[data-look="tile"] .sign::after, [data-look="sand"] .sign::after, [data-look="sand"] .sign::before { display: none; }
+[data-look="marble"] .sign { border-radius: 6px; background: linear-gradient(118deg, rgb(255 255 255 / .5), rgb(255 255 255 / 0) 42%, rgb(10 10 40 / .1)), linear-gradient(102deg, transparent 22%, rgb(110 112 130 / .16) 23% 23.6%, transparent 25% 57%, rgb(110 112 130 / .13) 58% 58.8%, transparent 60% 81%, rgb(110 112 130 / .16) 82% 82.4%, transparent 84%), #ece9e1; color: #3b3a40; font-family: "GK Abril", Georgia, serif; font-weight: 400; text-shadow: 0 1.5px 0 #fff; }
+[data-look="marble"] .sign::before { border: 3px solid #b7b2a6; border-radius: 2px; }
+[data-look="sand"] .sign { border-radius: 4px; background: linear-gradient(118deg, rgb(255 255 255 / .2), rgb(255 255 255 / 0) 42%, rgb(60 20 0 / .12)), #dcb98a; color: #93262a; font-family: "GK Abril", Georgia, serif; font-weight: 400; text-shadow: 0 1.5px 0 rgb(255 255 255 / .55); }
+.say { max-width: 22em; margin: 0; font-size: clamp(23px, 6.4vw, 32px); line-height: 1.25; text-align: center; text-wrap: balance; }
+.say span { display: block; margin-top: 8px; font-size: 18px; }
+.say small { display: block; margin-top: 6px; font-size: 15px; }
+.src { font-size: 15px; white-space: nowrap; }
+
+/* what is known of the street, one thing after another down the pavement */
+.in { max-width: 640px; margin: 0 auto; padding: 34px 20px 0; }
+h2 { margin: 0 0 14px; font-weight: 600; font-size: 27px; line-height: 1.15; text-wrap: balance; }
+.facts p { margin: 0 0 20px; }
+.facts p:first-child { font-size: 22px; line-height: 1.38; }
+
+/* the photograph of 1956 and today's houses */
+.two { position: relative; overflow: hidden; aspect-ratio: 1; margin: 0 -20px; background: #d9c8a4; touch-action: pan-y; }
+/* while the photograph of 1956 loads, its half says so; the photograph covers it */
+.wait { position: absolute; inset: 0 50% 0 0; display: grid; place-content: center; justify-items: center; padding: 60px 14px 0; gap: 14px; font-size: 18px; line-height: 1.25; text-align: center; }
+.wait::before { width: 34px; height: 34px; border: 5px solid #fffdf4; border-top-color: #c97f1e; border-radius: 50%; animation: turn 1s linear infinite; content: ""; }
+.came .wait, .two:not(.came) .rim { display: none; }
+@keyframes turn { to { transform: rotate(1turn); } }
+.two img, .two svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.two .now { clip-path: inset(0 0 0 var(--x, 50%)); }
+.two .rim { fill: none; stroke: #ffd24a; stroke-width: 1.8; opacity: .95; clip-path: inset(0 calc(100% - var(--x, 50%)) 0 0); }
+.two input { position: absolute; z-index: 3; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.bar { position: absolute; z-index: 2; top: 0; bottom: 0; left: var(--x, 50%); width: 4px; margin-left: -2px; background: #fffdf4; box-shadow: 0 0 6px rgb(40 24 8 / .55); pointer-events: none; }
+.bar i { position: absolute; top: 80%; left: 50%; width: 50px; height: 50px; margin: -25px; border: 3px solid #fffdf4; border-radius: 50%; background: linear-gradient(#ffd98a, #f2a93b); box-shadow: 0 3px 7px rgb(40 24 8 / .5); }
+.bar i::before, .bar i::after { position: absolute; top: 50%; border: 8px solid transparent; content: ""; transform: translateY(-50%); }
+.bar i::before { right: 54%; border-right-color: var(--ink); }
+.bar i::after { left: 54%; border-left-color: var(--ink); }
+.tag { position: absolute; z-index: 2; top: 12px; padding: 3px 14px 4px; border-radius: 99px; background: var(--ink); color: #fff6df; font-size: 19px; pointer-events: none; }
+.tag:nth-of-type(1) { left: 14px; }
+.tag.r { right: 14px; }
+.tag { transition: opacity .16s ease-out; }
+.tag.off { opacity: 0; }
+.cred { margin: 10px 0 0; font-size: 15px; line-height: 1.4; }
+.send { display: block; width: 100%; min-height: 54px; margin-top: 20px; border: 2px solid #f2a93b; border-radius: 18px; background: #fffdf4; box-shadow: 0 4px 0 #c97f1e; color: var(--ink); font: 600 19px/1.1 "GK Fredoka", system-ui, sans-serif; }
+.send[hidden] { display: none; }
+/* the photograph did not come */
+.lost .two > :not(.now), .lost .hint, .lost .cred span { display: none; }
+.lost .two .now { clip-path: none; }
+.nojs .two { display: grid; overflow: visible; aspect-ratio: auto; gap: 14px; }
+.nojs .two img, .nojs .two svg { position: static; height: auto; clip-path: none; }
+.nojs :is(.bar, .two input, .tag, .rim, .hint, .wait) { display: none; }
+
+/* the block as the game draws it, at the hour of whoever looks */
+.live { overflow: hidden; margin: 40px 0 0; }
+.live img { display: block; width: 100%; max-width: 760px; height: auto; margin: 0 auto; }
+.live div { max-width: 640px; margin: 0 auto; padding: 0 20px 30px; }
+.live p { margin: 0; text-align: center; }
+.go { position: relative; display: flex; align-items: center; justify-content: center; min-height: 66px; margin: -20px auto 10px; padding: 8px 18px 14px; border-radius: 20px; background: linear-gradient(#5cae3b, #38852c); box-shadow: inset 0 -6px 0 #286f22, 0 5px 14px rgb(40 60 10 / .28); color: #fff; font-weight: 600; font-size: 24px; line-height: 1.1; text-align: center; text-decoration: none; }
+.go:active { transform: translateY(3px); }
+
+/* the streets next to it: their own plaques, small, on the same wall */
+.next { margin-top: 0; padding: 34px 20px 26px; background: linear-gradient(rgb(70 40 20 / .3), rgb(70 40 20 / 0) 34px), linear-gradient(var(--wall), var(--wall2)); }
+.next h2 { max-width: 600px; margin: 0 auto 22px; }
+.row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); max-width: 600px; margin: 0 auto; gap: 26px 22px; list-style: none; padding: 0; }
+.row a { display: block; color: var(--ink); text-align: center; text-decoration: none; }
+.row .sign { width: 100%; min-height: 92px; margin-bottom: 9px; padding: 20px 26px; border-radius: 10px; box-shadow: 2px 4px 3px rgb(70 40 20 / .36); font-size: 21px; }
+.row .sign::before { inset: 6px; border-width: 3px; box-shadow: none; border-radius: 5px; }
+.row .sign::after { display: none; }
+[data-look="tile"] .row .sign { border-radius: 3px; }
+[data-look="tile"] .row .sign::before { border-radius: 1px; }
+.row a:hover .sign { transform: translateY(-2px); }
+.row span { font-size: 17px; }
+
+/* a city: its map, and its plaques */
+.map { position: relative; margin: 0; background: #ead9b8; }
+.map svg { display: block; width: 100%; max-height: 78svh; }
+.map a circle { fill: #fffdf4; stroke: #c7432b; stroke-width: 9; }
+.map a .hit { fill: transparent; stroke: none; }
+.map a:hover circle:not(.hit), .map a:focus-visible circle:not(.hit), .map a.on circle:not(.hit) { fill: #c7432b; stroke: #fffdf4; }
+.map a:focus-visible { outline: none; }
+.pick { min-height: 118px; margin: 0; padding: 14px 20px 6px; text-align: center; text-wrap: balance; }
+.pick b { font-weight: 600; font-size: 22px; }
+.pick a { display: inline-flex; align-items: center; min-height: 44px; }
+.head { padding: 6px 20px 22px; background: linear-gradient(rgb(70 40 20 / .38), rgb(70 40 20 / 0) 54px), linear-gradient(var(--wall), var(--wall2)); }
+.head h1:not(.sign) { max-width: 600px; margin: 16px auto 6px; font-weight: 600; font-size: clamp(30px, 8.6vw, 46px); line-height: 1.08; text-align: center; text-wrap: balance; }
+.head p { max-width: 24em; margin: 0 auto; text-align: center; text-wrap: balance; }
+
+footer { padding: 26px 20px 40px; background: #3a2413; color: #f7e8c8; font-size: 15px; }
+footer p { max-width: 600px; margin: 0 auto 10px; }
+footer a { color: #ffd98a; }
+@media (max-width: 380px) { .sign { padding: 30px 32px; } .wall { padding-inline: 14px; } }
+@media (prefers-reduced-motion: no-preference) { .row .sign, .go { transition: transform .16s ease-out; } }
