@@ -320,7 +320,7 @@
     const out = [], done = [], taken = new Set([...q.taken, ...q.there.map((e) => e.b)]), keep = new Set(q.keep || []);
     let last = q.by || q.there[q.there.length - 1];              // q.by: the block in work that is there already: the others near it
     // q.lead: the last of the list is the main building. It chooses first, so it stands in the same place whoever comes with it, and the others near it
-    for (const e of q.lead ? [list[list.length - 1], ...list.slice(0, -1)] : list) {
+    for (const e of q.lead && list.length ? [list[list.length - 1], ...list.slice(0, -1)] : list) {
       const l0 = handsome(d.C, candidates(d.C, { taken, names: d.names, street: last ? last.s : '', from: last ? [last.b] : q.from || [], who: q.who, n: e.n, mine: q.there.length + done.length })), l = [...l0.filter((b) => !keep.has(b)), ...l0.filter((b) => keep.has(b))];
       const was = e.was && e.was[0] === id ? l.indexOf(e.was[1]) : -1;
       if (was > 0) l.unshift(...l.splice(was, 1));
@@ -540,7 +540,7 @@
   }
   // where a house will be: its walls and its roof in the colour of its façade, for the moment in which it is not painted yet
   function unpainted(g, v, i, e) {
-    const b = v.bs[i], F = root.TzFacades, id = faceOf({ i, e }), two = id ? null : tones({ i, e }, b.col), tone = id ? F.tint(id, b.col) : (two || [b.col])[0];
+    const by = e && e.who !== undefined ? TWO[e.who[i]] : '', b = by ? { ...v.bs[i], col: by } : v.bs[i], F = root.TzFacades, id = faceOf({ i, e }), two = id ? null : tones({ i, e }, b.col), tone = id ? F.tint(id, b.col) : (two || [b.col])[0];
     for (const p of deep(b.polys)) {
       for (const [a, z] of seen(p)) {
         g.fillStyle = (z[1] - a[1]) * (z[0] - a[0]) > 0 ? tone : dark(tone, 0.72);
@@ -549,6 +549,29 @@
       trace(g, p, b.up);
       g.fillStyle = id && art() ? art().cover(id, b.col, i) : (two || [0, mix(tone, '#ffffff', 0.3)])[1];
       g.fill();
+    }
+  }
+  // the block in few strokes, by day, for a picture of some 60 points (street-kept.js): a few ms, where paint() takes seconds on a slow phone
+  function small(g, v, up, whole, e) {
+    slab(g, v);
+    v.bs.forEach((b, i) => { if (i >= up) plot(g, b); });
+    for (const [i, b] of v.bs.entries()) {
+      if (i >= up || !b.polys.length) continue;
+      unpainted(g, v, i, e);
+      for (const p of deep(b.polys)) {
+        for (const [a, z] of seen(p)) holes(g, a, z, b.up);
+        trace(g, p, b.up); g.lineJoin = 'round'; g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.5)'; g.stroke();
+      }
+    }
+    if (whole) flag(g, v, e);
+  }
+  // its windows: fewer and larger than those of panes(), or nothing of them would be seen
+  function holes(g, a, z, up) {
+    const len = Math.hypot(z[0] - a[0], z[1] - a[1]), cols = Math.floor(len / 7.5), rows = Math.floor(up / 9);
+    g.fillStyle = 'rgba(43,28,38,.5)';
+    for (let n = 0; n < rows * cols; n++) {
+      const r = Math.floor(n / cols), c = n % cols, t = (c + 0.28) / cols, x = a[0] + (z[0] - a[0]) * t, y = a[1] + (z[1] - a[1]) * t - up * (rows - r - 0.22) / rows, ex = (z[0] - a[0]) * 0.44 / cols, ey = (z[1] - a[1]) * 0.44 / cols, h = up / rows * 0.46;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + ex, y + ey); g.lineTo(x + ex, y + ey + h); g.lineTo(x, y + h); g.closePath(); g.fill();
     }
   }
   const dim = (b, n) => crc(b.col + n) % 5 === 0;
@@ -651,7 +674,7 @@
     return s.b >= 0 && (s.s || home) && s.k > 0 && n > 0 ? { street: home ? '' : s.s, left: n, of: s.n } : null;
   }
 
-  const RULES = { seats, goers, moved1, resettle, LAYERS, TURNS, turn, midOf, lights, left, need, countryOf, cityFor, nextCity, fresh, win, extra, close, shapes, candidates, lonely, cleanStreet, streetsOf, nameOf, view, paint, steps, unpainted, faceOf, HOME, near, nearestCity, AT, CITIES, TWO, NEED, NEED_MAX, WELCOME, SHARE, KEEP, areaOf, house, walls, deep, hull };
+  const RULES = { seats, goers, moved1, resettle, LAYERS, TURNS, turn, midOf, lights, left, need, countryOf, cityFor, nextCity, fresh, win, extra, close, shapes, candidates, lonely, cleanStreet, streetsOf, nameOf, view, paint, steps, small, unpainted, faceOf, HOME, near, nearestCity, AT, CITIES, TWO, NEED, NEED_MAX, WELCOME, SHARE, KEEP, areaOf, house, walls, deep, hull };
   if (typeof module !== 'undefined' && module.exports) { module.exports = RULES; return; }
 
   // ================ the page ================
@@ -708,8 +731,8 @@
   const curGeo = (s) => { const x = shapesKept().cur; return x && s.b >= 0 && x.c === s.c && x.b === s.b && x.n === s.n && x.g ? x.g : null; };
   function lastGeo(s) { const x = shapesKept().last, e = s.L[s.L.length - 1]; return x && e && x.c === e.c && x.b === e.b && x.g ? x.g : null; }
 
-  // any finished block's shapes: those of the last ones asked for stay on the phone (about 2 KB each): the street has six
-  const KEPT = 12, geoKey = (e) => [e.c, e.b, e.n].join(' ');
+  // any finished block's shapes stay on the phone (about 2 KB each), as many as a street has: with them its page opens without the city's file
+  const KEPT = KEEP, geoKey = (e) => [e.c, e.b, e.n].join(' ');
   function blockHere(e) {
     const x = shapesKept(), row = (x.row || []).find((r) => r.k === geoKey(e));
     if (x.last && x.last.g && x.last.c === e.c && x.last.b === e.b) return x.last.g;
@@ -945,6 +968,7 @@
     return homeData(id).then((d) => {
       const s = state(), mine = s.L.filter((e) => e.c === id), x = shapesKept(), first = homes().a[id].b;
       x.row = (x.row || []).filter((r) => !r.k.startsWith(id + ' '));
+      if (root.TzStreet.kept) root.TzStreet.kept.forget();
       const taken = new Set();
       for (const e of mine) {
         const l = candidates(d.C, { taken, names: d.names, street: homes().a[id].street, from: [first], n: e.n, mine: 0, home: 1 });
@@ -964,6 +988,7 @@
   function homeForget() {
     const s = state(), x = shapesKept(), ids = Object.keys(homes().a);
     if (root.TzHomeStreet) root.TzHomeStreet.forget();   // its pictures too
+    if (root.TzStreet.kept) root.TzStreet.kept.forget();
     try { root.localStorage.removeItem(HKEY); } catch (e) { write(HKEY, { v: 1, now: '', a: {} }); }
     x.row = (x.row || []).filter((r) => !HOME.test(r.k.split(' ')[0]));
     if (x.last && HOME.test(x.last.c)) delete x.last;
@@ -1260,6 +1285,22 @@
     if (p) p.then(known); else known();
     return ui;
   }
+  // 1.10.0: the next house begins on the result, before the tap: when this one stands and is counted, the next plot lights up in the same picture and
+  // stays so; the walk to the board starts from it (next.js). Nobody waits for it: the result is over already. A weak or a slow phone goes without
+  const SOON = 250, SLOW = 4000;
+  function begins(ui, g, r, my) {
+    const N = root.TzNext, Q = root.GamekitQuality, light = !!Q && !!Q.body && Q.body() === 'light';
+    if (r.whole || light || !g.l[r.k] || Date.now() - r.t0 > SLOW || !N || !N.plot || !N.on() || B().cfg('live.loops.next', true) === false) return;
+    setTimeout(() => {
+      if (my !== asked || !ui.pic.isConnected) return;
+      try {
+        const v = view(g, ui.w, ui.h), p = N.plot(v.bs[r.k], v, r.level);
+        p.classList.add('tz-st-next');
+        ui.pic.append(p);
+        if (!still()) plain(p, [{ transform: 'translateY(6px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'ease-out' });
+      } catch (e) { oops('begins', e); }
+    }, SOON);
+  }
   function onWin(level, stars, box) {
     if (!box) return;
     const z = sizeOf(box), big = z.h > 92;   // big: the block of before() stands there already, and stays until the new one is painted
@@ -1269,7 +1310,7 @@
     if (win(s, n)) save();                 // the platform's 'finished' has booked it already; a page without it: here
     const my = ++asked;
     if (!due(n)) { quiet(n, box, z); box.dataset.done = '1'; return; }   // a level played again raises nothing
-    const k = s.k, need0 = s.n, whole = k >= need0, first = !s.i && k === 1;
+    const k = s.k, need0 = s.n, whole = k >= need0, first = !s.i && k === 1, t0 = Date.now();
     ready().then((g) => {
       const name = nameAt(s), e = whole ? finish(g) : null;
       if (!box.isConnected || my !== asked) return;
@@ -1288,6 +1329,7 @@
         each('strip', ui);
         if (show) { box.dataset.news = '1'; ui.box.classList.remove('tz-st-plain'); show(ui); }   // the result gives it time to be read (ui.js seqCity)
         if (e && box.isConnected) each('closed', ui, e);
+        begins(ui, g, { k, whole, level: n + 1, t0 }, my);
       });
     }).catch((e) => { oops('win', e); }).then(() => { if (my === asked) box.dataset.done = '1'; });
   }
@@ -1305,7 +1347,7 @@
   }
   // the result's picture, as onWin leaves it: build(ui, z) raises the house on it -> Promise. A block that is whole has its whole ceremony
   function raise(box, r, build) {
-    const z = sizeOf(box), my = ++asked, ui = strip(r.name, r.k - 1, r.n, z.w, z.h);
+    const z = sizeOf(box), my = ++asked, ui = strip(r.name, r.k - 1, r.n, z.w, z.h), t0 = Date.now();
     ui.e = r.e;
     ui.sub.textContent = ofHouses();
     ui.box.classList.add('tz-st-plain');
@@ -1318,6 +1360,7 @@
       each('strip', ui);
       if (show) { box.dataset.news = '1'; ui.box.classList.remove('tz-st-plain'); show(ui); }
       if (r.e) each('closed', ui, r.e);
+      begins(ui, r.g, { k: r.k, whole: r.whole, level: state().l + 1, t0 }, my);
     }).catch((e) => oops('raise', e)).then(() => { if (my === asked) box.dataset.done = '1'; });
   }
   // the block as it stands now: { g, k, n, whole, name, e } or null (not known on this phone yet)
@@ -1368,7 +1411,7 @@
     ui.box.classList.add('tz-st-home');
     if (hour !== undefined && !whole) ui.num.textContent = missing(n - k);
     if (whole) ui.box.classList.add('tz-st-own');
-    if (whole) ui.num.textContent = T('Es tuya', 'It is yours', 'É sua');
+    if (whole) ui.num.textContent = T('Manzana terminada', 'Block finished', 'Quarteirão pronto');
     box.replaceChildren(ui.box);
     each('home', ui);
   }

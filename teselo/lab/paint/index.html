@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es" class="lab-paint">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<script src="../../game/fingers.js"></script>
+<script src="../../game/ends.js"></script>
+<script src="../../game/alive.js"></script>
+<script src="../edges.js"></script>
+<title>Pinta la calle</title>
+<link rel="stylesheet" href="../../game/safe.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../offer.css">
+<link rel="stylesheet" href="../skin.css">
+</head>
+<body>
+<canvas id="street"></canvas>
+<header>
+  <button id="close" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <b id="level"></b>
+  <button id="mine" class="ib" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V11l5-4 5 4v10M14 21v-7l3-2.500 3.500 2.500v7M2.500 21h19M7.500 12.500h3M7.500 16.500h3"/></svg></button>
+</header>
+<i id="spark"></i>
+<main id="work">
+  <canvas id="bench"></canvas>
+  <canvas id="rest"></canvas>
+  <canvas id="cv"></canvas>
+  <div id="tools">
+    <button id="undo" class="ib" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5.500L4 10l4.500 4.500M4.500 10H15a5 5 0 0 1 0 10h-4"/></svg><i></i></button>
+    <button id="again" class="ib" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400M19.800 3.500v4.600h-4.600"/></svg></button>
+    <button id="more" class="ib" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.500h9M6 4.500v3L4 10v9.500h11V10l-2-2.500v-3M19.500 9v7M16 12.500h0M17 12.500h5"/></svg><i></i></button>
+  </div>
+  <button id="offer" type="button" hidden></button>
+</main>
+<footer id="foot">
+  <h2 id="city" class="lab-ribbon"></h2>
+  <div id="after" hidden>
+    <p id="won" class="lab-coins"></p>
+    <p id="left"></p>
+    <button id="twice" type="button" hidden></button>
+    <button id="go" type="button"></button>
+  </div>
+</footer>
+<section id="album" hidden>
+  <header><button id="back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><b id="count"></b></header>
+  <div id="shelf"></div>
+  <canvas id="big" hidden></canvas>
+  <h2 id="bigname" class="lab-ribbon" hidden></h2>
+</section>
+<script src="../kit.js"></script>
+<script src="list.js"></script>
+<script src="levels.js"></script>
+<script src="street.js"></script>
+<script src="jars.js"></script>
+<script src="sound.js"></script>
+<script src="stage.js"></script>
+<script src="album.js"></script>
+<script src="../offer.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

@@ -12,7 +12,10 @@
  *   inFront(ms, fn, k)      as clock(), and what lies over the page (an ad, Google's sheet) does not count either -> stop()
  *   video(p, k, instead)    an answer that comes after a video: p, or `instead` after 90 s in front. (gamekit ads.js rewardedTap has it already)
  *   file(src, ms, k)        a script: loaded, or a rejection (error, or 12 s)
- *   image(src, ms, k)       a picture, or null (error, or 10 s) · blob(canvas, type, q)  a canvas as a file, or null · text64(blob)  its base64
+ *   image(src, ms, k)       a picture, or null (error, or 10 s) · text64(blob)  its base64
+ *   blob(canvas, type, q, o)  a canvas as a file. The phone does not answer in 2.5 s, or says null: the page makes the same file itself, at once.
+ *                           Not even that (the canvas is lost, or too large): null. o = { less: true } the caller can use a smaller one: then three
+ *                           quarters of its size is tried first; o.k says which it was, 1 or 0.75. (In `ends`, k: blob = the phone was silent)
  *   store(name, ver, up, k) indexedDB: the database, or a rejection (error, blocked, or 3 s)
  *   busy(k, ms) -> free()   «this has its own clock» (a clearing, the end of a level, a flight, a film): alive.js looks away until free() or ms
  *   calm() -> bool          nothing declared with busy() is running
@@ -134,7 +137,35 @@
     const im = new root.Image();
     return wait(new Promise((ok) => { im.onload = () => ok(im.naturalWidth === 0 ? null : im); im.onerror = () => ok(null); im.src = src; }), ms || 10000, null, k || 'image');
   }
-  const blob = (c, type, q) => wait(new Promise((ok) => { c.toBlob(ok, type || 'image/png', q); }), 8000, null, 'blob');
+  // the page's own way, while everything waits: the picture as text, and the text as a file
+  function byHand(c, type, q) {
+    let m = null;
+    try { m = /^data:([^;,]+);base64,(.+)$/.exec(c.toDataURL(type, q)); } catch (e) { if (root.console && root.console.warn) root.console.warn('blob', e); }   // it holds a picture that may not be read
+    return m ? new root.Blob([Uint8Array.from(root.atob(m[2]), (x) => x.codePointAt(0))], { type: m[1] }) : null;   // «data:,»: too large, or lost
+  }
+  function smaller(c, k) {
+    const d = doc().createElement('canvas');
+    d.width = Math.max(1, Math.round(c.width * k)); d.height = Math.max(1, Math.round(c.height * k));
+    const g = d.getContext('2d');
+    if (g) { g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, d.width, d.height); }
+    return d;
+  }
+  function byLess(c, type, q, o) {
+    const d = smaller(c, 0.75), n = byHand(d, type, q);
+    d.width = d.height = 1;
+    if (n) o.k = 0.75;
+    return n;
+  }
+  function blob(c, type, q, o) {
+    const t = type || 'image/png';
+    if (o) o.k = 1;
+    return wait(new Promise((ok) => { c.toBlob(ok, t, q); }).catch(() => null), 2500, null, 'blob').then((b) => {
+      const g = c.getContext ? c.getContext('2d') : null;
+      if (g && g.isContextLost && g.isContextLost()) return null;   // the phone has thrown away what was on it: a file of it would be a blank page
+      const f = b || byHand(c, t, q);
+      return f || !(o && o.less) ? f : byLess(c, t, q, o);
+    });
+  }
   const text64 = (b) => wait(new Promise((ok, no) => {
     const r = new root.FileReader();
     r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(r.error || new Error('unread')); r.readAsDataURL(b);

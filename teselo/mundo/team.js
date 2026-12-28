@@ -397,7 +397,7 @@
     const boosted = view && view.boosts && view.boosts[k.i];
     const tname = view.team ? ': ' + esc(view.team.name) : '';
     const who = a === 'team' ? T('De tu equipo', 'Your team') + tname : T('Tu amigo', 'Your friend');
-    const rb = o.robot || {}, x = M.meta && M.meta.theirs ? M.meta.theirs(k, { floors: int(o.floors), color: o.color, lvl: rb.lvl || 1, face: M.look && M.look.faceOf ? 'robots/' + M.look.faceOf(rb) : '' }, esc(o.nick) + ' · ' + who) : null;
+    const rb = o.robot || {}, x = M.meta && M.meta.theirs ? M.meta.theirs(k, { floors: int(o.floors), color: o.color, lvl: rb.lvl || 1, face: M.look && M.look.faceOf ? 'robots/' + M.look.faceOf(rb) : '' }, esc(o.nick) + ', ' + who) : null;
     const html = (x ? x.html : '<div class="tm-head"><i class="tm-dot" style="background:' + esc(o.color) + '"></i><h2>' + esc(o.nick) + '</h2></div><p>' + esc(blockName(k)) + '</p><p class="tm-sub">' + who + '</p>') +
       (boosted ? '<p class="tm-sub">' + T('Esta noche ayuda a defenderla ' + esc(boosted), esc(boosted) + ' helps defend it tonight', 'Esta noite ' + esc(boosted) + ' ajuda a defendê-lo') + '</p>' : '');
     const bt = [];

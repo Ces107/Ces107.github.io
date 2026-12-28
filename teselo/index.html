@@ -4,7 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f3efe7">
-<style>html { background: #EFE4CC; }</style><!-- 1.3.0 (GAPS 6.2 c): the boot's paper colour from the first paint (as the Android window and Capacitor backgroundColor), never a white page -->
+<style>html { background: #EFE4CC; } html.gk-start { background: #8fd0f3; } html.gk-start.gk-late { background: #3a3f82; } html.gk-start body { background: none !important; }</style><!-- never a white page; while the game loads, the sky of the loading screen (.gk-start: until that one goes, game/ui.js) -->
+<script>
+/* 1.10.0 (HQ 112): the loading screen by day, or in the evening (from 18 to 7, as the street of Inicio, or with a dark page theme). Its picture is asked for before everything else */
+(function (d) {
+  var h = new Date().getHours(), late = h >= 18 || h < 7, l = d.createElement('link'), c = d.documentElement.classList;
+  try { late = late || /"theme":"th_(?:oscuro|dorado|halloween|navidad)"/.test(localStorage.getItem('teselo.save')); } catch (e) { /* closed storage: by the hour */ }
+  window.TzLate = late; c.add('gk-start'); if (late) c.add('gk-late');
+  l.rel = 'preload'; l.as = 'image'; l.href = 'art/start/' + (late ? 'evening' : 'street') + '.webp'; l.fetchPriority = 'high';
+  d.head.appendChild(l);
+})(document);
+</script>
+<link rel="preload" href="art/start/logo.webp" as="image">
 <meta name="description" content="Encaja piezas, completa líneas y levanta casas en una calle que existe.">
 <title>Teselo: juego de bloques en calles de verdad</title>
 <script>(function () {
@@ -14,8 +25,8 @@ window.TzFrontHead = function (l) { var w = W[l]; if (!w) return; D.documentElem
 var n = (navigator.language || 'es').slice(0, 2).toLowerCase(); window.TzFrontHead(W[n] ? n : /^(ca|gl|eu)$/.test(n) ? 'es' : 'en');
 })();</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='12' height='12' rx='3' fill='%237fb3a3'/%3E%3Crect x='17' y='3' width='12' height='12' rx='3' fill='%23e5b567'/%3E%3Crect x='3' y='17' width='12' height='12' rx='3' fill='%2386a8d8'/%3E%3Crect x='17' y='17' width='12' height='12' rx='3' fill='%23e39a85'/%3E%3C/svg%3E">
-<script>(function (w) { var K = w.GK_PICK = []; w.GK_PICS = function (L) { for (var i = 0; i < L.length; i++) { var m = new Image(); m.src = L[i]; K.push(m); } }; })(window); GK_PICS(["assets/93639bca970a.webp", "assets/5a50fe145f34.webp", "assets/ef46debb5cb5.webp", "assets/fdab4efd4ad1.webp", "assets/4d7eab26ff06.webp", "assets/e7fb7ec68d28.webp", "assets/7b7b37d1aeb9.webp", "assets/00df9babad30.webp", "assets/14a375fb1270.webp", "assets/720573ee8b1f.webp", "assets/a07faf95788c.webp", "assets/eafb16dff378.webp", "assets/97b3fa032dd6.webp", "assets/14119a715b33.webp", "assets/a0fad1abd2ca.webp", "assets/d1f8552f1ecd.webp", "assets/15c413665d7b.webp", "assets/f684c36587c9.webp", "assets/33e1dfae4e29.webp", "assets/d99ca77008d3.webp", "assets/ef47f3cd19e0.webp", "assets/bdd741e337cf.webp", "assets/ed7e7a63c65d.webp", "assets/79817a753995.webp", "assets/9c0798ebfa16.webp", "assets/3f6cc4aeab74.webp", "assets/914d4e210e47.webp", "assets/8ebda8966a87.webp", "assets/7fd8addede11.webp", "assets/d438f34316bd.webp", "assets/294f53a2d77d.webp", "assets/4d26f6d93a10.webp", "assets/940f523655c4.webp", "assets/360fa52e053f.webp", "assets/c0a4abfe5506.webp", "assets/6042ce3aca66.webp", "assets/96bd7ef1bfa2.webp", "assets/91870ab0151f.webp", "assets/c257dc17b5be.webp", "assets/f87b5c18001c.webp", "assets/9a0f1c99d1d0.webp", "assets/b2e19c3e977d.webp", "assets/f1efed356c36.webp", "assets/529169043331.webp", "assets/51cb3f25dbb1.webp", "assets/15d649ead971.webp", "assets/423b43c6ad04.webp", "assets/1de4d59cbded.webp", "assets/36bfb9894335.webp", "assets/faa1d91b1b11.webp", "assets/94e3f7c12302.webp", "assets/b677dcff1685.webp", "assets/d7448469226a.webp", "assets/7abb434a2cd6.webp", "assets/655095cc19f4.webp", "assets/ee4211270520.webp", "assets/f05f53f6b22b.webp", "assets/1d20ad16e1ed.webp", "assets/77bbb9714c98.webp", "assets/721e0cac1010.webp", "assets/814bd065987e.webp", "assets/52cd83c327c5.webp", "assets/af55f9b53e4d.webp", "assets/72598aa3188b.webp", "assets/1a7129801db7.webp", "assets/1b16bac7fda6.webp", "assets/cdae364b88a2.webp", "assets/250da4ac2511.webp", "assets/e18143c9ed0c.webp", "assets/79a0feaaa2cb.webp", "assets/abe11a73e973.webp", "assets/badcaef83e10.webp", "assets/8b1814a3cbdf.webp", "assets/2f5e23a688f1.webp", "assets/10817b0417ae.webp", "assets/678c1a48340e.webp", "assets/4ac9afae387a.webp", "assets/35f68bf5e615.webp", "assets/40029746f528.webp", "assets/e6750110bb94.webp", "assets/58836965df58.webp", "assets/339b541f9812.webp", "assets/34d3e9464750.webp", "assets/35812dbf6e14.webp", "assets/3bcace7f4510.webp", "assets/a47646dd922b.webp", "assets/f5bc7de86c74.webp", "assets/b0ee83deb6b8.webp", "assets/e3e9bc9b1e8e.webp", "assets/7af2c5913417.webp", "assets/78ad5d5442e5.webp", "assets/51f8d0d6a648.webp", "assets/fcfee8b34a34.webp", "assets/29d7814a6847.webp", "assets/0b7287239e9a.webp", "assets/fc2f2d2cdb8a.webp", "assets/48c91a05cc77.webp", "assets/590c4f9c60c1.webp", "assets/23c61376a836.webp", "assets/6b422927c444.webp", "assets/08cd22bfaf6b.webp", "assets/59a108d7229b.webp", "assets/9691e28a36fa.webp", "assets/72622589a0c6.webp", "assets/98421adb2863.webp", "assets/0af81f651e03.webp", "assets/01e42fbde707.webp", "assets/dcaf2cb8484d.webp", "assets/28060f349253.webp", "assets/338c579091d0.webp", "assets/806b9cca38d0.webp", "assets/a07c2584694e.webp", "assets/6441c80fb511.webp", "assets/1711a7ed061c.webp", "assets/0a9b1489a8d4.webp", "assets/f376a6a908f1.webp", "assets/27842cebd4f5.webp", "assets/09fc8cc14c76.webp", "assets/575b8e8e1c8e.webp", "assets/6f96c718f896.webp", "assets/b6faee1b03fd.webp", "assets/ff78d19251cf.webp", "assets/70599b02bef9.webp", "assets/ac91fe6f2a4f.webp"]);</script>
-<link rel="stylesheet" href="style.css?v=9fbfca8e">
+<script>(function (w) { var K = w.GK_PICK = []; w.GK_PICS = function (L) { for (var i = 0; i < L.length; i++) { var m = new Image(); m.src = L[i]; K.push(m); } }; })(window); GK_PICS(["assets/93639bca970a.webp", "assets/5a50fe145f34.webp", "assets/ef46debb5cb5.webp", "assets/fdab4efd4ad1.webp", "assets/4d7eab26ff06.webp", "assets/e7fb7ec68d28.webp", "assets/7b7b37d1aeb9.webp", "assets/00df9babad30.webp", "assets/14a375fb1270.webp", "assets/720573ee8b1f.webp", "assets/a07faf95788c.webp", "assets/eafb16dff378.webp", "assets/97b3fa032dd6.webp", "assets/14119a715b33.webp", "assets/a0fad1abd2ca.webp", "assets/d1f8552f1ecd.webp", "assets/15c413665d7b.webp", "assets/f684c36587c9.webp", "assets/33e1dfae4e29.webp", "assets/d99ca77008d3.webp", "assets/ef47f3cd19e0.webp", "assets/bdd741e337cf.webp", "assets/ed7e7a63c65d.webp", "assets/79817a753995.webp", "assets/9c0798ebfa16.webp", "assets/3f6cc4aeab74.webp", "assets/914d4e210e47.webp", "assets/8ebda8966a87.webp", "assets/7fd8addede11.webp", "assets/d438f34316bd.webp", "assets/294f53a2d77d.webp", "assets/4d26f6d93a10.webp", "assets/940f523655c4.webp", "assets/360fa52e053f.webp", "assets/c0a4abfe5506.webp", "assets/6042ce3aca66.webp", "assets/96bd7ef1bfa2.webp", "assets/91870ab0151f.webp", "assets/c257dc17b5be.webp", "assets/f87b5c18001c.webp", "assets/9a0f1c99d1d0.webp", "assets/fc61f0d54ce5.webp", "assets/20b0ae4a4a09.webp", "assets/85a1d6aad550.webp", "assets/51cb3f25dbb1.webp", "assets/15d649ead971.webp", "assets/423b43c6ad04.webp", "assets/1de4d59cbded.webp", "assets/36bfb9894335.webp", "assets/faa1d91b1b11.webp", "assets/94e3f7c12302.webp", "assets/b677dcff1685.webp", "assets/d7448469226a.webp", "assets/8e0f8e373512.webp", "assets/0e1862834a94.webp", "assets/e017ca72b283.webp", "assets/a26aaaf16d70.webp", "assets/1945b66743c7.webp", "assets/c6201500b2d4.webp", "assets/ea759d1eb52c.webp", "assets/b4627fe1753d.webp", "assets/52cd83c327c5.webp", "assets/af55f9b53e4d.webp", "assets/72598aa3188b.webp", "assets/1a7129801db7.webp", "assets/1b16bac7fda6.webp", "assets/cdae364b88a2.webp", "assets/250da4ac2511.webp", "assets/e18143c9ed0c.webp", "assets/79a0feaaa2cb.webp", "assets/abe11a73e973.webp", "assets/badcaef83e10.webp", "assets/8b1814a3cbdf.webp", "assets/2f5e23a688f1.webp", "assets/10817b0417ae.webp", "assets/678c1a48340e.webp", "assets/4ac9afae387a.webp", "assets/35f68bf5e615.webp", "assets/40029746f528.webp", "assets/e6750110bb94.webp", "assets/58836965df58.webp", "assets/339b541f9812.webp", "assets/34d3e9464750.webp", "assets/35812dbf6e14.webp", "assets/3bcace7f4510.webp", "assets/a47646dd922b.webp", "assets/f5bc7de86c74.webp", "assets/b0ee83deb6b8.webp", "assets/e3e9bc9b1e8e.webp", "assets/7af2c5913417.webp", "assets/78ad5d5442e5.webp", "assets/51f8d0d6a648.webp", "assets/fcfee8b34a34.webp", "assets/29d7814a6847.webp", "assets/0b7287239e9a.webp", "assets/fc2f2d2cdb8a.webp", "assets/48c91a05cc77.webp", "assets/590c4f9c60c1.webp", "assets/23c61376a836.webp", "assets/6b422927c444.webp", "assets/08cd22bfaf6b.webp", "assets/59a108d7229b.webp", "assets/9691e28a36fa.webp", "assets/72622589a0c6.webp", "assets/98421adb2863.webp", "assets/0af81f651e03.webp", "assets/01e42fbde707.webp", "assets/dcaf2cb8484d.webp", "assets/28060f349253.webp", "assets/338c579091d0.webp", "assets/806b9cca38d0.webp", "assets/a07c2584694e.webp", "assets/6441c80fb511.webp", "assets/1711a7ed061c.webp", "assets/0a9b1489a8d4.webp", "assets/f376a6a908f1.webp", "assets/27842cebd4f5.webp", "assets/09fc8cc14c76.webp", "assets/575b8e8e1c8e.webp", "assets/6f96c718f896.webp", "assets/b6faee1b03fd.webp", "assets/ff78d19251cf.webp", "assets/70599b02bef9.webp", "assets/ac91fe6f2a4f.webp"]);</script>
+<link rel="stylesheet" href="style.css?v=954c0b07">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cesio.es/teselo/">
 <meta property="og:title" content="Teselo: juego de bloques en calles de verdad">
@@ -38,57 +49,53 @@ var n = (navigator.language || 'es').slice(0, 2).toLowerCase(); window.TzFrontHe
      casilla path (the Cs 55 casilla, brand kit logo/simbolo) and writes src/shell/boot.html, the block every game page carries
      right after the body tag (the tool syncs it). Self-contained: no stylesheet / script entry to keep in step, so it paints
      with the first frame, before game.js. SVG + CSS only; the native splash (Android 12+) is the same casilla. -->
+<!-- The look `street` (1.10.0, Teselo): the phone's own splash has shown the casilla, so the page begins with the loading screen itself
+     (#gk-splash, art-final.css) and this is its bar, the wooden one of the game. -->
 <style>
 #gk-boot, #gk-ld { pointer-events: none; }
-/* developer splash: papel, the casilla centred (the native splash icon is the same size: 120 dp), the small sello below.
-   Pure CSS timing from the first paint: held 0.8 s, 0.3 s fade, gone by 1.1 s whatever the page is doing (no JS needed) */
-#gk-boot { position: fixed; inset: 0; z-index: calc(var(--z-splash, 9999) + 2); background: #EFE4CC; display: grid; place-items: center;
-  animation: gk-boot-out .3s ease-in .8s forwards; }
-#gk-boot svg { width: 120px; height: 120px; display: block; }
-#gk-boot b { position: absolute; left: 0; right: 0; text-align: center; bottom: max(24px, calc(env(safe-area-inset-bottom) + 24px));
-  font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace; color: #161412; opacity: .72; }
-@keyframes gk-boot-out { to { opacity: 0; visibility: hidden; } }
-/* the game's own loading screen: a thin red bar that always moves (eased to 90 % in ~2.7 s, then a slow creep to 99 %, a light
-   sweep on top; the animation runs on the compositor, so it keeps moving while the main thread parses the game) and the small
-   «by Cesio» sello at the bottom. GamekitBoot.finish() takes the bar to 100 % when the first screen is ready */
-#gk-ld { position: fixed; left: 0; right: 0; bottom: 0; z-index: calc(var(--z-splash, 9999) + 1); display: flex; flex-direction: column; align-items: center; gap: 14px;
-  padding-bottom: max(22px, calc(env(safe-area-inset-bottom) + 22px)); transition: opacity .25s ease-out; }
+/* the bar: it runs to 90 % in ~2.7 s and creeps on to 99 % on the compositor, so it moves while the game is read; GamekitBoot.finish() takes it to the end
+   when the first screen is ready */
+#gk-ld { position: fixed; left: 0; right: 0; bottom: 0; z-index: calc(var(--z-splash, 9999) + 1); display: flex; flex-direction: column; align-items: center; gap: 11px;
+  padding-bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px)); transition: opacity .35s ease-out; }
 #gk-ld.out { opacity: 0; }
-#gk-ld i { display: block; position: relative; overflow: hidden; width: min(52vw, 210px); height: 3px; border-radius: 2px; background: rgba(22, 20, 18, .16); }
-#gk-ld u { display: block; height: 100%; background: #C8321E; transform-origin: 0 50%; transform: scaleX(.02); animation: gk-ld-run 120s linear forwards; }
-#gk-ld u::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .45), rgba(255, 255, 255, 0));
-  animation: gk-ld-sweep 1.1s ease-in-out infinite; }
-#gk-ld span { display: flex; align-items: center; gap: 7px; font: 500 10.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
-  color: #161412; opacity: .72; }
-#gk-ld span svg { width: 20px; height: 20px; display: block; }
-@keyframes gk-ld-run { 0% { transform: scaleX(.02); animation-timing-function: cubic-bezier(.12, .6, .25, 1); } 2.25% { transform: scaleX(.9); animation-timing-function: linear; } 100% { transform: scaleX(.99); } }
+#gk-ld i { display: block; position: relative; overflow: hidden; box-sizing: border-box; width: min(66vw, 280px); height: 26px; border: 3px solid #fff3d8; border-radius: 13px;
+  background: linear-gradient(#4a2f1c, #6b4528); box-shadow: 0 0 0 3px #9a6234, 0 4px 0 3px #6f4524, 0 9px 14px 2px rgba(50, 24, 8, .4), inset 0 3px 3px rgba(0, 0, 0, .4); }
+#gk-ld u { display: block; height: 100%; border-radius: 10px; background: linear-gradient(#ffe88a, #ffc02e 55%, #ef9d12); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .5); transform-origin: 0 50%;
+  transform: translateX(-98%); animation: gk-ld-run 120s linear forwards; }
+#gk-ld u::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .5), rgba(255, 255, 255, 0));
+  animation: gk-ld-sweep 1.4s ease-in-out infinite; }
+#gk-ld span { display: flex; align-items: center; gap: 7px; font: 500 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace; color: #4a2c17; }
+.gk-late #gk-ld span { color: #f3ecff; }
+#gk-ld span svg { width: 20px; height: 20px; display: block; border-radius: 4px; }
+@keyframes gk-ld-run { 0% { transform: translateX(-98%); animation-timing-function: cubic-bezier(.12, .6, .25, 1); } 2.25% { transform: translateX(-10%); animation-timing-function: linear; } 100% { transform: translateX(-1%); } }
 @media (prefers-reduced-motion: reduce) { #gk-ld u::after { animation: none; opacity: 0; } }
 @keyframes gk-ld-sweep { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="gk-cs" viewBox="0 0 100 100"><rect width="100" height="100" fill="#C8321E"/><path fill="#F2B705" d="M15.5 25.2L15.5 25.2Q14.5 25.2 13.8 24.9Q13.1 24.7 12.7 24.2Q12.2 23.8 12 23.2Q11.8 22.7 11.8 22.1L11.8 22.1L14 22.1Q14 22.6 14.4 22.9Q14.8 23.3 15.5 23.3L15.5 23.3Q16.3 23.3 16.7 22.8Q17.1 22.4 17.1 21.4L17.1 21.4Q17.1 20.8 16.9 20.4Q16.7 20 16.3 19.8Q15.9 19.6 15.5 19.6L15.5 19.6Q15 19.6 14.6 19.8Q14.3 20 14.1 20.3L14.1 20.3L12 20.3L12 14.5L18.8 14.5L18.8 16.4L14.2 16.4L14.2 18.3Q14.5 18 15 17.9Q15.4 17.8 16 17.8L16 17.8Q17.1 17.8 17.8 18.2Q18.6 18.6 19 19.4Q19.4 20.2 19.4 21.4L19.4 21.4Q19.4 22.6 18.9 23.4Q18.4 24.2 17.6 24.7Q16.7 25.2 15.5 25.2ZM24.5 25.2L24.5 25.2Q23.5 25.2 22.8 24.9Q22.1 24.7 21.6 24.2Q21.2 23.8 21 23.2Q20.8 22.7 20.7 22.1L20.7 22.1L23 22.1Q23 22.6 23.4 22.9Q23.8 23.3 24.5 23.3L24.5 23.3Q25.3 23.3 25.7 22.8Q26.1 22.4 26.1 21.4L26.1 21.4Q26.1 20.8 25.9 20.4Q25.7 20 25.3 19.8Q24.9 19.6 24.5 19.6L24.5 19.6Q24 19.6 23.6 19.8Q23.3 20 23.1 20.3L23.1 20.3L21 20.3L21 14.5L27.8 14.5L27.8 16.4L23.2 16.4L23.2 18.3Q23.5 18 24 17.9Q24.4 17.8 25 17.8L25 17.8Q26 17.8 26.8 18.2Q27.5 18.6 28 19.4Q28.4 20.2 28.4 21.4L28.4 21.4Q28.4 22.6 27.9 23.4Q27.4 24.2 26.5 24.7Q25.7 25.2 24.5 25.2ZM42 67.2L53.8 67.2Q53.1 72.2 50.3 76Q47.4 79.8 42.7 81.9Q38 84 31.9 84L31.9 84Q25.2 84 20.3 81.5Q15.3 79.1 12.6 74.7Q9.8 70.3 9.8 64.4L9.8 64.4Q9.8 58.5 12.6 54.1Q15.3 49.7 20.3 47.2Q25.2 44.8 31.9 44.8L31.9 44.8Q38 44.8 42.7 46.9Q47.4 49 50.3 52.8Q53.1 56.5 53.8 61.6L53.8 61.6L42 61.6Q41.5 59.5 40.2 57.9Q38.9 56.4 36.8 55.6Q34.7 54.8 31.9 54.8L31.9 54.8Q28.6 54.8 26.4 55.9Q24.1 57 22.8 59.2Q21.6 61.4 21.6 64.4L21.6 64.4Q21.6 67.4 22.8 69.5Q24.1 71.7 26.4 72.9Q28.6 74 31.9 74L31.9 74Q34.7 74 36.8 73.3Q38.9 72.5 40.2 71Q41.5 69.4 42 67.2L42 67.2ZM90.2 73.6L90.2 73.6Q90.2 77 88 79.4Q85.9 81.7 82 82.8Q78.2 84 72.8 84L72.8 84Q67.4 84 63.3 82.7Q59.2 81.4 56.9 79Q54.5 76.7 54.4 73.5L54.4 73.5L66 73.5Q66.3 74.5 67.2 75.2Q68.2 76 69.8 76.3Q71.3 76.7 73.5 76.7L73.5 76.7Q76.2 76.7 77.6 76.2Q79 75.7 79 74.8L79 74.8Q79 73.9 77.9 73.5Q76.8 73.1 74.1 72.9L74.1 72.9L69.2 72.5Q64 72.2 60.9 71Q57.8 69.9 56.5 68Q55.1 66.1 55.1 63.5L55.1 63.5Q55.1 60.2 57.2 58Q59.3 55.8 63.1 54.7Q66.8 53.6 71.8 53.6L71.8 53.6Q76.8 53.6 80.7 54.9Q84.5 56.1 86.8 58.4Q89.2 60.6 89.5 63.6L89.5 63.6L77.9 63.6Q77.7 62.8 76.8 62.1Q76 61.4 74.7 61Q73.3 60.6 71.3 60.6L71.3 60.6Q68.8 60.6 67.5 61.1Q66.3 61.5 66.3 62.5L66.3 62.5Q66.3 63.2 67.1 63.6Q67.8 64 70 64.2L70 64.2L76.5 64.7Q81.7 65 84.7 66.1Q87.7 67.2 88.9 69.1Q90.2 71 90.2 73.6Z"/></symbol></svg>
-<div id="gk-boot" aria-hidden="true"><svg><use href="#gk-cs"/></svg><b>cesio.dev</b></div>
 <div id="gk-ld" aria-hidden="true"><i><u></u></i><span><svg><use href="#gk-cs"/></svg>by Cesio</span></div>
 <script>
 (function () {
   var d = document, w = window, ld = d.getElementById('gk-ld'), fill = ld && ld.getElementsByTagName('u')[0], done = 0;
   function rm(id) { var e = d.getElementById(id); if (e && e.parentNode) e.parentNode.removeChild(e); }
-  setTimeout(function () { rm('gk-boot'); }, 1500);   // already invisible by CSS since ~1.1 s
-  function cur() { try { var m = /matrix\(([-\d.e]+)/.exec(w.getComputedStyle(fill).transform); return m ? +m[1] : 0.9; } catch (e) { return 0.9; } }
+  // its round end keeps its shape: the bar slides in, it is not stretched
+  function cur() { try { var m = /matrix\((?:[^,]+,){4}\s*([-\d.e]+)/.exec(w.getComputedStyle(fill).transform); return m && fill.offsetWidth ? Math.max(0, Math.min(1, 1 + m[1] / fill.offsetWidth)) : 0.9; } catch (e) { return 0.9; } }
+  function at(k) { return 'translateX(' + Math.round((k - 1) * 1000) / 10 + '%)'; }
   // finish(cb): the bar runs on to 100 % from where it is (never back), then the loading bar + sello fade and cb() runs
   w.GamekitBoot = { finish: function (cb) {
     if (done || !fill) { done = 1; if (cb) cb(); return; }
     done = 1;
     var c = cur();
-    fill.style.animation = 'none'; fill.style.transform = 'scaleX(' + c + ')';
+    fill.style.animation = 'none'; fill.style.transform = at(c);
     void fill.offsetWidth;
-    fill.style.transition = 'transform .16s ease-out'; fill.style.transform = 'scaleX(1)';
+    fill.style.transition = 'transform .16s ease-out'; fill.style.transform = at(1);
     setTimeout(function () { ld.className = 'out'; setTimeout(function () { rm('gk-ld'); }, 300); if (cb) cb(); }, 180);
   } };
 })();
 </script>
 <!--/BOOT-->
-<!-- 0.10.3 ART: the loading screen (art-final.css, generated): the logo over loading.png until the first menu frame (game/ui.js) -->
-<div id="gk-splash" aria-hidden="true"></div>
+<!-- 0.10.3 ART: the loading screen (art-final.css) until the first menu frame (game/ui.js): the sky, the logo and, on the lower edge, the street (1.10.0) -->
+<div id="gk-splash" class="gk-loadsc" aria-hidden="true"><img alt="" width="1440" height="2130" decoding="sync"></div>
+<script>(function (i) { i.onload = function () { i.className = 'on'; }; i.src = 'art/start/' + (window.TzLate ? 'evening' : 'street') + '.webp'; })(document.querySelector('#gk-splash > img'));</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <!-- 0.9.0 A: i-coin, i-flame, i-star, i-play, i-home, i-lock, i-ad, i-share... are drawn by gamekit (shell/art.js GamekitArt.ALIAS: Tabler / game-icons public art) -->
   <symbol id="i-lines" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="3.6" rx="1.4" fill="#000" opacity=".22"/><rect x="4" y="11.1" width="16" height="3.6" rx="1.4" fill="#000" opacity=".22"/><rect x="4" y="16.7" width="16" height="3.6" rx="1.4" fill="#000" opacity=".22"/><rect x="4" y="4.6" width="16" height="3.6" rx="1.4" stroke="#000" stroke-opacity=".3" stroke-width=".8" paint-order="stroke"/><rect x="5.2" y="5.1" width="13.6" height="1.1" rx=".55" fill="#fff" opacity=".45"/><rect x="4" y="10.2" width="16" height="3.6" rx="1.4" stroke="#000" stroke-opacity=".3" stroke-width=".8" paint-order="stroke"/><rect x="5.2" y="10.7" width="13.6" height="1.1" rx=".55" fill="#fff" opacity=".45"/><rect x="4" y="15.8" width="16" height="3.6" rx="1.4" stroke="#000" stroke-opacity=".3" stroke-width=".8" paint-order="stroke"/><rect x="5.2" y="16.3" width="13.6" height="1.1" rx=".55" fill="#fff" opacity=".45"/></symbol>
@@ -202,9 +209,9 @@ var n = (navigator.language || 'es').slice(0, 2).toLowerCase(); window.TzFrontHe
   </section>
   <div class="toast" id="toast"></div>
 </div>
-<script>window.GAMEKIT_ADS = 'none'; window.GAMEKIT_IAP = 'none'; window.GAMEKIT_API = 'https://gamekit-api.onrender.com'; window.GAMEKIT_LATE = 'game-late.js?v=9fbfca8e'; window.GAMEKIT_LATE_SOUNDS = 'sounds.js?v=9fbfca8e'; window.GAMEKIT_LATE_ART = 'art-later.js?v=9fbfca8e';</script>
-<script>(function () { var l = ''; try { l = localStorage.getItem('gk.lang') || ''; } catch (e) {} if (!/^(es|en|pt)$/.test(l)) l = /^pt/i.test(navigator.language || '') ? 'pt' : ''; if (l === 'pt') document.write('<script src="words-pt.js?v=9fbfca8e"><\/script>'); })();</script>
-<script src="game.js?v=9fbfca8e"></script>
+<script>window.GAMEKIT_ADS = 'none'; window.GAMEKIT_IAP = 'none'; window.GAMEKIT_API = 'https://gamekit-api.onrender.com'; window.GAMEKIT_LATE = 'game-late.js?v=954c0b07'; window.GAMEKIT_LATE_SOUNDS = 'sounds.js?v=954c0b07'; window.GAMEKIT_LATE_ART = 'art-later.js?v=954c0b07';</script>
+<script>(function () { var l = ''; try { l = localStorage.getItem('gk.lang') || ''; } catch (e) {} if (!/^(es|en|pt)$/.test(l)) l = /^pt/i.test(navigator.language || '') ? 'pt' : ''; if (l === 'pt') document.write('<script src="words-pt.js?v=954c0b07"><\/script>'); })();</script>
+<script src="game.js?v=954c0b07"></script>
 <noscript><p>Teselo</p><p>Encaja piezas, completa líneas y levanta casas en una calle que existe.</p><p><a href="https://play.google.com/store/apps/details?id=io.github.ces107.teselo">Descargar en Google Play</a></p></noscript>
 </body>
 </html>

@@ -2139,7 +2139,7 @@
       canDouble() ? [video() + T('Doble', 'Double') + ' <span>+' + n + '</span>', 'du-dbl', () => doubleWin(g0)] : null,
       nk ? ['<span class="du-two">' + nextWord(nk) + '<small>' + nextPay(nx) + '</small></span>', 'g', () => atBreak(g0, () => runOn(g0, true), RUN ? RUN.i + 1 : 1)] : null,
       !nk && RUN && nearRun(G.k) ? [T('Otra calle', 'Another street', 'Outra rua'), 'g', () => newRun(g0)] : null,
-      nk || RUN ? [T('Mapa', 'Map'), 'w', () => goOn(g0)] : [T('Seguir', 'Continue'), 'g', () => goOn(g0)],
+      nk || RUN ? [T('Mapa', 'Map'), 'w', () => goOn(g0)] : [T('Volver al mapa', 'Back to the map', 'Voltar ao mapa'), 'g', () => goOn(g0)],
       G.opp.jefe && shareApi() ? [T('Compartir', 'Share'), 'du-share', () => shareJefe(g0), true] : null,
       !G.opp.jefe && M.share && M.share.winButton ? M.share.winButton(G.k) : null,   // S10: the capture card (before / after)
     ], END(g0, winExit)), true);

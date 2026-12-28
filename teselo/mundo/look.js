@@ -75,7 +75,7 @@
   /* ================================================================ the font: the game's Fredoka, borrowed ========
    * The game inlines «GK Fredoka» (woff2 as a data URL) in its built style.css (900 KB: too big to link from here).
    * This page is a same-origin frame of the game, so the one @font-face rule is copied from the parent's sheets. A
-   * plain browser (no parent) keeps the fallback stack (mundo.css --mu-fd). */
+   * plain browser (no parent) reads the small file the other pages have. */
   L.font = '"GK Fredoka", ui-rounded, "SF Pro Rounded", Nunito, "Segoe UI", system-ui, sans-serif';
   const textW = new Map();
   function rulesOf(sh) {
@@ -94,8 +94,7 @@
   }
   function borrowFont() {
     const pd = parentDoc();
-    const css = pd ? fontRule(pd) : '';
-    if (!css) return;
+    const css = (pd ? fontRule(pd) : '') || '@font-face { font-family: "GK Fredoka"; src: url("../lab/predict/art/fredoka.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }';
     const st = document.createElement('style');
     st.textContent = css;
     document.head.appendChild(st);

@@ -662,7 +662,7 @@
     M.sheet('<div class="mo"><h2>' + M.esc(evName(e)) + '<small>' + T('Hasta el ', 'Until ', 'Até ') + M.esc(evEnds(e)) + '</small></h2>' + evArt(e) + '<p>' + T('Entre todos hay que ganar ' + fmt(e.goal) + ' duelos en esta ciudad.', 'Everyone together must win ' + fmt(e.goal) + ' duels in this city.', 'Todos juntos precisam vencer ' + fmt(e.goal) + ' duelos nesta cidade.') + '</p>' +
       '<div class="me-bar v151-barn"><u style="width:' + pct + '%"></u><em>' + fmt(Math.min(e.done, e.goal)) + ' / ' + fmt(e.goal) + '</em></div><div class="v151-st">' +
       fact('city/gift', '+' + fmt(e.prize), T('monedas de premio', 'coins as the prize', 'moedas de prêmio')) + fact('hero/trophy', fmt(e.mine || 0), T('duelos que has ganado', 'duels you won', 'duelos que você venceu')) + '</div><div class="v151-chips">' + rest + '</div>' + evTop(e) + '</div>',
-    [[T('Vale', 'OK'), 'w']], { cls: 'mo-sheet' });
+    [[T('Volver al mapa', 'Back to the map', 'Voltar ao mapa'), 'w']], { cls: 'mo-sheet' });
   }
   function evMake() {
     if (evEl || !M.$('ui')) return;
@@ -699,7 +699,7 @@
       track('prize', { n: j.coins });
       M.sheet('<div class="mo"><h2>' + T('Meta conseguida', 'Goal reached') + '</h2><p class="mo-big">+' + fmt(j.coins) + ' ' + COIN + '</p><p>' +
         T('Entre todos habéis ganado los duelos que pedía la ciudad.', 'Together you won all the duels the city asked for.', 'Juntos vocês venceram os duelos que a cidade pedia.') + '</p></div>',
-      [[T('Vale', 'OK'), 'g']], { queue: true, cls: 'mo-sheet', gold: true });
+      [[T('Volver al mapa', 'Back to the map', 'Voltar ao mapa'), 'g']], { queue: true, cls: 'mo-sheet', gold: true });
     }, () => { /* offline: asked again at the next refresh */ });
   }
   function liveDone(j) {

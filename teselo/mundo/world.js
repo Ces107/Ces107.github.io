@@ -568,7 +568,7 @@
     const html = '<h2><img src="art/city/bell.webp" alt="">' + T('Noticias', 'News', 'Notícias') + '</h2>' + (fresh.length ? tally(fresh) : '') + nemesis() + (M.team && M.team.reportLine ? M.team.reportLine() : '') + rows + warAt();
     const buttons = revengeList(fresh.length ? fresh : list).map((e) => [
       '<span>' + T('Venganza', 'Revenge') + '</span><span>' + esc(e.nick) + ', ' + esc(M.look && M.look.shortName ? M.look.shortName(evName(e)) : evName(e)) + '</span>', 'g', () => revenge(e)]);
-    buttons.push([T('Vale', 'OK'), 'w']);
+    buttons.push([buttons.length ? T('Vale', 'OK') : T('Volver al mapa', 'Back to the map', 'Voltar ao mapa'), 'w']);
     for (const e of list) if (e.id > W.seenId) W.seenId = e.id;
     M.badge({ report: 0 });
     bell();
@@ -651,7 +651,7 @@
     const parts = [['c', T('Esta ciudad', 'This city', 'Esta cidade'), '<div class="wo-prizes">' + prizes + '</div><p class="wo-sub">' + T('Los 3 con más manzanas y plantas ganan monedas el lunes.', 'The 3 with the most blocks and floors win coins on Monday.', 'Os 3 com mais quarteirões e andares ganham moedas na segunda.') + '</p>' + (rows ? '<ol class="wo-list">' + rows + '</ol>' : empty) + mine],
       ['w', T('Todas', 'All cities', 'Todas'), worldHtml(s.world)], ['l', T('Países', 'Countries', 'Países'), leagueHtml(s.league)]].filter((x) => x[2]);
     if (!parts.some((x) => x[0] === tabNow)) tabNow = 'c';
-    return '<h2><img src="art/city/crown.webp" alt="">' + T('Temporada', 'Season') + '<small>' + esc(cityName(sv.city)) + (s.ends ? ' · ' + T('Acaba en ', 'Ends in ').toLowerCase() + left(s.ends) : '') + '</small></h2>' +
+    return '<h2><img src="art/city/crown.webp" alt="">' + T('Temporada', 'Season') + '<small>' + esc(cityName(sv.city)) + (s.ends ? ', ' + T('Acaba en ', 'Ends in ').toLowerCase() + left(s.ends) : '') + '</small></h2>' +
       (parts.length > 1 ? '<div class="tm-tabs">' + parts.map((x) => '<button type="button" data-part="' + x[0] + '"' + (x[0] === tabNow ? ' class="me-on"' : '') + '>' + x[1] + '</button>').join('') + '</div>' : '') +
       parts.map((x) => '<div data-list="' + x[0] + '"' + (x[0] === tabNow ? '' : ' hidden') + '>' + x[2] + '</div>').join('');
   }
@@ -925,7 +925,7 @@
   function sponsorLine(k) {
     const sp = sponsorOf(k);
     if (!sp) return '';
-    const offer = sp.offer ? ' · ' + esc(sp.offer) : '';
+    const offer = sp.offer ? ': ' + esc(sp.offer) : '';
     return '<p class="wo-sptag">' + T('Patrocinado por ', 'Sponsored by ') + esc(sp.name) + offer + '</p>';
   }
   function sponsorSheet(k, sp) {
@@ -938,9 +938,9 @@
     const day = utcDay(), code = sponsorCode(sv.city, k.i, day);
     const offer = sp.offer ? T(esc(sp.name) + ' te invita: ', esc(sp.name) + ' treats you: ') + esc(sp.offer) : T('Has ganado en ', 'You won at ') + esc(sp.name);
     const html = sponsorHead(sp) + '<p class="wo-spoffer">' + offer + '</p>' +
-      '<p class="wo-spcode"><b>' + code + '</b><span>' + dayWords(day) + ' · ' + esc(blockName(k)) + '</span></p>' +
+      '<p class="wo-spcode"><b>' + code + '</b><span>' + dayWords(day) + ', ' + esc(blockName(k)) + '</span></p>' +
       '<p class="wo-sub">' + T('Enséñalo en el local hoy. El código cambia cada día.', 'Show it at the place today. The code changes every day.') + '</p>';
-    M.sheet(html, [[T('Vale', 'OK'), 'g']], { queue: true, cls: 'wo-sheet' });
+    M.sheet(html, [[T('Volver al mapa', 'Back to the map', 'Voltar ao mapa'), 'g']], { queue: true, cls: 'wo-sheet' });
   }
   const spWon = [];   // «Siguiente manzana» wins several blocks before the map is back
   M.on('duel:end', (e) => {

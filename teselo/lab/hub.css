@@ -1,4 +1,4 @@
-/* the way into the small games: a shelf of eight covers of one family (art/cover-*.webp) */
+/* the way into the small games: a shelf of covers of one family, the first as wide as the page (art/cover-*.webp) */
 @font-face { font-family: "GK Fredoka"; src: url("predict/art/fredoka.woff2") format("woff2"); font-weight: 300 700; font-display: block; }
 :root { --f-14: 14px; --c-line: #6d5637; }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: var(--lab-clear); }
@@ -20,8 +20,13 @@ h1 { position: relative; padding: 5px 24px 7px; font-size: var(--fs-2xl); line-h
 #games { align-self: center; padding: 20px 14px 14px; flex: 1; min-height: 0; width: calc(100% + 20px); max-width: 500px; margin: 0 -10px; display: grid; gap: 15px 14px; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(126px, 1fr); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 /* stylelint-disable-next-line media-feature-name-disallowed-list -- the page is the whole screen: its height is the room there is (container queries are newer than the oldest phones) */
 @media (max-height: 660px) { #games { padding: 15px 14px 12px; gap: 12px 14px; grid-auto-rows: minmax(121px, 1fr); } }   /* the eight are seen whole */
+/* with the wide one over them the page is higher than the lowest phones: it goes down, and the last card seen is cut so that it shows */
+#games.lead { grid-template-rows: minmax(162px, 1.25fr); grid-auto-rows: minmax(130px, 1fr); }
 /* stylelint-enable selector-max-id */
-/* a cover: its picture, and under it the name and one line about this player. All eight are one size */
+/* a cover: its picture, and under it the name and one line about this player. All eight are one size; the wide one takes two places */
+.g.wide { grid-column: 1 / -1; }
+.g.wide b { font-size: var(--lab-fs-21); }
+.g.wide small:not(.prize)::before { display: none; }
 .g { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: stretch; padding: 5px; border-radius: var(--lab-r-20); color: var(--lab-ink); transition: transform .12s ease-out; animation: up .26s ease-out both; animation-delay: calc(var(--i) * 30ms);
   background: linear-gradient(#fffdf8, #f3e7cf); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .85), 0 0 0 3px #f2a93b, 0 5px 0 3px #c97f1e, 0 15px 18px -10px rgba(70, 40, 10, .55); }
 .g:active { transform: translateY(3px) scale(.98); }
