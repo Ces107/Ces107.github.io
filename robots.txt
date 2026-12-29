@@ -9,3 +9,4 @@ Sitemap: https://cesio.es/adivina-pueblos/sitemap.xml
 Sitemap: https://cesio.es/abuelos/sitemap.xml
 Sitemap: https://cesio.es/teselo/calles/sitemap.xml
 Sitemap: https://cesio.es/jubilacion/sitemap.xml
+Sitemap: https://cesio.es/camino/sitemap.xml
