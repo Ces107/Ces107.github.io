@@ -24,7 +24,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&family=Unbounded:wght@800&family=IBM+Plex+Mono:wght@500;600&family=Golos+Text:wght@400;600;700&display=swap" rel="stylesheet">
 <script>
 (function(){var t='dark';try{var s=localStorage.getItem('cesio-theme');if(s==='light'||s==='dark')t=s;}catch(e){}
-document.documentElement.setAttribute('data-theme',t);document.documentElement.classList.add('js');try{if(localStorage.getItem('cesio-motion')==='calm')document.documentElement.classList.add('calm');}catch(e){}})();
+document.documentElement.setAttribute('data-theme',t);document.documentElement.classList.add('js');try{if(localStorage.getItem('cesio-motion')==='calm')document.documentElement.classList.add('calm');}catch(e){}
+var h=document.documentElement;if(location.hash)h.classList.add('whole');addEventListener('click',function(e){if(e.target.closest&&e.target.closest('a[href^="#"]'))h.classList.add('whole');},true);})();
 </script>
 <style>
 :root{
@@ -414,6 +415,8 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
 .calm .sec-head.rv h2::after{display:none}
 .calm .ticker{overflow-x:auto}
 .tbtn.mo[aria-pressed=true]{background:var(--yel);color:var(--blk);border-color:var(--blk)}
+/* what is not on the screen is laid out when it is reached: the map of the first screen was coming seconds late on a phone. Not with a link to a section, which needs the true heights */
+html:not(.whole) .sec{content-visibility:auto;contain-intrinsic-size:auto 2600px}
 </style>
 <link rel="stylesheet" href="/enciende/map.css">
 <script src="/enciende/spain.js" defer></script><script src="/enciende/map.js" defer></script>
