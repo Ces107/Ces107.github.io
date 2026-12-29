@@ -1,26 +1,27 @@
 /* app.js : the days, the hours, the start, and the nights pulled with the finger */
 (() => {
   'use strict';
-  const $ = (i) => document.getElementById(i), T = JSON.parse($('conf').textContent), D = window.Draw, P = window.Plan, box = $('days'), root = document.documentElement;
+  const $ = (i) => document.getElementById(i), T = JSON.parse($('conf').textContent), D = window.Draw, P = window.Plan, W = D.lang(T.lang), box = $('days'), root = document.documentElement;
   // ---- who comes, one word, never the address (the same count as /camino/)
   const U = new URLSearchParams(location.search), OURS = (() => { try { return location.hostname !== 'cesio.es' || localStorage.getItem('adivina:nosotros') === '1'; } catch (e) { return false; } })(), told = {};
   const SRC = (() => { const de = U.get('de'); if (['wa', 'fb', 'tt', 'ig', 'yt', 'g', 'press', 'link'].includes(de)) { return de; } let h = ''; try { h = new URL(document.referrer).hostname; } catch (e) { return 'direct'; } const w = [['fb', /(^|\.)(facebook\.com|fb\.me)$/], ['wa', /(^|\.)(whatsapp\.com|wa\.me)$/], ['ig', /(^|\.)instagram\.com$/], ['g', /(^|\.)google\.[a-z.]+$/]].find((x) => x[1].test(h)); return w ? w[0] : 'link'; })();
-  function tell(ev, how) { if (OURS || told[ev]) { return; } told[ev] = 1; try { navigator.sendBeacon('https://gamekit-api.onrender.com/v1/city/web', new Blob([JSON.stringify({ ev, how, city: 'camino', block: -1, src: SRC })], { type: 'text/plain' })); } catch (e) { /* not counted */ } }
-  for (const a of document.querySelectorAll('[data-book]')) { const n = ((window.BOOKS || {})[a.dataset.book] || {}).es; if (!n) { a.remove(); continue; } a.querySelector('a').href = 'https://www.amazon.es/dp/' + n; a.querySelector('a').addEventListener('click', () => tell('book', a.dataset.book.slice(0, 8))); a.hidden = false; }
+  function tell(ev, how) { if (OURS || told[ev]) { return; } told[ev] = 1; try { navigator.sendBeacon('https://gamekit-api.onrender.com/v1/city/web', new Blob([JSON.stringify({ ev, how, city: 'etapas', block: T.count, src: SRC })], { type: 'text/plain' })); } catch (e) { /* not counted */ } }
+  const zone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ''; } })(), shop = T.lang === 'es' ? 'es' : ({ London: 'co.uk', Dublin: 'co.uk', Berlin: 'de', Vienna: 'de', Zurich: 'de', Toronto: 'ca', Vancouver: 'ca', Halifax: 'ca', Winnipeg: 'ca', Edmonton: 'ca' }[zone.split('/')[1]] || (/^Australia/.test(zone) ? 'com.au' : 'com'));
+  for (const a of document.querySelectorAll('[data-book]')) { const n = ((window.BOOKS || {})[a.dataset.book] || {})[T.lang]; if (!n) { a.remove(); continue; } a.querySelector('a').href = `https://www.amazon.${shop}/dp/${n}`; a.querySelector('a').addEventListener('click', () => tell('book', a.dataset.book.slice(0, 8))); a.hidden = false; if ('IntersectionObserver' in window) { new IntersectionObserver((l) => l.forEach((x) => { if (x.isIntersecting) { tell('shelf'); } }), { threshold: .5 }).observe(a); } }
 
   let R = null, p = [], st = { n: T.n, h: T.h, v: T.v, d: '', a: T.a };   // a = the stop where one starts, -1 = the page says it
   const E = () => R.S.length - 1, good = (s) => s.beds >= T.good, width = () => Math.min(1000, Math.max(300, box.clientWidth));
-  const label = (s) => `${s.name}, a ${D.num(s.left)} km`;
+  const label = (s) => W.option(s.name, D.dist(s.left));
   function make() {   // from the days and the hours
     if (st.a < 0) { p = P.farthest(R, st.n, st.h, st.v, good) || P.farthest(R, st.n, st.h, st.v, () => true); }
     else { p = P.gentlest(R, st.a, Math.min(st.n, E() - st.a), st.v); }
     if (p) { st.n = p.length - 1; }
   }
   function show(focus) {
-    box.innerHTML = D.list(R, p, st, width()); $('n').textContent = st.n; $('nw').textContent = st.n === 1 ? 'día' : 'días'; $('h').textContent = D.time(st.h);
+    box.innerHTML = D.list(R, p, st, width()); $('n').textContent = st.n; $('nw').textContent = W.days(st.n); $('h').textContent = D.time(st.h);
     const s = R.S[p[0]], far = P.longest(R, p, st.v); $('from').value = st.a < 0 ? '-1' : String(p[0]); $('start').textContent = s.name;
-    $('sum').innerHTML = `${D.num(s.left)} km hasta la catedral. El día más largo, ${D.time(far)}${s.left < 100 ? `. <b>Para la Compostela hay que andar los últimos 100 km</b>` : ''}`;
-    if (st.d) { $('arrive').textContent = 'Llegas el ' + D.date(st.d, st.n - 1); } $('arrive').hidden = !st.d;
+    $('sum').innerHTML = W.sum(D.dist(s.left), D.time(far)) + (s.left < 100 ? `. <b>${W.short}</b>` : '');
+    if (st.d) { $('arrive').textContent = W.arrive(D.date(st.d, st.n - 1)); } $('arrive').hidden = !st.d;
     if (focus) { const e = box.querySelector(`[data-k="${focus}"] .land`); if (e) { e.focus({ preventScroll: true }); } } address();
   }
   // ---- the address holds the plan, so that it can be sent
@@ -55,13 +56,13 @@
   addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
   box.addEventListener('keydown', (e) => { const l = e.target.closest('.land[role]'), by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!l || !by) { return; } e.preventDefault(); const k = +l.parentNode.dataset.k; if (move(k, p[k] + by)) { if (st.a < 0) { st.a = p[0]; } show(k); tell('play'); } });
   // ---- paper and friends
-  const url = () => location.origin + location.pathname + '#' + code(), sheet = () => { $('paper').innerHTML = D.paper(R, p, st, `${T.name}: de ${R.S[p[0]].name} a Santiago en ${st.n} ${st.n === 1 ? 'día' : 'días'}`, location.host + location.pathname); };
+  const url = () => location.origin + location.pathname + '#' + code(), sheet = () => { $('paper').innerHTML = D.paper(R, p, st, W.title(T.name, R.S[p[0]].name, st.n), location.host + location.pathname); };
   addEventListener('beforeprint', sheet); $('print').addEventListener('click', () => { tell('print'); sheet(); print(); });
-  $('send').addEventListener('click', async () => { const t = D.text(R, p, st, T.name), u = url().replace('#', '?de=wa#'); tell('share'); try { if (navigator.share) { await navigator.share({ title: T.name, text: t, url: u }); return; } } catch (e) { if (e.name === 'AbortError') { return; } } try { await navigator.clipboard.writeText(t + '\n' + u); $('send').textContent = 'Copiado: pégalo en un mensaje'; } catch (e) { location.href = 'https://wa.me/?text=' + encodeURIComponent(t + '\n' + u); } });
+  $('send').addEventListener('click', async () => { const t = D.text(R, p, st, T.name), u = url().replace('#', '?de=wa#'); tell('share'); try { if (navigator.share) { await navigator.share({ title: T.name, text: t, url: u }); return; } } catch (e) { if (e.name === 'AbortError') { return; } } try { await navigator.clipboard.writeText(t + '\n' + u); $('send').textContent = W.copied; } catch (e) { location.href = 'https://wa.me/?text=' + encodeURIComponent(t + '\n' + u); } });
   document.querySelectorAll('a[data-plan]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); history.replaceState(null, '', a.getAttribute('href')); if (read()) { show(); tell('play'); $('tool').scrollIntoView(); } }));
   addEventListener('hashchange', () => { if (R && read()) { show(); } }); let w0 = 0; addEventListener('resize', () => { if (R && !hold && width() !== w0) { w0 = width(); show(); } });
   fetch(T.data).then((r) => r.json()).then((j) => {
-    R = P.load(j); R.z0 = T.z0; w0 = width(); const f = $('from'); f.append(...R.S.slice(0, -1).map((s, i) => new Option(label(s), i))); if (T.fixed) { f.options[0].remove(); }
+    R = P.load(j); D.lang(T.lang, R); R.z0 = T.z0; w0 = width(); const f = $('from'); f.append(...R.S.slice(0, -1).map((s, i) => new Option(label(s), i))); if (T.fixed) { f.options[0].remove(); }
     if (!read()) { make(); } show(); root.classList.add('on'); tell('open');
   });
 })();
