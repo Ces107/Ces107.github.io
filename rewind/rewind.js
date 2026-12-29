@@ -89,6 +89,7 @@
   }
   const keep = () => { if (lesson) return; Object.assign(row(P.day), { dots, marks, fixed }); save(); };
   function touch(x, y) {
+    if (!$('old').hidden) { $('old').hidden = true; history.replaceState(null, '', location.pathname + location.search); fit(); return; }
     if (mode === 'held') { back(); return; } if (mode !== 'edit' || x < 0 || y < 0 || x >= P.n || y >= P.n) return; if (!from) { from = performance.now(); if (!lesson) tell('play'); }
     if (has(fixed, x, y)) return;
     if (has(dots, x, y)) { dots = drop(dots, x, y); if (!lesson) marks = [...marks, [x, y]]; } else if (has(marks, x, y)) marks = drop(marks, x, y); else if (goal.at(x, y) < 0) return; else if (dots.length < P.dots.length) dots = [...dots, [x, y]]; else marks = [...marks, [x, y]];
@@ -157,6 +158,8 @@
   cv.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; }); cv.addEventListener('pointercancel', () => { down = null; }); cv.addEventListener('pointerup', (e) => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 14) return; down = null; touch(...at(e)); });
   cv.addEventListener('keydown', (e) => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (mode === 'won') return; const mid = P.n >> 1; if (m) { e.preventDefault(); cur = cur ? cur.map((v, i) => Math.max(0, Math.min(P.n - 1, v + m[i]))) : [mid, mid]; draw(); } else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (cur) touch(...cur); } });
   cv.addEventListener('blur', () => draw());
+  // a link of the Rewind of before 29 December opened a pattern drawn by a player; those had another rule and cannot be played here
+  const OLD = /^#p[2-9][0-9a-f]{72}$/i; $('old').hidden = !OLD.test(location.hash);
   const asked = () => { const d = location.hash.slice(1); return /^\d{4}-\d\d-\d\d$/.test(d) && utc(d) >= FIRST && d <= today() ? d : today(); };
   function go(d) { if (mode === 'edit' && P && P.day) clock(); const h2 = d === today() ? '' : '#' + d; if (location.hash !== h2) history.replaceState(null, '', location.pathname + location.search + h2); open(puzzle(d)); scrollTo(0, 0); }
   $('go').onclick = () => (mode === 'held' ? back() : play()); $('past').onclick = $('past2').onclick = past; $('now').onclick = () => go(today()); $('close').onclick = () => $('days').close(); $('send').onclick = send; $('again').onclick = () => { fire = null; night = 0; burst(false); }; $('week').onclick = () => sheet(P.day); $('teach').onclick = () => { scrollTo(0, 0); open(L[0], 1); };
@@ -165,7 +168,7 @@
   const zone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })(), shop = T.shop || (/London|Dublin/.test(zone) ? 'co.uk' : /Berlin|Vienna|Zurich/.test(zone) ? 'de' : /Madrid|Canary/.test(zone) ? 'es' : /Toronto|Vancouver|Halifax|Winnipeg|Edmonton/.test(zone) ? 'ca' : /^Australia/.test(zone) ? 'com.au' : 'com');
   $('book').href = `https://www.amazon.${shop}/dp/${T.book}`; $('book').addEventListener('click', () => tell('book'));
   let seen = today(); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'edit' && P.day) { clock(); save(); from = 0; } return; } if (seen !== today()) { const was = P.day === seen; seen = today(); if (was && !lesson) go(seen); } });
-  addEventListener('hashchange', () => { if (!lesson) go(asked()); }); let wide = 0; new ResizeObserver(() => { if (!P) return; const r = stage.getBoundingClientRect(), k = r.width * 1e4 + r.height; if (k === wide) return; wide = k; if (mode === 'won') { frame++; fit(); burst(true); } else fit(); }).observe(stage);
+  addEventListener('hashchange', () => { $('old').hidden = !OLD.test(location.hash); if (!lesson && $('old').hidden) go(asked()); else fit(); }); let wide = 0; new ResizeObserver(() => { if (!P) return; const r = stage.getBoundingClientRect(), k = r.width * 1e4 + r.height; if (k === wide) return; wide = k; if (mode === 'won') { frame++; fit(); burst(true); } else fit(); }).observe(stage);
   if (document.fonts) document.fonts.load('64px RewindMono').catch(() => {}); tell('open'); if (inARow() > 0) tell('back', String(Math.min(9, inARow())));
   if (S.taught) open(puzzle(asked())); else open(L[0], 1);
 })();

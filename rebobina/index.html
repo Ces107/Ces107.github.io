@@ -21,13 +21,13 @@
 <link rel="icon" href="/rewind/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/rewind/icon.png">
 <link rel="preload" href="/rewind/rubik.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/rewind/rewind.css?1">
+<link rel="stylesheet" href="/rewind/rewind.css?2">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Rebobina","url":"https://cesio.es/rebobina/","description":"Un juego de lógica gratis cada día. Unos pocos puntos crecieron hasta formar un dibujo: averigua dónde estaban. Fácil el lunes, difícil el domingo, con una sola solución. Con los días pasados y una semana para imprimir.","applicationCategory":"GameApplication","operatingSystem":"Any","inLanguage":"es","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
 </head>
 <body>
 <main id="stage">
 <canvas id="board" tabindex="0" role="application" aria-label="El tablero. Las flechas mueven y Intro marca un punto."></canvas>
-<div id="top"><h1>REBOBINA</h1><button id="now" type="button" hidden>Hoy</button><button id="past" type="button">Otros días</button><p id="date"></p></div>
+<div id="top"><h1>REBOBINA</h1><button id="now" type="button" hidden>Hoy</button><button id="past" type="button">Otros días</button><p id="date"></p><p id="old" hidden>El juego de este enlace lo hizo un jugador en la versión anterior y ya no se abre. Puedes jugar al de hoy.</p></div>
 <div id="play"><p id="line" aria-live="polite"></p><div id="count" aria-hidden="true"></div><button id="go" type="button" disabled><span>Ver</span></button><button id="show" type="button" hidden>Enséñame un punto</button></div>
 <div id="end" hidden><p id="how"></p><p id="time"></p><div class="do"><button id="send" type="button">Enviar la imagen</button><button id="again" type="button">Verlo otra vez</button><button id="week" type="button">Imprimir la semana</button><button id="past2" type="button">Otros días</button></div><div class="last"><p id="next"></p><a id="book" class="shop" rel="noopener" href="https://www.amazon.com/dp/B0HVKDYRK3">El libro: 100 más, con otra regla</a></div></div>
 </main>
@@ -35,7 +35,7 @@
 <dialog id="days" aria-label="Otros días"><header><strong>Otros días</strong><button id="close" type="button">Cerrar</button></header><div id="months"></div></dialog>
 <div id="sheet" aria-hidden="true"></div>
 <script type="application/json" id="words">{"locale":"es-ES","name":"Rebobina","site":"cesio.es/rebobina","book":"B0HVKDYRK3","shop":"es","first":"Este dibujo creció desde una casilla. Tócala.","one":"¿Dónde empezó este?","many":"Este dibujo creció desde # puntos. ¿Dónde estaban?","play":"Ver","rewind":"Rebobinar","miss":"Faltan # casillas","miss1":"Falta 1 casilla","over":"sobran #","over1":"sobra 1","won1":"Resuelto a la primera","won":"Resuelto en # intentos","shown":"# puntos enseñados","shown1":"1 punto enseñado","row":"# días seguidos","tomorrow":"Mañana hay otro","sent":"Rebobina, #. ¿Sabes desde qué puntos creció este dibujo?","copied":"Imagen guardada y enlace copiado","saved":"Imagen guardada","solved":"resuelto","print":"Imprimir esta semana","ndots":"# puntos","answers":"Soluciones","paper1":"Los puntos crecen tres pasos. En cada paso se rellena la casilla vacía que tiene a sus lados exactamente una casilla rellena.","paper2":"Una casilla vacía con dos casillas rellenas a sus lados se queda vacía.","paper3":"En cada dibujo solo se ve el final. Marca los puntos desde los que empezó. Hay una sola solución."}</script>
-<script src="/rewind/days.js?1"></script>
-<script src="/rewind/rewind.js?1"></script>
+<script src="/rewind/days.js?2"></script>
+<script src="/rewind/rewind.js?2"></script>
 </body>
 </html>

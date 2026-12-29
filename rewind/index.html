@@ -21,13 +21,13 @@
 <link rel="icon" href="/rewind/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/rewind/icon.png">
 <link rel="preload" href="/rewind/rubik.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/rewind/rewind.css?1">
+<link rel="stylesheet" href="/rewind/rewind.css?2">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Rewind","url":"https://cesio.es/rewind/","description":"A free logic puzzle every day. A few dots grew into a pattern: find where they were. Easy on Monday, hard on Sunday, one answer each. Past days, and a week to print.","applicationCategory":"GameApplication","operatingSystem":"Any","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
 </head>
 <body>
 <main id="stage">
 <canvas id="board" tabindex="0" role="application" aria-label="The board. Arrow keys move, Enter marks a dot."></canvas>
-<div id="top"><h1>REWIND</h1><button id="now" type="button" hidden>Today</button><button id="past" type="button">Past days</button><p id="date"></p></div>
+<div id="top"><h1>REWIND</h1><button id="now" type="button" hidden>Today</button><button id="past" type="button">Past days</button><p id="date"></p><p id="old" hidden>The puzzle in this link was made by a player in the old Rewind and no longer opens. You can play today’s instead.</p></div>
 <div id="play"><p id="line" aria-live="polite"></p><div id="count" aria-hidden="true"></div><button id="go" type="button" disabled><span>Play</span></button><button id="show" type="button" hidden>Show me one dot</button></div>
 <div id="end" hidden><p id="how"></p><p id="time"></p><div class="do"><button id="send" type="button">Send the picture</button><button id="again" type="button">Watch it again</button><button id="week" type="button">Print this week</button><button id="past2" type="button">Past days</button></div><div class="last"><p id="next"></p><a id="book" class="shop" rel="noopener" href="https://www.amazon.com/dp/B0HVK8ZS7H">The book: 100 more, with another rule</a></div></div>
 </main>
@@ -35,7 +35,7 @@
 <dialog id="days" aria-label="Past days"><header><strong>Past days</strong><button id="close" type="button">Close</button></header><div id="months"></div></dialog>
 <div id="sheet" aria-hidden="true"></div>
 <script type="application/json" id="words">{"locale":"en-US","name":"Rewind","site":"cesio.es/rewind","book":"B0HVK8ZS7H","shop":"","first":"This pattern grew from one square. Touch it.","one":"Where did this one start?","many":"This pattern grew from # dots. Where were they?","play":"Play","rewind":"Rewind","miss":"# squares missing","miss1":"1 square missing","over":"# squares too many","over1":"1 square too many","won1":"Solved at the first try","won":"Solved in # tries","shown":"# dots shown","shown1":"1 dot shown","row":"# days in a row","tomorrow":"A new one tomorrow","sent":"Rewind, #. Can you find the dots this pattern grew from?","copied":"Picture saved, link copied","saved":"Picture saved","solved":"solved","print":"Print this week","ndots":"# dots","answers":"Answers","paper1":"The dots grow for three steps. In each step, a blank square is filled when exactly one of the four squares at its sides is filled.","paper2":"A blank square with two filled squares at its sides stays blank.","paper3":"Below, only the end is shown. Mark the dots each pattern started from. There is one answer."}</script>
-<script src="/rewind/days.js?1"></script>
-<script src="/rewind/rewind.js?1"></script>
+<script src="/rewind/days.js?2"></script>
+<script src="/rewind/rewind.js?2"></script>
 </body>
 </html>
