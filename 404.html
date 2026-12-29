@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Página no encontrada</title><meta name="robots" content="noindex"><meta name="theme-color" content="#161412">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><script>try{if(localStorage.getItem('cesio-theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
+<style>*{box-sizing:border-box;margin:0}html{-webkit-text-size-adjust:100%}[hidden]{display:none!important}.wait main{visibility:hidden}h1{text-wrap:balance}
+#q{font:inherit;font-size:18px;color:inherit;flex:1;width:100%;min-width:0;height:100%;border:0;outline:0;background:none;-webkit-appearance:none;appearance:none}#box svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+:root{--bg:#161412;--ink:#EFE4CC;--mut:#b4a98f;--edge:#4a4338;--card:#1f1b17;--acc:#F2B705}:root[data-theme=light]{--bg:#EFE4CC;--ink:#161412;--mut:#5a5142;--edge:#161412;--card:#F6EDD8;--acc:#A82818}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 "Golos Text",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:clamp(24px,7vh,70px) 20px 40px}
+h1{font-size:clamp(27px,6.6vw,40px);line-height:1.12;font-weight:700}
+#box{display:flex;align-items:center;gap:10px;background:var(--card);border:2px solid var(--edge);padding:0 14px;height:58px;margin-top:22px}#box:focus-within{border-color:var(--acc)}#q::placeholder{color:var(--mut);opacity:1}
+#ask,#none{margin-top:16px}#hits{margin-top:8px}.hit span{color:var(--mut)}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:28px}nav a{display:block;color:inherit;text-decoration:none;border:2px solid var(--edge);background:var(--card);padding:13px 15px}nav b{display:block;font-size:18px;line-height:1.25}nav span{color:var(--mut);font-size:15px}nav a:hover{border-color:var(--acc)}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hit{display:block;padding:10px 14px;min-height:54px;border-bottom:1px solid var(--edge);color:inherit;text-decoration:none}.hit b{display:block;font-size:18px;line-height:1.2}.hit span{font-size:15px}.hit:hover,.hit:focus-visible{background:var(--card)}</style>
+<script>(function () {
+const json = (f) => fetch('/pueblos/pack/' + f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
+let B = null;
+const CAST = { coruna: 'a coruna', 'la coruna': 'a coruna', lerida: 'lleida', gerona: 'girona', orense: 'ourense', poyo: 'poio', villagarcia: 'vilagarcia', 'villagarcia de arosa': 'vilagarcia de arousa', rianjo: 'rianxo', arosa: 'arousa', mahon: 'mao', ibiza: 'eivissa', ciudadela: 'ciutadella', fuenterrabia: 'hondarribia', mondragon: 'arrasate', vergara: 'bergara', oyarzun: 'oiartzun', guetaria: 'getaria', guecho: 'getxo', baracaldo: 'barakaldo', santurce: 'santurtzi', guernica: 'gernika', lequeitio: 'lekeitio', 'san baudilio': 'sant boi' };
+const T = {
+  ready: () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/pueblos/names.js'; s.onload = ok; s.onerror = no; document.head.append(s); }).then(() => { B = TownNames.book(json); return B.list(); }),
+  async named(text, small) {
+    const k0 = TownNames.flat(text), k = CAST[k0] || k0, all = await B.list(), whole = (l) => l.filter((t) => [t.name, ...t.name.split('/')].some((n) => TownNames.flat(n) === k)), keyed = (l) => l.filter((t) => t.keys.includes(k));
+    let l = k ? [whole(all), keyed(all)].find((x) => x.length) || [] : [];
+    if (!l.length && small && k.length > 2) { const v = await B.villages().catch(() => []); l = [whole(v), keyed(v)].find((x) => x.length) || []; }
+    return l;
+  },
+  page: (t) => '/pueblos/' + t.slug + '/' + (t.of ? '?pueblo=' + t.id.split('-')[1] : ''),
+  row: (t, text) => [...TownNames.said(t, text), T.page(t)],
+  find: async (text) => B.find(text),
+};
+const flat = (s) => TownNames.flat(s), OURS = {"/pueblos/":["pueblos","pueblo","mi pueblo","tu pueblo","mira crecer tu pueblo","pueblos de espana","casa a casa"],"/enciende/":["enciende","enciende tu pueblo","encender","encienda","enciende tu casa","enciende pueblo"],"/adivina-pueblos/":["adivina pueblos","adivina","adivinar","adivina los pueblos","adivina pueblo","adivina el pueblo"],"/pueblos-sumergidos/":["pueblos sumergidos","sumergidos","sumergido","pueblo sumergido","embalses"],"/drowned-towns/":["drowned towns","drowned","drowned town","towns under lakes"],"/#libros":["libro","libros"],"/#juegos":["juego","juegos"]};
+const far = (a, b) => { let k, l = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) { n[j] = Math.min(l[j] + 1, n[j - 1] + 1, l[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) n[j] = Math.min(n[j], k[j - 2] + 1); } k = l; l = n; } return l[b.length]; };
+const over = (to) => (to.includes('#') || raw.length < 2 ? to : to + raw.slice(1).join('/') + (location.pathname.endsWith('/') ? '/' : ''));
+const words = (t, text) => t.keys.some((x) => (' ' + x).includes(' ' + flat(text)));
+const SITE = { home: '/', ready: T.ready, find: async (text) => (await T.find(text)).map((t) => T.row(t, text)),
+  async exact(text, all, i) {   // the first part says which site; a town alone (cesio.es/sagunto) opens in Mira crecer tu pueblo
+    if (i > 0) return {};
+    const k = flat(text), own = Object.keys(OURS).find((to) => OURS[to].includes(k));
+    if (own) return { go: over(own) };
+    const l = all.length === 1 ? await T.named(text, true) : [];
+    if (l.length) return l.length === 1 ? { go: T.page(l[0]) } : { rows: l.map((t) => T.row(t, text)) };
+    const near = k.length > 5 && Object.keys(OURS).find((to) => OURS[to].some((x) => x.length > 5 && far(k, x) <= (x.length > 8 ? 2 : 1)));
+    return near ? { go: over(near) } : {};
+  },
+  like: async (text) => (parts.length > 1 ? [] : (await T.find(text)).filter((t) => words(t, text)).map((t) => T.row(t, text))) };
+const $ = (id) => document.getElementById(id), root = document.documentElement;
+const undo = (s) => { let t = s; for (let i = 0; i < 2 && /%[0-9a-f]{2}/i.test(t); i++) { try { t = decodeURIComponent(t); } catch (e) { t = t.replace(/%([0-9a-f]{2})/gi, (m, x) => String.fromCharCode(parseInt(x, 16))); } } return t; };
+const raw = (location.pathname.toLowerCase().startsWith(SITE.home) ? location.pathname.slice(SITE.home.length) : location.pathname.slice(1)).split('/').filter(Boolean);
+const parts = raw.map((s) => undo(s).replace(/\.(?:html?|php|aspx?)$/i, '').replace(/[-_+\s]+/g, ' ').trim().slice(0, 60)).filter((s) => s && !/^(?:index|404)$/i.test(s));
+let typed = 0;
+
+function leave(to) {
+  const u = new URL(to, location.origin);
+  if (typed || u.pathname === location.pathname) return false;
+  new URLSearchParams(location.search).forEach((v, k) => { if (!u.searchParams.has(k)) u.searchParams.set(k, v); });
+  if (!u.hash) u.hash = location.hash;
+  location.replace(u.href);
+  return true;
+}
+function draw(rows, none) {
+  $('hits').replaceChildren(...rows.slice(0, 8).map(([name, under, to]) => {
+    const a = document.createElement('a'), b = document.createElement('b'), s = document.createElement('span');
+    a.className = 'hit'; a.href = to; b.textContent = name; s.textContent = under; a.append(b, s);
+    return a;
+  }));
+  $('none').hidden = !none || rows.length > 0;
+}
+const show = () => root.classList.remove('wait');
+async function start() {
+  await SITE.ready();
+  $('box').hidden = false;
+  let rows = [];
+  for (let i = parts.length - 1; i >= 0 && !rows.length; i--) {
+    const r = await SITE.exact(parts[i], parts, i) || {};
+    if (r.go && leave(r.go)) return;
+    if (i === parts.length - 1) rows = r.rows || [];
+  }
+  const last = parts[parts.length - 1] || '';
+  if (!rows.length && last) rows = await SITE.like(last);
+  if (rows.length && !typed) { $('q').value = last.charAt(0).toUpperCase() + last.slice(1); $('ask').hidden = false; draw(rows); }
+  show();
+}
+root.classList.add('wait');
+setTimeout(show, 1500);
+document.addEventListener('DOMContentLoaded', () => {
+  $('q').addEventListener('input', async () => {
+    const n = ++typed, t = $('q').value.trim(), rows = t ? await SITE.find(t).catch(() => []) : [];
+    if (n === typed) { $('ask').hidden = true; draw(rows, t.length > 0); }
+  });
+  $('q').addEventListener('keydown', (e) => { const a = $('hits').querySelector('a'); if (e.key === 'Enter' && a) a.click(); });
+  start().catch(show);
+});
+})();</script>
+</head><body><main>
+<h1>No hay ninguna página con esa dirección.</h1>
+<label id="box" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><input id="q" type="search" placeholder="Escribe un pueblo" aria-label="Escribe un pueblo" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"></label>
+<p id="ask" hidden>¿Buscabas uno de estos pueblos?</p><p id="none" role="status" hidden>No encontramos ese nombre.</p><div id="hits"></div>
+<nav><a href="/enciende/"><b>Enciende tu pueblo</b><span>Enciende tu casa en el mapa de tu pueblo</span></a><a href="/pueblos/"><b>Mira crecer tu pueblo</b><span>Cada edificio, en el año en que se construyó</span></a><a href="/adivina-pueblos/"><b>Adivina los pueblos</b><span>Un juego con el mapa de tu provincia</span></a><a href="/pueblos-sumergidos/"><b>Pueblos sumergidos</b><span>Los que quedaron bajo un embalse</span></a><a href="/drowned-towns/" lang="en"><b>Towns under US lakes</b><span>Old maps with today’s lake on top (in English)</span></a><a href="/"><b>Cesio</b><span>La portada, con los juegos y los libros</span></a></nav>
+</main></body></html>
