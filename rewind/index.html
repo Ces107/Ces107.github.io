@@ -2,217 +2,40 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rewind · Daily pattern puzzle</title>
-<meta name="claude:search" content="A daily logic puzzle played on two small grids. The right grid shows a cellular-automaton pattern after a few generations; the player taps cells on the left grid to rebuild the starting pattern, then presses play to check it. Buttons rewind the target one generation or reveal a cell; a pencil mode turns a drawn pattern into a challenge code a friend can paste and solve. Similar to Wordle-style daily puzzles and Conway's Game of Life.">
-<meta name="color-scheme" content="dark">
-<style>
-  :root { --bg:#0e1018; --fg:#e8e6f0; --gold:#ffc83c; --ghost:#5b4da0; --cell:#171b2a; --line:#0e1018; }
-  * { box-sizing:border-box; }
-  body { margin:0; min-height:100vh; background:var(--bg); color:var(--fg); font:15px/1.3 system-ui,sans-serif;
-         display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:16px; }
-  .meta { display:flex; gap:18px; font-variant-numeric:tabular-nums; opacity:.75; font-size:14px; }
-  .boards { display:flex; gap:22px; flex-wrap:wrap; justify-content:center; align-items:flex-start; }
-  .lbl { font-size:13px; opacity:.6; text-align:center; margin-bottom:6px; font-variant-numeric:tabular-nums; }
-  canvas { border-radius:12px; display:block; touch-action:none; }
-  #you { cursor:pointer; }
-  .bar { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
-  button { background:#232a40; color:var(--fg); border:0; border-radius:999px; padding:11px 18px;
-           font:600 15px system-ui,sans-serif; cursor:pointer; transition:transform .12s, background .2s; }
-  button:active { transform:scale(.95); }
-  button.main { background:var(--gold); color:#1a1405; min-width:64px; }
-  button:disabled { opacity:.35; cursor:default; }
-  #code { width:min(320px,90vw); background:#171b2a; color:var(--fg); border:1px solid #2a3150; border-radius:999px;
-          padding:10px 16px; font:16px ui-monospace,monospace; text-align:center; }
-  #code:focus-visible, button:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
-  #msg { min-height:22px; font-weight:700; color:var(--gold); text-align:center; }
-  .legend { display:flex; gap:14px; font-size:12px; opacity:.55; }
-  .dot { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
-</style>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rewind: one deduction puzzle a day</title>
+<meta name="description" content="A free logic puzzle every day. A few dots grew into a pattern: find where they were. Easy on Monday, hard on Sunday, one answer each. Past days, and a week to print.">
+<link rel="canonical" href="https://cesio.es/rewind/">
+<link rel="alternate" hreflang="en" href="https://cesio.es/rewind/">
+<link rel="alternate" hreflang="es" href="https://cesio.es/rebobina/">
+<link rel="alternate" hreflang="x-default" href="https://cesio.es/rewind/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cesio.es/rewind/">
+<meta property="og:title" content="Rewind: one deduction puzzle a day">
+<meta property="og:description" content="A free logic puzzle every day. A few dots grew into a pattern: find where they were. Easy on Monday, hard on Sunday, one answer each. Past days, and a week to print.">
+<meta property="og:image" content="https://cesio.es/rewind/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f7f7f5">
+<link rel="icon" href="/rewind/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/rewind/icon.png">
+<link rel="preload" href="/rewind/rubik.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/rewind/rewind.css?1">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Rewind","url":"https://cesio.es/rewind/","description":"A free logic puzzle every day. A few dots grew into a pattern: find where they were. Easy on Monday, hard on Sunday, one answer each. Past days, and a week to print.","applicationCategory":"GameApplication","operatingSystem":"Any","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
 </head>
 <body>
-<div class="meta"><span id="day"></span><span id="cnt"></span></div>
-<div class="boards">
-  <div><div class="lbl">Your pattern</div><canvas id="you"></canvas></div>
-  <div><div class="lbl" id="tl"></div><canvas id="tgt"></canvas></div>
-</div>
-<div class="legend"><span><i class="dot" style="background:var(--gold)"></i>now</span><span><i class="dot" style="background:var(--ghost)"></i>one step before</span></div>
-<div class="bar">
-  <button class="main" id="play">▶ Play</button>
-  <button id="rew">Step back<span id="rc" hidden>0</span></button>
-  <button id="hint">Hint<span id="hc" hidden>0</span></button>
-  <button id="clr">Clear</button>
-  <button id="next">Next puzzle</button>
-  <button id="make">Make a puzzle</button>
-</div>
-<input id="code" placeholder="Paste a puzzle code" spellcheck="false" autocomplete="off" aria-label="Puzzle code from a friend">
-
-<div id="msg"></div>
-<script>
-// Rule: reversible second-order Life.  s[t+1] = Life(s[t]) XOR s[t-1]
-// Inverse:                              s[t-1] = Life(s[t]) XOR s[t+1]
-// So the pair (s[N], s[N-1]) fixes the start (s[0], s[-1]=empty) uniquely.
-const W = 12, B = [3], S = [2, 3];
-const idx = (y, x) => y * W + x;
-const empty = () => new Uint8Array(W * W);
-
-function life(c) {
-  const o = empty();
-  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
-    let n = 0;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      if (!dy && !dx) continue;
-      const yy = y + dy, xx = x + dx;
-      if (yy >= 0 && yy < W && xx >= 0 && xx < W) n += c[idx(yy, xx)];
-    }
-    o[idx(y, x)] = c[idx(y, x)] ? +S.includes(n) : +B.includes(n);
-  }
-  return o;
-}
-const fwd = ([c, p]) => { const f = life(c); for (let i = 0; i < f.length; i++) f[i] ^= p[i]; return [f, c]; };
-const bwd = ([c, p]) => { const f = life(p); for (let i = 0; i < f.length; i++) f[i] ^= c[i]; return [p, f]; };
-const same = (a, b) => a.every((v, i) => v === b[i]);
-const pop = a => a.reduce((s, v) => s + v, 0);
-
-function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-
-function edgeFree(a) { for (let i = 0; i < W; i++) if (a[idx(0, i)] || a[idx(W - 1, i)] || a[idx(i, 0)] || a[idx(i, W - 1)]) return false; return true; }
-
-function makePuzzle(n) {
-  const r = rng(n * 7919 + 17);
-  const gens = 2 + (n % 4);              // 2..5 generations back
-  const cells = 4 + (n % 3);             // 4..6 starting cells
-  for (let tries = 0; tries < 5000; tries++) {
-    const s = empty(); let k = 0;
-    while (k < cells) { const y = 4 + Math.floor(r() * 4), x = 4 + Math.floor(r() * 4); if (!s[idx(y, x)]) { s[idx(y, x)] = 1; k++; } }
-    let st = [s, empty()], ok = true;
-    for (let g = 0; g < gens; g++) { st = fwd(st); if (!edgeFree(st[0]) || !edgeFree(st[1])) { ok = false; break; } }
-    const pc = pop(st[0]);
-    if (ok && pc >= 3 && pc <= 26 && !same(st[0], s)) return { seed: s, gens, cells, target: st };
-  }
-  return null;
-}
-
-// ---- state
-const DAY0 = Date.UTC(2026, 11, 1);
-const today = Math.floor((Date.now() - DAY0) / 864e5) + 1;
-let num = today, P, you, view, viewT, rewinds, hints, hinted, busy = false, won = false;
-
-const $ = id => document.getElementById(id);
-const cy = $('you'), ct = $('tgt');
-let CS = 26;
-function sizeCanvases() {
-  CS = Math.max(16, Math.min(30, Math.floor((Math.min(innerWidth, 760) - 70) / 2 / W)));
-  for (const c of [cy, ct]) { c.width = c.height = CS * W * devicePixelRatio; c.style.width = c.style.height = CS * W + 'px'; }
-}
-
-function draw(cv, cur, prev, marks) {
-  const g = cv.getContext('2d'), d = devicePixelRatio, s = CS * d;
-  g.fillStyle = '#0e1018'; g.fillRect(0, 0, cv.width, cv.height);
-  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
-    const i = idx(y, x);
-    g.fillStyle = cur[i] ? '#ffc83c' : prev && prev[i] ? '#5b4da0' : '#171b2a';
-    const pad = cur[i] ? 1.5 * d : 2 * d;
-    g.beginPath(); g.roundRect(x * s + pad, y * s + pad, s - 2 * pad, s - 2 * pad, 4 * d); g.fill();
-    if (marks && marks[i]) { g.strokeStyle = '#ffc83c'; g.lineWidth = 2 * d; g.beginPath();
-      g.roundRect(x * s + 3 * d, y * s + 3 * d, s - 6 * d, s - 6 * d, 4 * d); g.stroke(); }
-  }
-}
-
-function render() {
-  draw(cy, you, null, hinted);
-  draw(ct, view[0], view[1]);
-  $('tl').textContent = 'Goal after ' + viewT + ' steps';
-  $('day').textContent = typeof num === 'number' ? 'Puzzle ' + num : 'Puzzle from a player';
-  $('cnt').textContent = creating ? pop(you) + ' squares' : pop(you) + ' of ' + P.cells + ' squares';
-  $('rc').textContent = rewinds; $('hc').textContent = hints;
-  $('rew').disabled = viewT <= 2 || busy || won || creating;
-  $('hint').disabled = busy || won || creating;
-  $('play').disabled = busy;
-}
-
-// Friend challenges: code = 'p' + gens + target layers in hex. The rule's
-// inverse recovers the creator's pattern, so every code has one answer.
-const hex = a => { let s = ''; for (let i = 0; i < a.length; i += 4) s += (a[i] << 3 | a[i + 1] << 2 | a[i + 2] << 1 | a[i + 3]).toString(16); return s; };
-const unhex = s => { const a = empty(); for (let k = 0; k < s.length; k++) { const v = parseInt(s[k], 16); for (let b = 0; b < 4; b++) a[k * 4 + b] = (v >> (3 - b)) & 1; } return a; };
-const CODE = /^p([2-9])([0-9a-f]{36})([0-9a-f]{36})$/;
-function fromCode(code) {
-  const m = CODE.exec(code.trim()); if (!m) return null;
-  const gens = +m[1], target = [unhex(m[2]), unhex(m[3])];
-  let st = target; for (let g = 0; g < gens; g++) st = bwd(st);
-  if (pop(st[1]) || !pop(st[0])) return null;
-  return { seed: st[0], gens, cells: pop(st[0]), target, code: code.trim() };
-}
-let creating = false;
-function start(p, label) {
-  num = label; P = p; you = empty(); hinted = empty(); creating = false;
-  view = P.target; viewT = P.gens; rewinds = 0; hints = 0; won = false; $('msg').textContent = 'Tap squares on your pattern so that it turns into the goal, then press Play.';
-  render();
-}
-function load(n) { start(makePuzzle(n), n); }
-
-cy.addEventListener('pointerdown', e => {
-  if (busy || won) return;
-  const b = cy.getBoundingClientRect();
-  const x = Math.floor((e.clientX - b.left) / CS), y = Math.floor((e.clientY - b.top) / CS);
-  if (x < 0 || y < 0 || x >= W || y >= W) return;
-  you[idx(y, x)] ^= 1; render();
-});
-
-$('play').onclick = async () => {
-  if (busy) return;
-  if (creating) {
-    let st = [you.slice(), empty()], ok = pop(you) > 0;
-    for (let g = 0; g < 4 && ok; g++) { st = fwd(st); ok = edgeFree(st[0]) && edgeFree(st[1]) && pop(st[0]) > 0; }
-    if (!ok) { $('msg').textContent = 'This pattern does not work. Draw another one.'; return; }
-    const code = 'p4' + hex(st[0]) + hex(st[1]);
-    try { location.hash = code; } catch (e) {}
-    try { await navigator.clipboard.writeText(code); } catch (e) {}
-    start(fromCode(code), '✎');
-    $('code').value = code; $('msg').textContent = 'Your puzzle code is in the box below the buttons. Send it to a friend.';
-    return;
-  }
-  busy = true; view = P.target; viewT = P.gens; render();
-  let st = [you.slice(), empty()];
-  for (let g = 1; g <= P.gens; g++) {
-    await new Promise(r => setTimeout(r, 260));
-    st = fwd(st); draw(cy, st[0], st[1]);
-    cy.previousElementSibling.textContent = 'Your pattern after ' + g + (g === 1 ? ' step' : ' steps');
-  }
-  await new Promise(r => setTimeout(r, 380));
-  const ok = same(st[0], P.target[0]) && same(st[1], P.target[1]);
-  cy.previousElementSibling.textContent = 'Your pattern';
-  busy = false;
-  if (ok) { won = true; const share = (typeof num === 'number' ? 'I solved Rewind puzzle ' + num : 'I solved a Rewind puzzle') + ' · cesio.es/rewind';
-    $('msg').textContent = 'Solved!'; navigator.clipboard && navigator.clipboard.writeText(share).catch(() => {}); draw(cy, st[0], st[1]); }
-  else { $('msg').textContent = 'Your pattern did not turn into the goal. Try again.'; render(); }
-  if (ok) { $('tl').textContent = 'Goal after ' + P.gens + ' steps'; $('rew').disabled = $('hint').disabled = true; }
-};
-
-$('rew').onclick = () => { if (viewT > 2) { view = bwd(view); viewT--; rewinds++; render(); } };
-
-$('hint').onclick = () => {
-  const wrong = [];
-  for (let i = 0; i < W * W; i++) if (you[i] !== P.seed[i] && !hinted[i]) wrong.push(i);
-  if (!wrong.length) return;
-  const i = wrong[Math.floor(Math.random() * wrong.length)];
-  you[i] = P.seed[i]; hinted[i] = 1; hints++; render();
-};
-$('clr').onclick = () => { if (!busy && !won) { you = empty(); hinted = empty(); render(); } };
-$('next').onclick = () => { if (!busy) load(num + 1); };
-
-$('make').onclick = () => {
-  if (busy) return;
-  creating = true; won = false; you = empty(); hinted = empty(); num = '✎';
-  view = [empty(), empty()]; viewT = 4; $('msg').textContent = 'Draw a pattern, then press Play.'; render();
-  $('rew').disabled = $('hint').disabled = true;
-};
-$('code').addEventListener('change', () => { const p = fromCode($('code').value); if (p) start(p, '✎'); else $('msg').textContent = 'This puzzle code is not valid.'; });
-
-addEventListener('resize', () => { sizeCanvases(); render(); if (creating) $('rew').disabled = $('hint').disabled = true; });
-sizeCanvases();
-{ const p = fromCode(location.hash.slice(1)); if (p) start(p, '✎'); else load(today); }
-</script>
+<main id="stage">
+<canvas id="board" tabindex="0" role="application" aria-label="The board. Arrow keys move, Enter marks a dot."></canvas>
+<div id="top"><h1>REWIND</h1><button id="now" type="button" hidden>Today</button><button id="past" type="button">Past days</button><p id="date"></p></div>
+<div id="play"><p id="line" aria-live="polite"></p><div id="count" aria-hidden="true"></div><button id="go" type="button" disabled><span>Play</span></button><button id="show" type="button" hidden>Show me one dot</button></div>
+<div id="end" hidden><p id="how"></p><p id="time"></p><div class="do"><button id="send" type="button">Send the picture</button><button id="again" type="button">Watch it again</button><button id="week" type="button">Print this week</button><button id="past2" type="button">Past days</button></div><div class="last"><p id="next"></p><a id="book" class="shop" rel="noopener" href="https://www.amazon.com/dp/B0HVK8ZS7H">The book: 100 more, with another rule</a></div></div>
+</main>
+<section id="about"><h2>How the patterns grow</h2><p>Every pattern starts from a few dots and grows for three steps. In each step, a blank square is filled when exactly one of the four squares at its sides is filled. When there are two or more, it stays blank.</p><svg viewBox="0 0 23 19" aria-hidden="true"><path fill="#e9e9e6" d="M0 0h.9v.9h-.9zM1 0h.9v.9h-.9zM2 0h.9v.9h-.9zM3 0h.9v.9h-.9zM4 0h.9v.9h-.9zM5 0h.9v.9h-.9zM6 0h.9v.9h-.9zM7 0h.9v.9h-.9zM8 0h.9v.9h-.9zM9 0h.9v.9h-.9zM10 0h.9v.9h-.9zM0 1h.9v.9h-.9zM1 1h.9v.9h-.9zM2 1h.9v.9h-.9zM3 1h.9v.9h-.9zM4 1h.9v.9h-.9zM5 1h.9v.9h-.9zM6 1h.9v.9h-.9zM7 1h.9v.9h-.9zM8 1h.9v.9h-.9zM9 1h.9v.9h-.9zM10 1h.9v.9h-.9zM0 2h.9v.9h-.9zM1 2h.9v.9h-.9zM2 2h.9v.9h-.9zM3 2h.9v.9h-.9zM4 2h.9v.9h-.9zM5 2h.9v.9h-.9zM6 2h.9v.9h-.9zM7 2h.9v.9h-.9zM8 2h.9v.9h-.9zM9 2h.9v.9h-.9zM10 2h.9v.9h-.9zM0 3h.9v.9h-.9zM1 3h.9v.9h-.9zM2 3h.9v.9h-.9zM3 3h.9v.9h-.9zM4 3h.9v.9h-.9zM5 3h.9v.9h-.9zM6 3h.9v.9h-.9zM7 3h.9v.9h-.9zM8 3h.9v.9h-.9zM9 3h.9v.9h-.9zM10 3h.9v.9h-.9zM0 4h.9v.9h-.9zM1 4h.9v.9h-.9zM2 4h.9v.9h-.9zM3 4h.9v.9h-.9zM5 4h.9v.9h-.9zM6 4h.9v.9h-.9zM7 4h.9v.9h-.9zM8 4h.9v.9h-.9zM9 4h.9v.9h-.9zM10 4h.9v.9h-.9zM0 5h.9v.9h-.9zM1 5h.9v.9h-.9zM2 5h.9v.9h-.9zM3 5h.9v.9h-.9zM4 5h.9v.9h-.9zM5 5h.9v.9h-.9zM7 5h.9v.9h-.9zM8 5h.9v.9h-.9zM9 5h.9v.9h-.9zM10 5h.9v.9h-.9zM0 6h.9v.9h-.9zM1 6h.9v.9h-.9zM2 6h.9v.9h-.9zM3 6h.9v.9h-.9zM4 6h.9v.9h-.9zM5 6h.9v.9h-.9zM6 6h.9v.9h-.9zM7 6h.9v.9h-.9zM8 6h.9v.9h-.9zM9 6h.9v.9h-.9zM10 6h.9v.9h-.9zM0 7h.9v.9h-.9zM1 7h.9v.9h-.9zM2 7h.9v.9h-.9zM3 7h.9v.9h-.9zM4 7h.9v.9h-.9zM5 7h.9v.9h-.9zM6 7h.9v.9h-.9zM7 7h.9v.9h-.9zM8 7h.9v.9h-.9zM9 7h.9v.9h-.9zM10 7h.9v.9h-.9zM0 8h.9v.9h-.9zM1 8h.9v.9h-.9zM2 8h.9v.9h-.9zM3 8h.9v.9h-.9zM4 8h.9v.9h-.9zM5 8h.9v.9h-.9zM6 8h.9v.9h-.9zM7 8h.9v.9h-.9zM8 8h.9v.9h-.9zM9 8h.9v.9h-.9zM10 8h.9v.9h-.9zM12 0h.9v.9h-.9zM13 0h.9v.9h-.9zM14 0h.9v.9h-.9zM15 0h.9v.9h-.9zM16 0h.9v.9h-.9zM17 0h.9v.9h-.9zM18 0h.9v.9h-.9zM19 0h.9v.9h-.9zM20 0h.9v.9h-.9zM21 0h.9v.9h-.9zM22 0h.9v.9h-.9zM12 1h.9v.9h-.9zM13 1h.9v.9h-.9zM14 1h.9v.9h-.9zM15 1h.9v.9h-.9zM16 1h.9v.9h-.9zM17 1h.9v.9h-.9zM18 1h.9v.9h-.9zM19 1h.9v.9h-.9zM20 1h.9v.9h-.9zM21 1h.9v.9h-.9zM22 1h.9v.9h-.9zM12 2h.9v.9h-.9zM13 2h.9v.9h-.9zM14 2h.9v.9h-.9zM15 2h.9v.9h-.9zM16 2h.9v.9h-.9zM17 2h.9v.9h-.9zM18 2h.9v.9h-.9zM19 2h.9v.9h-.9zM20 2h.9v.9h-.9zM21 2h.9v.9h-.9zM22 2h.9v.9h-.9zM12 3h.9v.9h-.9zM13 3h.9v.9h-.9zM14 3h.9v.9h-.9zM15 3h.9v.9h-.9zM17 3h.9v.9h-.9zM18 3h.9v.9h-.9zM19 3h.9v.9h-.9zM20 3h.9v.9h-.9zM21 3h.9v.9h-.9zM22 3h.9v.9h-.9zM12 4h.9v.9h-.9zM13 4h.9v.9h-.9zM14 4h.9v.9h-.9zM19 4h.9v.9h-.9zM20 4h.9v.9h-.9zM21 4h.9v.9h-.9zM22 4h.9v.9h-.9zM12 5h.9v.9h-.9zM13 5h.9v.9h-.9zM14 5h.9v.9h-.9zM15 5h.9v.9h-.9zM20 5h.9v.9h-.9zM21 5h.9v.9h-.9zM22 5h.9v.9h-.9zM12 6h.9v.9h-.9zM13 6h.9v.9h-.9zM14 6h.9v.9h-.9zM15 6h.9v.9h-.9zM16 6h.9v.9h-.9zM17 6h.9v.9h-.9zM19 6h.9v.9h-.9zM20 6h.9v.9h-.9zM21 6h.9v.9h-.9zM22 6h.9v.9h-.9zM12 7h.9v.9h-.9zM13 7h.9v.9h-.9zM14 7h.9v.9h-.9zM15 7h.9v.9h-.9zM16 7h.9v.9h-.9zM17 7h.9v.9h-.9zM18 7h.9v.9h-.9zM19 7h.9v.9h-.9zM20 7h.9v.9h-.9zM21 7h.9v.9h-.9zM22 7h.9v.9h-.9zM12 8h.9v.9h-.9zM13 8h.9v.9h-.9zM14 8h.9v.9h-.9zM15 8h.9v.9h-.9zM16 8h.9v.9h-.9zM17 8h.9v.9h-.9zM18 8h.9v.9h-.9zM19 8h.9v.9h-.9zM20 8h.9v.9h-.9zM21 8h.9v.9h-.9zM22 8h.9v.9h-.9zM0 10h.9v.9h-.9zM1 10h.9v.9h-.9zM2 10h.9v.9h-.9zM3 10h.9v.9h-.9zM4 10h.9v.9h-.9zM5 10h.9v.9h-.9zM6 10h.9v.9h-.9zM7 10h.9v.9h-.9zM8 10h.9v.9h-.9zM9 10h.9v.9h-.9zM10 10h.9v.9h-.9zM0 11h.9v.9h-.9zM1 11h.9v.9h-.9zM2 11h.9v.9h-.9zM3 11h.9v.9h-.9zM4 11h.9v.9h-.9zM5 11h.9v.9h-.9zM6 11h.9v.9h-.9zM7 11h.9v.9h-.9zM8 11h.9v.9h-.9zM9 11h.9v.9h-.9zM10 11h.9v.9h-.9zM0 12h.9v.9h-.9zM1 12h.9v.9h-.9zM2 12h.9v.9h-.9zM3 12h.9v.9h-.9zM5 12h.9v.9h-.9zM6 12h.9v.9h-.9zM7 12h.9v.9h-.9zM8 12h.9v.9h-.9zM9 12h.9v.9h-.9zM10 12h.9v.9h-.9zM0 13h.9v.9h-.9zM1 13h.9v.9h-.9zM2 13h.9v.9h-.9zM3 13h.9v.9h-.9zM5 13h.9v.9h-.9zM7 13h.9v.9h-.9zM8 13h.9v.9h-.9zM9 13h.9v.9h-.9zM10 13h.9v.9h-.9zM0 14h.9v.9h-.9zM1 14h.9v.9h-.9zM7 14h.9v.9h-.9zM8 14h.9v.9h-.9zM9 14h.9v.9h-.9zM10 14h.9v.9h-.9zM0 15h.9v.9h-.9zM1 15h.9v.9h-.9zM2 15h.9v.9h-.9zM3 15h.9v.9h-.9zM9 15h.9v.9h-.9zM10 15h.9v.9h-.9zM0 16h.9v.9h-.9zM1 16h.9v.9h-.9zM2 16h.9v.9h-.9zM3 16h.9v.9h-.9zM5 16h.9v.9h-.9zM7 16h.9v.9h-.9zM8 16h.9v.9h-.9zM9 16h.9v.9h-.9zM10 16h.9v.9h-.9zM0 17h.9v.9h-.9zM1 17h.9v.9h-.9zM2 17h.9v.9h-.9zM3 17h.9v.9h-.9zM4 17h.9v.9h-.9zM5 17h.9v.9h-.9zM7 17h.9v.9h-.9zM8 17h.9v.9h-.9zM9 17h.9v.9h-.9zM10 17h.9v.9h-.9zM0 18h.9v.9h-.9zM1 18h.9v.9h-.9zM2 18h.9v.9h-.9zM3 18h.9v.9h-.9zM4 18h.9v.9h-.9zM5 18h.9v.9h-.9zM6 18h.9v.9h-.9zM7 18h.9v.9h-.9zM8 18h.9v.9h-.9zM9 18h.9v.9h-.9zM10 18h.9v.9h-.9zM12 10h.9v.9h-.9zM13 10h.9v.9h-.9zM14 10h.9v.9h-.9zM15 10h.9v.9h-.9zM16 10h.9v.9h-.9zM17 10h.9v.9h-.9zM18 10h.9v.9h-.9zM19 10h.9v.9h-.9zM20 10h.9v.9h-.9zM21 10h.9v.9h-.9zM22 10h.9v.9h-.9zM12 11h.9v.9h-.9zM13 11h.9v.9h-.9zM14 11h.9v.9h-.9zM15 11h.9v.9h-.9zM17 11h.9v.9h-.9zM18 11h.9v.9h-.9zM19 11h.9v.9h-.9zM20 11h.9v.9h-.9zM21 11h.9v.9h-.9zM22 11h.9v.9h-.9zM12 12h.9v.9h-.9zM13 12h.9v.9h-.9zM14 12h.9v.9h-.9zM19 12h.9v.9h-.9zM20 12h.9v.9h-.9zM21 12h.9v.9h-.9zM22 12h.9v.9h-.9zM12 13h.9v.9h-.9zM13 13h.9v.9h-.9zM15 13h.9v.9h-.9zM17 13h.9v.9h-.9zM20 13h.9v.9h-.9zM21 13h.9v.9h-.9zM22 13h.9v.9h-.9zM12 14h.9v.9h-.9zM19 14h.9v.9h-.9zM21 14h.9v.9h-.9zM22 14h.9v.9h-.9zM12 15h.9v.9h-.9zM13 15h.9v.9h-.9zM15 15h.9v.9h-.9zM22 15h.9v.9h-.9zM12 16h.9v.9h-.9zM13 16h.9v.9h-.9zM14 16h.9v.9h-.9zM17 16h.9v.9h-.9zM19 16h.9v.9h-.9zM21 16h.9v.9h-.9zM22 16h.9v.9h-.9zM12 17h.9v.9h-.9zM13 17h.9v.9h-.9zM14 17h.9v.9h-.9zM15 17h.9v.9h-.9zM20 17h.9v.9h-.9zM21 17h.9v.9h-.9zM22 17h.9v.9h-.9zM12 18h.9v.9h-.9zM13 18h.9v.9h-.9zM14 18h.9v.9h-.9zM15 18h.9v.9h-.9zM16 18h.9v.9h-.9zM17 18h.9v.9h-.9zM19 18h.9v.9h-.9zM20 18h.9v.9h-.9zM21 18h.9v.9h-.9zM22 18h.9v.9h-.9z"/><path fill="#ff7a1a" d="M16 3h.9v.9h-.9zM15 4h.9v.9h-.9zM17 4h.9v.9h-.9zM18 4h.9v.9h-.9zM16 5h.9v.9h-.9zM17 5h.9v.9h-.9zM19 5h.9v.9h-.9zM18 6h.9v.9h-.9zM4 12h.9v.9h-.9zM4 13h.9v.9h-.9zM6 13h.9v.9h-.9zM2 14h.9v.9h-.9zM3 14h.9v.9h-.9zM5 14h.9v.9h-.9zM6 14h.9v.9h-.9zM4 15h.9v.9h-.9zM5 15h.9v.9h-.9zM7 15h.9v.9h-.9zM8 15h.9v.9h-.9zM4 16h.9v.9h-.9zM6 16h.9v.9h-.9zM6 17h.9v.9h-.9zM16 11h.9v.9h-.9zM15 12h.9v.9h-.9zM16 12h.9v.9h-.9zM17 12h.9v.9h-.9zM18 12h.9v.9h-.9zM14 13h.9v.9h-.9zM16 13h.9v.9h-.9zM18 13h.9v.9h-.9zM19 13h.9v.9h-.9zM13 14h.9v.9h-.9zM14 14h.9v.9h-.9zM15 14h.9v.9h-.9zM17 14h.9v.9h-.9zM18 14h.9v.9h-.9zM20 14h.9v.9h-.9zM14 15h.9v.9h-.9zM16 15h.9v.9h-.9zM17 15h.9v.9h-.9zM19 15h.9v.9h-.9zM20 15h.9v.9h-.9zM21 15h.9v.9h-.9zM15 16h.9v.9h-.9zM16 16h.9v.9h-.9zM18 16h.9v.9h-.9zM20 16h.9v.9h-.9zM16 17h.9v.9h-.9zM17 17h.9v.9h-.9zM18 17h.9v.9h-.9zM19 17h.9v.9h-.9zM18 18h.9v.9h-.9z"/><path fill="#c41e3a" d="M4 4h.9v.9h-.9zM6 5h.9v.9h-.9zM16 4h.9v.9h-.9zM18 5h.9v.9h-.9zM4 14h.9v.9h-.9zM6 15h.9v.9h-.9zM16 14h.9v.9h-.9zM18 15h.9v.9h-.9z"/></svg><p>You see the pattern after the third step and have to work out where the dots were. Touch a square to put a dot, touch it again to cross it out, and press Play to see what your dots make.</p><p>There is one puzzle a day, the same for everybody: three dots on Monday, seven or eight on Sunday. A program has checked that each one has a single answer. Your results stay in this browser.</p><button id="teach" type="button">Play the two practice boards</button><nav><a href="/rebobina/" hreflang="es" lang="es">Español</a><a href="/">By Cesio</a></nav></section>
+<dialog id="days" aria-label="Past days"><header><strong>Past days</strong><button id="close" type="button">Close</button></header><div id="months"></div></dialog>
+<div id="sheet" aria-hidden="true"></div>
+<script type="application/json" id="words">{"locale":"en-US","name":"Rewind","site":"cesio.es/rewind","book":"B0HVK8ZS7H","shop":"","first":"This pattern grew from one square. Touch it.","one":"Where did this one start?","many":"This pattern grew from # dots. Where were they?","play":"Play","rewind":"Rewind","miss":"# squares missing","miss1":"1 square missing","over":"# squares too many","over1":"1 square too many","won1":"Solved at the first try","won":"Solved in # tries","shown":"# dots shown","shown1":"1 dot shown","row":"# days in a row","tomorrow":"A new one tomorrow","sent":"Rewind, #. Can you find the dots this pattern grew from?","copied":"Picture saved, link copied","saved":"Picture saved","solved":"solved","print":"Print this week","ndots":"# dots","answers":"Answers","paper1":"The dots grow for three steps. In each step, a blank square is filled when exactly one of the four squares at its sides is filled.","paper2":"A blank square with two filled squares at its sides stays blank.","paper3":"Below, only the end is shown. Mark the dots each pattern started from. There is one answer."}</script>
+<script src="/rewind/days.js?1"></script>
+<script src="/rewind/rewind.js?1"></script>
 </body>
 </html>
