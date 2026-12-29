@@ -414,9 +414,14 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
 .calm .ticker{overflow-x:auto}
 .tbtn.mo[aria-pressed=true]{background:var(--yel);color:var(--blk);border-color:var(--blk)}
 </style>
+<link rel="stylesheet" href="/enciende/map.css">
+<script src="/enciende/spain.js" defer></script><script src="/enciende/map.js" defer></script>
 </head>
 <body>
 <div class="progress" aria-hidden="true"></div>
+<!-- Spain at night, the same map as cesio.es/enciende/ (its files come from there) -->
+<section class="noche" data-mapa aria-label="Enciende tu pueblo"><h1 class="wait"><span class="solo">Enciende tu pueblo</span></h1><div class="busca"><input class="sign" type="text" placeholder="Escribe tu pueblo" aria-label="Escribe tu pueblo" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="hits"><ul id="hits" hidden></ul></div><p class="que">Cada punto es un municipio. Escribe el tuyo y enciende tu casa.</p><div class="mapa"><canvas role="img" aria-label="Mapa de España de noche, con un punto por cada municipio"></canvas></div></section>
+
 
 <header class="nav">
   <div class="wrap">
@@ -541,7 +546,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink);text-decoration:un
 
       <!-- data-from: the card stays asleep until that moment, and also after it if its page is not online yet -->
       <div class="cards">
-        <article class="app rv" id="enciende" data-from="2026-12-30T19:00:00+01:00" hidden>
+        <article class="app rv" id="enciende" data-from="2026-12-29T02:20:00+01:00" hidden>
           <a class="pic" href="https://cesio.es/enciende/" tabindex="-1" aria-hidden="true"><img src="img/enciende-c.webp" width="800" height="500" alt="" loading="lazy"></a>
           <div class="body">
             <h3>Enciende tu pueblo</h3>
