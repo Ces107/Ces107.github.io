@@ -14,3 +14,4 @@ Sitemap: https://cesio.es/camino/sitemap.xml
 Sitemap: https://cesio.es/hojas/sitemap.xml
 Sitemap: https://cesio.es/camino/etapas/sitemap.xml
 Sitemap: https://cesio.es/rewind/sitemap.xml
+Sitemap: https://cesio.es/embalses/sitemap.xml
