@@ -700,11 +700,14 @@
   const today = () => new Date().toISOString().slice(0, 10);
   const cue = (n, a, b) => { if (B() && B().sfx) B().sfx(n, a, b); };
   const after = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
-  function on() {
+  // the game has a street: its houses are counted, whoever looks at them or not
+  function there() {
     if (!plat() || !B() || !B().cfg || B().cfg('city.street.on', true) === false) return false;
     const S = root.GamekitShare;
     return !(S && S.target && S.target() === 'portal');   // the portals' builds have no city
   }
+  // 1.12.0 I16: and this player wants it in front (street-front.js), or its page is open
+  const on = () => there() && (!root.TzStreetFront || root.TzStreetFront.near());
   function read(key) { try { return JSON.parse(root.localStorage.getItem(key)) || null; } catch (e) { return null; } }   // closed storage or broken text = nothing kept
   function write(key, v) { try { root.localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* full: painted from the city's file next time */ } }
   function state() {
@@ -1676,16 +1679,20 @@
     setTimeout(() => calm(() => { ready().catch((e) => oops('ready', e)); }), 2500);
   }
   function finished(r) {
-    if (!r || r.mode !== 'level' || !on()) return;
-    if (r.won && win(state(), r.level)) save();
-    each('finished', r);
+    if (!r || r.mode !== 'level' || !there()) return;
+    const seen = on();
+    if (r.won && win(state(), r.level)) {
+      if (!seen) state().qt = 1;           // houses that nobody has seen rise: owed.js shows them the day they are wanted
+      save();
+    }
+    if (seen) each('finished', r);
   }
   function wire() {
     const P = plat();
     if (!P || !P.on) return false;
     P.on('levelStart', levelStart);
     P.on('finished', finished);
-    if (on()) state();                     // a player from before 1.9.0 is known as one from the first start
+    if (there()) state();                  // a player from before 1.9.0 is known as one from the first start
     return true;
   }
   // the city of the map where the player's street is; at home, the nearest one. '' = no street yet (mundo/first.js: nobody is asked what this says)
@@ -1695,7 +1702,7 @@
     const h = homes().a[s.c];
     return h && Array.isArray(h.sq) && h.sq.length === 2 ? nearestCity(h.sq) : cityFor(country0());
   }
-  root.TzStreet = { going, move, owns, cityHere, extra: extraNow, raise, drop, dust, onWin, before, home, city, expects, due, takes, saw, close3, stage, rehome, cityName, topCities, findCity, makeTown, add, repaint, rules: RULES, state, ready, save, on, home0, country: country0, T, still, el, canvas, cue, speaking,
+  root.TzStreet = { going, move, owns, cityHere, extra: extraNow, raise, drop, dust, onWin, before, home, city, expects, due, takes, saw, close3, stage, rehome, there, cityName, topCities, findCity, makeTown, add, repaint, rules: RULES, state, ready, save, on, home0, country: country0, T, still, el, canvas, cue, speaking,
     left: () => (on() ? left(state()) : null), plain: PLAIN, block, blockHere, lots, hold, begin, finish, lookOf, data: cityData, stands, plots: () => curGeo(state()), sig: (id) => { try { return parts[id] && parts[id].sig ? String(parts[id].sig()) : ''; } catch (e) { return ''; } }, looks: () => each('sig').join('|'), missing, dayOn, clock, hour: hourNow,
     homeAsk, homeNow, homeName, homes, homeWrite: (h) => write(HKEY, h), homeGo, homeAgain, homeForget, homeData };
   setTimeout(() => { if (!wire()) root.addEventListener('load', wire, { once: true }); }, 0);

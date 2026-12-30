@@ -1593,11 +1593,12 @@
     const discs = Object.keys(btns).filter((n) => n !== 'more' && isOn(n) && !btns[n].classList.contains('me-off') && !btns[n].hidden && !btns[n].disabled);
     return [...(calm() && M.first.cur && M.first.cur() ? ['next'] : []), ...discs.sort((a, b) => (ORDER[a] || 9) - (ORDER[b] || 9)), ...Object.keys(BOXES).filter(boxOf)];
   }
+  const hasFront = () => !!(M.B && M.B.frontCan && M.B.frontCan());   // the switch of the streets is a row too
   function foldAll() {
-    const all = moreRows(), bell = btns.bell && btns.bell.querySelector('.wo-n'), news = !!bell && (Number.parseInt(bell.textContent, 10) || 0) > 0;
+    const all = moreRows(), some = all.length > 0 || hasFront(), bell = btns.bell && btns.bell.querySelector('.wo-n'), news = !!bell && (Number.parseInt(bell.textContent, 10) || 0) > 0;
     inMore = all;
-    for (const n of Object.keys(btns)) btns[n].classList.toggle('v151-in', n === 'more' ? !all.length : !(n === 'bell' && news && all.includes('bell')));
-    if (all.length && !btns.more) L.btn({ ...MORE, own: 1 });
+    for (const n of Object.keys(btns)) btns[n].classList.toggle('v151-in', n === 'more' ? !some : !(n === 'bell' && news && all.includes('bell')));
+    if (some && !btns.more) L.btn({ ...MORE, own: 1 });
     const got = all.some((n) => COLLECT.has(n) && btns[n].classList.contains('mu-has')) || (all.includes('rent') && full());
     plainNum('bell', news ? Number.parseInt(bell.textContent, 10) : 0);
     if (btns.more) { btns.more.classList.toggle('mu-has', got); btns.more.classList.toggle('mu-dot', got); btns.more.classList.remove('v151-num'); }
@@ -1633,7 +1634,7 @@
   const BOXES = { rules: ['#rules', 'Reglas de hoy', 'Today\'s rules', 'Regras de hoje'], event: ['.mo-ev', 'Evento', 'Event', 'Evento'] };
   function allSheet() {
     const esc = M.esc, rows = moreRows(), step = rows.includes('next') ? M.first.cur() : null, names = rows.filter((n) => !BOXES[n] && n !== 'next'), boxes = rows.filter((n) => BOXES[n]);
-    if (!rows.length) { foldAll(); return; }   // what there was has gone since the disc was drawn
+    if (!rows.length && !hasFront()) { foldAll(); return; }   // what there was has gone since the disc was drawn
     M.first.count('more');
     const row = (n, pic, word, num, got) => '<button type="button" class="v151-tile ft-tile" data-rail="' + n + '"><img src="' + pic + '" alt="" draggable="false"><span>' + esc(word) + (num ? '<em>' + esc(num) + '</em>' : '') + '<small>' + (LINE[n] ? T(...LINE[n]) : '') + '</small></span>' + (got ? '<i class="ft-dot"></i>' : '') + '</button>';
     const mine = names.map((n) => {
@@ -1647,7 +1648,8 @@
     }
     const d = M.sheet('<h2>' + T('Más', 'More', 'Mais') + '</h2><div class="v151-tiles ft-tiles">' + [...mine, ...rest].join('') + '</div>', [], { cls: 'v151-moresheet' });
     if (!d) return;
-    for (const b of d.querySelectorAll('.ft-tile')) {
+    frontRow(d);
+    for (const b of d.querySelectorAll('.ft-tile[data-rail]')) {
       b.addEventListener('click', (ev) => {
         ev.stopPropagation();
         if (M.sfx) M.sfx('tap');
@@ -1659,6 +1661,8 @@
       });
     }
   }
+  // 1.12.0 I17: the switch «Ver la calle y el pueblo» stands first in «Más», the same as in Ajustes (game/front-row.js makes it)
+  const frontRow = (d) => { if (M.B && M.B.frontRow) M.B.frontRow(d); };
   function moreSheet() {
     if (calm()) { allSheet(); return; }
     const esc = M.esc, names = [...inMore].sort((a, b) => (ORDER[a] || 9) - (ORDER[b] || 9));
@@ -1668,7 +1672,8 @@
     };
     const d = M.sheet('<div class="v151-tiles">' + names.map(tile).join('') + '</div>', [], { cls: 'v151-moresheet' });
     if (!d) return;
-    for (const b of d.querySelectorAll('.v151-tile')) {
+    frontRow(d);
+    for (const b of d.querySelectorAll('.v151-tile[data-rail]')) {
       b.addEventListener('click', (ev) => {
         ev.stopPropagation();
         if (M.sfx) M.sfx('tap');

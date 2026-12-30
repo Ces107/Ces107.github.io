@@ -200,6 +200,7 @@
     g.globalCompositeOperation = 'source-over';
     own.width = own.height = 1;
   }
+  function slope(v, x, amp, ph) { const q = (x - v.w / 2) / v.w; return q * q * amp * 3.4 + Math.sin(q * 9 + ph) * amp * 0.16; }   // how far under its top the hill is at x
   function stand(g, name, x, y, h, flip) {   // a prop on its feet
     const p = props(), i = PROP.indexOf(name);
     if (!p.ok || i < 0) { return; }
@@ -325,11 +326,11 @@
     function hill(g, v, a, b, y0, amp, ph) {
       const cs = HILL[s.city[4]];
       g.beginPath(); g.moveTo(-10, v.h);
-      for (let x = -10; x <= v.w + 10; x += 12) { const q = (x - v.w / 2) / v.w; g.lineTo(x, y0 + q * q * amp * 3.4 + Math.sin(q * 9 + ph) * amp * 0.16); }
+      for (let x = -10; x <= v.w + 10; x += 12) { g.lineTo(x, y0 + slope(v, x, amp, ph)); }
       g.lineTo(v.w + 10, v.h); g.closePath(); g.fillStyle = fall(g, 0, y0, 0, y0 + 260, [a || cs[0], b || cs[1]]); g.fill();
     }
     function mark(g, v, p) {   // what stands on top of the hill
-      const e = s.city[6], big = 124 * p.s, y = p.y, x = v.w * (0.5 + (k % 2 ? 0.17 : -0.17));
+      const e = s.city[6], big = 124 * p.s, x = v.w * (0.5 + (k % 2 ? 0.17 : -0.17)), y = p.y + slope(v, x, 34, k) + 24 * p.s;   // they are drawn from a corner: the front corner of the base goes down the slope, so that the others touch the grass
       if (e[0] === '@') { const im = picture(EMBLEM + e.slice(1) + '.webp'); if (im.ok) { g.drawImage(im.im, x - big / 2, y - big * 0.94, big, big); } } else { stand(g, e, x, y, big * 0.86); }
     }
     function behind(g, v) {

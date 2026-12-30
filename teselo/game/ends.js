@@ -4,7 +4,8 @@
  *   after(a, fn, k, ms)     fn once: when animation `a` finishes, is cancelled, or 400 ms after its own length (or after `ms`), whichever is first.
  *                           -> stop(): fn will not be called any more (for a cancel() of one's own)
  *   anim(a, ms, k)          the same as a promise
- *   wait(p, ms, instead, k) the promise, or `instead` (a value, or a function that gives it) when the time is over. A rejection goes through
+ *   wait(p, ms, instead, k) the promise, or `instead` (a value, or a function that gives it) when the time is over. A rejection goes through.
+ *                           From 3 s up (files, pictures, the store) the time in which the page was stuck does not count (paced)
  *   clock(ms, fn, k)        fn after ms WITH THE PAGE ON THE SCREEN (time in the background does not count) -> stop()
  *   lock(ms, k)             a `busy` that frees itself: { take() -> false when it is taken, free(), on }
  *   share(p, k)             Android's share sheet: p, or one second after the page is back in front, or 60 s if it was never covered (then: false).
@@ -62,6 +63,17 @@
     return stop;
   }
 
+  // a long one, half a second at a time: when the page was stuck (a slow phone's start, for ten seconds) that time counts as one step, and
+  // what had arrived meanwhile is heard before the clock says it never came
+  function paced(ms, fn, k) {
+    let left = ms, stop = null;
+    const end = () => { say(k); fn(); };
+    const next = () => { left -= 500; (left > 0 ? step : end)(); };
+    const step = () => { stop = clock(Math.min(500, left), next); };
+    step();
+    return () => stop();
+  }
+
   // ---- animations
   function length(a, ms) {
     if (ms > 0) return ms;
@@ -85,7 +97,7 @@
   const given = (instead) => (typeof instead === 'function' ? instead() : instead);
   function wait(p, ms, instead, k) {
     return new Promise((ok, no) => {
-      const stop = clock(ms, () => { try { ok(given(instead)); } catch (e) { no(e); } }, k || 'wait');
+      const stop = (ms >= 3000 ? paced : clock)(ms, () => { try { ok(given(instead)); } catch (e) { no(e); } }, k || 'wait');
       Promise.resolve(p).then((v) => { stop(); ok(v); }, (e) => { stop(); no(e); });
     });
   }

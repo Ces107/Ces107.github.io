@@ -1,6 +1,6 @@
 // Teselo 1.9.0: the real fiestas of Spain and Latin America, for the city (mundo/calendar.js) and for the player's street
 // (game/street-fiesta.js). No page in here: the table, the dates, and what a street does on each fiesta.
-//   window.TzFiestas = { TABLE, STREET, FROM, CITY_CC, TZ, DAY, easter, startOf, scope, iso, msOf, localDay, list, onDay, street, look, add, open }
+//   window.TzFiestas = { TABLE, STREET, FROM, CITY_CC, TZ, DAY, easter, startOf, scope, iso, msOf, localDay, came, list, onDay, street, look, add, open }
 //     list(cc, city, from, to) / onDay(cc, city, day)   the city's (the server has the same rows: gamekit-api app/city_cal.py)
 //     street(cc, city, day)    the fiesta of a street that day, or null: TABLE and STREET. Everything here works on days 'YYYY-MM-DD'
 //     season(day, cc)          C23, the season of lights: 'xmas' from 1 December to 6 January, else ''. Not a fiesta: only how a street looks
@@ -262,6 +262,12 @@
     return out;
   }
   // a level won on the Kings' day opens the next parcel -> what is in it, or null (none left, or it is still the eve)
+  // the three Kings have been: from six in the morning of the 6th, on the street and on this phone. Before that a child has no present yet
+  const DAWN = 6 * 36e5;
+  function came(ev, cc, t) {
+    const d = new Date(t - DAWN);
+    return localDay(cc, t - DAWN) >= ev.end && d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) >= ev.end;
+  }
   function open(fi, ev, day, cc) {
     follow(fi, ev);
     if (ev.id !== 'reyes' || day !== ev.end || fi.op >= PARCELS.length) return null;
@@ -272,7 +278,7 @@
     return got;
   }
 
-  const F = { whole, ALL: ALL.split(' '), TABLE, STREET, FROM, CITY_CC, TZ, DAY, FLAG, PARCELS, LINES, pad, easter, startOf, scope, iso, msOf, localDay, list, onDay, street, season, seasonEnd, BULBS, look, yearOf, fresh, follow, add, open, unseen };
+  const F = { whole, ALL: ALL.split(' '), TABLE, STREET, FROM, CITY_CC, TZ, DAY, FLAG, PARCELS, LINES, pad, easter, startOf, scope, iso, msOf, localDay, came, list, onDay, street, season, seasonEnd, BULBS, look, yearOf, fresh, follow, add, open, unseen };
   if (typeof module !== 'undefined' && module.exports) module.exports = F;
   else root.TzFiestas = F;
 })(typeof window !== 'undefined' ? window : globalThis);
