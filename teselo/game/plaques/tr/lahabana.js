@@ -1,0 +1,1 @@
+(window.TzPlaquesOwn=window.TzPlaquesOwn||{}).lahabana={"Avenida de los Presidentes":["Burası G sokağıdır; adı, bahçeleri boyunca dikilen Latin Amerikalı başkan heykellerinden gelir.","başkan heykelleri"],"Línea":["Línea tramvay hattı demektir: 1870'te El Vedado, atlı tramvay raylarının yanında yirmi kadar evdi.","tramvay hattı"]};

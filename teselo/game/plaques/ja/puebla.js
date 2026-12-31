@@ -1,0 +1,1 @@
+(window.TzPlaquesOwn=window.TzPlaquesOwn||{}).puebla={"Avenida Don Juan de Palafox y Mendoza":["プエブラ司教で副王のフアン・デ・パラフォックスは、今パラフォクシアナと呼ばれる図書館を学院に贈りました。","プエブラの司教"],"Boulevard Héroes del 5 de Mayo":["1862年5月5日、兵力で劣るメキシコ軍がプエブラの郊外でフランス軍を破りました。","1862年のプエブラの戦い"],"Calle 16 de Septiembre":["1810年9月16日、ミゲル・イダルゴ神父が反乱を呼びかけ、メキシコの独立の戦いが始まりました。","1810年の独立の呼びかけ"]};

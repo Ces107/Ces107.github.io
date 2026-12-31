@@ -3376,10 +3376,11 @@
   function twoLines(g, s, size, mw) {
     g.font = font(size);
     if (g.measureText(s).width <= mw) { return [s]; }
-    const ws = s.split(' ');
+    const L = M.OL, ws = (L ? L.cut(s) : s).split(' ');   // this page has no dictionary of its own
     let a = '';
     while (ws.length && g.measureText(a + ws[0]).width <= mw) { a += ws.shift() + ' '; }
-    return [a.trim(), ws.join(' ')];
+    const two = [a.trim(), ws.join(' ')];
+    return L ? two.map((x) => L.whole(x)) : two;
   }
   function finger(g, x, y) { g.drawImage(kept('point', 60, 60, paintPoint), x - 14, y - 2, 60, 60); }
   // FTUE: a hand shows the drag from the tray to a good spot until the first piece lands (HINT_N times: it does not run for ever)

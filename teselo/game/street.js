@@ -693,7 +693,8 @@
   const B = () => root.TzCity || null;
   const plat = () => (root.Teselo && root.Teselo.P) || null;
   const lang = () => (B() && B().lang) || 'es';
-  const T = (es, en, pt) => { const l = lang(); if (l === 'pt') return pt; return l === 'es' ? es : en; };
+  const tr = (en, es) => (root.GamekitLang && root.GamekitLang.tr ? root.GamekitLang.tr(en, es) : en);   // 1.13.0: the languages read over English
+  const T = (es, en, pt) => { const l = lang(); if (l === 'pt') return pt; return l === 'es' ? es : tr(en, es); };
   const still = () => !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const told = {};
   const oops = (where, e) => { if (!told[where] && B() && B().error && !/no free block/.test(e && e.message)) { told[where] = 1; B().error('street ' + where, e); } };   // once a session each

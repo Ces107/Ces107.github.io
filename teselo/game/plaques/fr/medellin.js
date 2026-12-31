@@ -1,0 +1,1 @@
+(window.TzPlaquesOwn=window.TzPlaquesOwn||{}).medellin={"Avenida Nutibara":["Nutibara, chef du peuple catío, gouvernait l’ouest d’Antioquia et voyageait dans une litière incrustée d’or.","un chef indigène"]};

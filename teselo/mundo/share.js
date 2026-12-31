@@ -331,7 +331,7 @@
     if (!M.C || !stats().n) { M.toast(T('Gana una manzana primero', 'Win a block first', 'Ganhe um quarteirão primeiro'), 2000); return; }
     let p = null;
     const name = 'teselo-' + sv.city + '.png';
-    const d = M.sheet('<div class="sh"><h2>' + M.esc(T('Tu ' + cityName(), 'Your ' + cityName(), 'Sua ' + cityName())) + '</h2><div class="sh-prev"></div></div>', [
+    const d = M.sheet('<div class="sh"><h2>' + M.esc(T('Tu ciudad: ' + cityName(), 'Your city: ' + cityName(), 'Sua cidade: ' + cityName())) + '</h2><div class="sh-prev"></div></div>', [
       [T('Compartir', 'Share', 'Compartilhar'), 'g', () => { if (p) send(p.cv, 'image/png', name, posterText(p.st), 'poster'); }],
       [T('Ahora no', 'Not now', 'Agora não'), 'w'],
     ], { cls: 'sh-sheet' });

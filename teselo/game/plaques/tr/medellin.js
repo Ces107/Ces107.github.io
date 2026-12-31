@@ -1,0 +1,1 @@
+(window.TzPlaquesOwn=window.TzPlaquesOwn||{}).medellin={"Avenida Nutibara":["Catío halkının reisi Nutibara, Antioquia'nın batısını yönetti ve altın kakmalı bir tahtırevanla gezdi.","yerli bir reis"]};

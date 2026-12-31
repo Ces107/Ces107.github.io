@@ -1,0 +1,1 @@
+(window.TzPlaquesOwn=window.TzPlaquesOwn||{}).medellin={"Avenida Nutibara":["Nutibara, Häuptling der Catío, herrschte über den Westen Antioquias und reiste in einer Sänfte mit Goldeinlagen.","ein indigener Häuptling"]};

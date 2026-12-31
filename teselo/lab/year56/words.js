@@ -6,7 +6,7 @@ window.Year56Words = function (I) {
     first: ['Coloca cada trozo de la foto actual sobre la foto de 1956', 'Put each piece of today\'s photo on the photo from 1956', 'Coloque cada pedaço da foto atual sobre a foto de 1956'],
     places: ['Ver dónde van estos trozos', 'See where these pieces go', 'Ver onde vão estes pedaços'],
     marked: ['Arrastra un trozo y verás su sitio con un borde amarillo', 'Drag a piece and its place shows a yellow border', 'Arraste um pedaço e o lugar dele terá uma borda amarela'],
-    step: ['Lugar {n} de {m}', 'Place {n} of {m}', 'Lugar {n} de {m}'], clean: ['Sin ningún fallo', 'Without a mistake', 'Sem nenhum erro'], slips: ['{n} fallos', '{n} mistakes', '{n} erros'], slip: ['1 fallo', '1 mistake', '1 erro'],
+    step: ['Lugar {n} de {m}', 'Town {n} of {m}', 'Lugar {n} de {m}'], clean: ['Sin ningún fallo', 'Without a mistake', 'Sem nenhum erro'], slips: ['{n} fallos', '{n} mistakes', '{n} erros'], slip: ['1 fallo', '1 mistake', '1 erro'],
     now: ['Hoy', 'Today', 'Hoje'], next: ['Siguiente', 'Next', 'Próximo'],
     find: ['Buscar un pueblo o una ciudad', 'Search for a town or city', 'Procurar uma cidade'], none: ['No hay fotos de 1956 de ningún lugar con ese nombre', 'There are no photos from 1956 of any place with that name', 'Não há fotos de 1956 de nenhum lugar com esse nome'],
     move: ['Mueve el mapa hasta tu calle', 'Move the map to the street you want', 'Mova o mapa até a rua que quiser'], old: ['Ver esta zona en 1956', 'See this area in 1956', 'Ver esta área em 1956'],

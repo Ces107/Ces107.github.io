@@ -1,0 +1,1 @@
+(window.TzPlaquesOwn=window.TzPlaquesOwn||{}).bogota={"Avenida Jiménez":["Gonzalo Jiménez de Quesada fondò Bogotá; questo viale, costruito sopra un fiume, ha il suo nome dal 1917.","il fondatore di Bogotá"]};

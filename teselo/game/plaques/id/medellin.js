@@ -1,0 +1,1 @@
+(window.TzPlaquesOwn=window.TzPlaquesOwn||{}).medellin={"Avenida Nutibara":["Nutibara, kepala suku Catío, memerintah Antioquia barat dan bepergian dengan tandu bertatah emas.","seorang kepala suku pribumi"]};

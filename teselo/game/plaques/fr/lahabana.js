@@ -1,0 +1,1 @@
+(window.TzPlaquesOwn=window.TzPlaquesOwn||{}).lahabana={"Avenida de los Presidentes":["C’est la rue G ; son nom vient des statues de présidents latino-américains placées le long de ses jardins.","des statues de présidents"],"Línea":["Línea, c’est la ligne du tram : en 1870, El Vedado avait une vingtaine de maisons près des rails d’un tram à chevaux.","la ligne du tramway"]};

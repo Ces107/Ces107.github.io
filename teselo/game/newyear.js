@@ -6,6 +6,7 @@
  *     line(t, lang, name, mine) -> the words for now(t), or ''. name(id) -> how that city is called }
  * The hours are the ones of 31 December (fiestas.js TZ: southern summer time where there is any), so no time zone data is needed. test/newyear-190.test.js */
 (function (root) {
+  const over = (en, es) => (root.GamekitLang && root.GamekitLang.tr ? root.GamekitLang.tr(en, es) : en);   // 1.13.0: the languages read over English
   'use strict';
   const node = typeof module !== 'undefined' && module.exports, F = node ? require('./fiestas.js') : root.TzFiestas;
   if (!F) return;
@@ -22,7 +23,7 @@
     return { y, n: got.length, of: l.length, in: got.map((q) => q[0]), next: k ? { c: [mine, ...KNOWN].find((c) => same.includes(c)) || k[0], min: Math.ceil((k[1] - t) / 6e4) } : null };
   }
   function line(t, lang, name, mine) {
-    const q = now(t, mine), T = (a, b, c) => { if (lang === 'pt') return c; return lang === 'es' ? a : b; };
+    const q = now(t, mine), T = (a, b, c) => { if (lang === 'pt') return c; return lang === 'es' ? a : over(b, a); };
     if (!q) return '';
     if (q.next && q.next.min < SOON) { const m = q.next.min, c = name(q.next.c); return m === 1 ? T('En 1 minuto, ', 'In 1 minute, ', 'Em 1 minuto, ') + c : T('En ', 'In ', 'Em ') + m + T(' minutos, ', ' minutes, ', ' minutos, ') + c; }
     if (!q.n) return '';

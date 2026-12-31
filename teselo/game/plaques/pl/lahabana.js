@@ -1,0 +1,1 @@
+(window.TzPlaquesOwn=window.TzPlaquesOwn||{}).lahabana={"Avenida de los Presidentes":["To ulica G; nazwa wzięła się od pomników prezydentów Ameryki Łacińskiej ustawionych wzdłuż jej ogrodów.","pomniki prezydentów"],"Línea":["Línea to linia tramwajowa: w 1870 roku El Vedado liczyło około dwudziestu domów przy torach tramwaju konnego.","linia tramwajowa"]};

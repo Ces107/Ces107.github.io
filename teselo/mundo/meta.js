@@ -581,7 +581,7 @@
     let m = st.ms[id] || 0;
     while (m < cfg.albumAt.length && a.have >= Math.ceil(a.total * cfg.albumAt[m])) {
       grant(cfg.albumPay[m], 'album');
-      if (!quiet) toast(T('Álbum al ', 'Album at ', 'Álbum em ') + Math.round(cfg.albumAt[m] * 100) + T(' %: +', '%: +', ' %: +') + coinsW(cfg.albumPay[m]), 'city/album');
+      if (!quiet) toast(T('Álbum al ' + Math.round(cfg.albumAt[m] * 100) + ' %: +', 'Album at ' + Math.round(cfg.albumAt[m] * 100) + '%: +', 'Álbum em ' + Math.round(cfg.albumAt[m] * 100) + ' %: +') + coinsW(cfg.albumPay[m]), 'city/album');
       m++;
     }
     st.ms[id] = m;
@@ -800,10 +800,11 @@
   }
   // the welcome: once a visit, one sheet with the day's chest and (after 30 min away) the rent waiting, x2 with an ad
   let chestAsked = false, away = 0, greeted = false;
+  const fromBlocks = (n) => (n === 1 ? T('De 1 manzana', 'From 1 block', 'De 1 quarteirão') : T('De ' + n + ' manzanas', 'From ' + n + ' blocks', 'De ' + n + ' quarteirões'));
   const blocksN = (n) => n + (n === 1 ? T(' manzana', ' block', ' quarteirão') : T(' manzanas', ' blocks', ' quarteirões'));
   const hero = (pic, n) => '<div class="sk-hero">' + pic + '<p class="me-big">+' + fmt(n) + ' ' + COIN + '</p></div>';
   function welcomeHtml(due, n, rent) {
-    if (!due) return '<div class="me"><h2>' + T('Alquiler', 'Rent', 'Aluguel') + '<small>' + T('De ', 'From ', 'De ') + blocksN(onN) + '</small></h2>' + hero(ART('rent'), rent) + '</div>';
+    if (!due) return '<div class="me"><h2>' + T('Alquiler', 'Rent', 'Aluguel') + '<small>' + fromBlocks(onN) + '</small></h2>' + hero(ART('rent'), rent) + '</div>';
     const g = giftOf(n);
     return '<div class="me"><h2>' + T('Cofre del día ', 'Chest of day ', 'Baú do dia ') + n + '</h2>' + hero(ART('chest'), chestPay(n)) +
       (rent ? '<p class="sk-and">+' + fmt(rent) + ' ' + COIN + ' ' + T('de alquiler de ', 'rent from ', 'de aluguel de ') + blocksN(onN) + '</p>' : '') +
@@ -1015,7 +1016,7 @@
     let say = T('Caben ' + max + ' monedas', 'It holds ' + max + ' coins', 'Cabem ' + max + ' moedas');
     if (pc >= 99) say = T('Está lleno: no entra más hasta que recojas', 'It is full: no more comes in until you collect', 'Está cheio: não entra mais até você recolher');
     else if (pc >= 80) say = T('Casi lleno: caben ' + max + ' monedas', 'Almost full: it holds ' + max + ' coins', 'Quase cheio: cabem ' + max + ' moedas');
-    sheet('<div class="me"><h2>' + T('Alquiler', 'Rent', 'Aluguel') + '<small>' + T('De ', 'From ', 'De ') + blocksN(on.length) + '</small></h2>' + hero(ART('rent'), n) +
+    sheet('<div class="me"><h2>' + T('Alquiler', 'Rent', 'Aluguel') + '<small>' + fromBlocks(on.length) + '</small></h2>' + hero(ART('rent'), n) +
       '<div class="me-bar v151-barn' + (pc >= 80 ? ' sk-warn' : '') + '"><u style="width:' + pc + '%"></u><em>' + fmt(n) + ' / ' + max + '</em></div><p class="me-sub">' + say + '</p></div>',
     [['<span>' + T('El doble', 'Double', 'O dobro') + play() + '</span><span>+' + fmt(n * 2) + ' ' + COIN + '</span>', 'g', () => B.rewarded((ok) => collect(null, ok ? 2 : 1, el), 'city_rent')],
       ['<span>' + T('Recoger', 'Collect', 'Recolher') + '</span><span>+' + fmt(n) + ' ' + COIN + '</span>', '', () => collect(null, 1, el)]]);

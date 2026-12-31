@@ -327,7 +327,9 @@
     clearTimeout(timer); undone = false; busy = false; grab = null; $('end').hidden = true;
     resend();   // the last best, if the server never got it (yesterday's still counts)
     day = { ...d, key, id: JSON.stringify(d.g) }; G = d.g; seed = G.seed; s = E.start(G, seed);
-    $('date').textContent = new Date(key + 'T12:00:00').toLocaleDateString(T.lang, { day: 'numeric', month: 'long' });
+    let own = '';
+    try { own = root.parent.GamekitLang.own(); } catch (e) { own = ''; }   // opened alone
+    $('date').textContent = new Date(key + 'T12:00:00').toLocaleDateString(own || T.lang, { day: 'numeric', month: 'long' });
     rules(); tray(); fetchDays(key);
     const m = mine();
     if (m.seen) { play(m.moves); } else { watch(); }

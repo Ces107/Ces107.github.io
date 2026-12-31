@@ -1,0 +1,1 @@
+(window.TzPlaquesOwn=window.TzPlaquesOwn||{}).lahabana={"Avenida de los Presidentes":["Ini jalan G; namanya dari patung-patung presiden Amerika Latin yang didirikan di sepanjang tamannya.","patung-patung presiden"],"Línea":["Línea berarti jalur trem: pada 1870 El Vedado hanya sekitar dua puluh rumah di samping rel trem kuda.","jalur trem"]};

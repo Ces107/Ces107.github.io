@@ -1,0 +1,1 @@
+(window.TzPlaquesOwn=window.TzPlaquesOwn||{}).lahabana={"Avenida de los Presidentes":["이곳은 G 거리로, 정원을 따라 세운 라틴 아메리카 대통령들의 동상에서 이름이 왔다.","대통령들의 동상"],"Línea":["리네아는 전차 노선이라는 뜻으로, 1870년 엘 베다도는 말이 끄는 전차 선로 옆의 집 스무 채 남짓이었다.","전차 노선"]};

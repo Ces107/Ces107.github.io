@@ -1,0 +1,1 @@
+(window.TzPlaquesOwn=window.TzPlaquesOwn||{}).lahabana={"Avenida de los Presidentes":["ここはG通りで、名は庭園に沿って立てられたラテンアメリカの大統領の像から来ています。","大統領たちの像"],"Línea":["リネアは路面電車の路線のことです。1870年、エル・ベダードは馬車鉄道の線路わきの20軒ほどの家でした。","路面電車の路線"]};

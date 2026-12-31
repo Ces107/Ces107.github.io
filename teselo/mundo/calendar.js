@@ -80,7 +80,7 @@
     pt: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'] };
   function dayText(s) {
     const m = +s.slice(5, 7) - 1, d = +s.slice(8, 10);
-    return M.EN ? MON.en[m] + ' ' + d : d + ' ' + T(MON.es[m], '', MON.pt[m]);
+    return M.EN ? T('', MON.en[m] + ' ' + d) : d + ' ' + T(MON.es[m], '', MON.pt[m]);
   }
   // «Fallas hasta el 19 mar» (a one-day fiesta: «Hoy: San Juan»). Its rule is already among the rules at the foot of the map
   function line(ev) {
@@ -122,7 +122,7 @@
     if (!nx) return '';
     const cc = cityCc(), n = Math.round((msOf(nx.start) - msOf(localDay(cc, Date.now()))) / DAY);
     if (n < 1 || n > 7) return '';
-    const when = n === 1 ? T('mañana', 'tomorrow', 'amanhã') : T('en', 'in', 'em') + ' ' + n + ' ' + T('días', 'days', 'dias');
+    const when = n === 1 ? T('mañana', 'tomorrow', 'amanhã') : T('en ' + n + ' días', 'in ' + n + ' days', 'em ' + n + ' dias');
     return nx.name + ' ' + when;
   }
   let shown = '';
@@ -150,7 +150,7 @@
     for (const k of Object.keys(S.seen)) if (S.seen[k] < iso(msOf(day) - 30 * DAY)) delete S.seen[k];
     M.saveSoon();
     const where = M.cities && M.cities.name ? M.cities.name(sv.city) : '';
-    const words = T('Hoy:', 'Today:', 'Hoje:') + ' ' + ev.name + (where ? ' ' + T('en', 'in', 'em') + ' ' + where : '');
+    const words = where ? T('Hoy: ' + ev.name + ' en ' + where, 'Today: ' + ev.name + ' in ' + where, 'Hoje: ' + ev.name + ' em ' + where) : T('Hoy:', 'Today:', 'Hoje:') + ' ' + ev.name;
     if (M.panel) M.panel.say(words, 'city/calendar', 3200); else M.toast(words, 3200);
     if (M.B && M.B.track) M.B.track('cal', { k: ev.id, city: sv.city || '' });
   }

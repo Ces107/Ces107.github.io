@@ -1,0 +1,1 @@
+(window.TzPlaquesOwn=window.TzPlaquesOwn||{}).puebla={"Avenida Don Juan de Palafox y Mendoza":["푸에블라의 주교이자 부왕 후안 데 팔라폭스는 지금 팔라폭시아나라 불리는 도서관을 한 학교에 주었다.","푸에블라의 주교"],"Boulevard Héroes del 5 de Mayo":["1862년 5월 5일 더 약했던 멕시코군이 푸에블라시 외곽에서 프랑스군을 이겼다.","1862년 푸에블라 전투"],"Calle 16 de Septiembre":["1810년 9월 16일 미겔 이달고 신부가 봉기를 외쳤고, 멕시코의 독립 투쟁이 시작되었다.","1810년 독립의 외침"]};

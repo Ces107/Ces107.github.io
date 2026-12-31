@@ -96,8 +96,10 @@
     band: ['Un gigante hecho con edificios reales de {c}', 'A giant made of real buildings from {c}', 'Um gigante feito com prédios reais de {c}'],
     credit: ['Edificios: © colaboradores de OpenStreetMap', 'Buildings: © OpenStreetMap contributors', 'Prédios: © colaboradores do OpenStreetMap'],
   };
+  // 1.13.0: the game's language when it is one of those read over English; the texts themselves are changed in the page (index.html)
+  const own = () => { try { return root.parent.GamekitLang.own(); } catch (e) { return ''; } };
   root.GiantWords = function (lang) {
-    const l = String(lang || 'es').slice(0, 2), i = Math.max(0, ['es', 'en', 'pt'].indexOf(l)), loc = ['es-ES', 'en-GB', 'pt-BR'][i];
+    const l = String(lang || 'es').slice(0, 2), i = Math.max(0, ['es', 'en', 'pt'].indexOf(l)), loc = (i === 1 && own()) || ['es-ES', 'en-GB', 'pt-BR'][i];
     const t = (k, o) => W[o && o.n === 1 && W[k + '1'] ? k + '1' : k][i].replace(/\{(\w)\}/g, (_, c) => (o && o[c] !== undefined ? o[c] : ''));
     const date = (ms) => new Date(ms).toLocaleDateString(loc, { day: 'numeric', month: 'long' });
     const when = (ms) => {

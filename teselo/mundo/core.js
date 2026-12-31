@@ -143,9 +143,12 @@
     requestAnimationFrame(look);
   }
 
+  // 1.13.0: the languages read over English (the game's gamekit/src/meta/lang.js)
+  const OL = (() => { try { return EN && window.parent !== window && window.parent.GamekitLang && window.parent.GamekitLang.own() ? window.parent.GamekitLang : null; } catch (e) { return null; } })();
+  const eng = (en, es) => (OL ? OL.tr(en, es) : en);
   const T = (es, en, pt) => {
     if (PT) return pt === undefined || pt === null ? ptOf(es) : pt;
-    return EN ? en : es;
+    return EN ? eng(en, es) : es;
   };
 
   // ---------------- crash-proof: an error anywhere in the frame goes to the game's bug log with its file and line ----------------
@@ -1169,7 +1172,8 @@
   // the button at the top: out of the city from the map, back to the map from anywhere else
   function exitName(vis) {
     const x = $('x'), map = vis === 'map';
-    x.textContent = map ? T('Inicio', 'Home', 'Início') : '←';
+    const home = OL ? OL.tr('Home', 'city') : T('Inicio', 'Home', 'Início');   // 1.13.0: a word as short as its button
+    x.textContent = map ? home : '←';
     x.setAttribute('aria-label', map ? T('Volver a Inicio', 'Back to Home', 'Voltar ao Início') : T('Volver al mapa', 'Back to the map', 'Voltar ao mapa'));
   }
   function go(name) {
@@ -1787,7 +1791,7 @@
   const TIER = tierNow();
   const M = window.M = {
     tier: TIER, old: oldMap(TIER), body: bodyNow(), ground: groundOn(),
-    T, EN, PT, lang: LANG, B, sv, save, saveSoon, on, emit, report, esc, today, night, cc: 'ES',
+    T, EN, PT, lang: LANG, OL, B, sv, save, saveSoon, on, emit, report, esc, today, night, cc: 'ES',
     coins, eurHtml, spend, grant, me, call, after, sfx,
     C: null, play: [], order: [], ctr: [0, 0], cur: null, W: 0, H: 0, bg: '#1c2627', COL,
     cam, P, Pin, inv, fly, whenMap, whenSeen, painted, home, boardCam, mid, sleep, kick: askKick, kickLive: kick, styleOf: (k) => styles[k.i], still: false, shade, ease, g, cv,
