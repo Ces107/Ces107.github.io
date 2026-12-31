@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Light Your Town</title><meta name="description" content="Find your town, anywhere in the world, and turn on the light of your house."><meta property="og:title" content="Light Your Town"><meta property="og:description" content="Find your town, anywhere in the world, and turn on the light of your house."><meta property="og:type" content="website"><meta property="og:url" content="https://cesio.es/light/"><meta property="og:image" content="https://cesio.es/light/preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A town at night, drawn house by house, with some lights on"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#060708"><link rel="preconnect" href="https://overturemaps-extras-us-west-2.s3.amazonaws.com" crossorigin><link rel="icon" href="icon.svg"><script>/* a link with a town: what it needs is asked before the page has read its own programs */(function(){var q=location.search,m=/[?&]p=[a-z]{2}-(\d+)/.exec(q),b='https://cesio.es/world-places/',R='2026-12-16.0',E=window.EARLY={};if(!window.fetch)return;function g(k,u,o){E[k]=fetch(u,o);E[k].catch(function(){})}g('release.json',b+'release.json');if(/[?&](p|at)=/.test(q)){document.documentElement.className='go';var u='https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/'+R+'/buildings.pmtiles';g(u,u,{headers:{Range:'bytes=0-16383'}})}if(m){var f='i/'+Math.floor(m[1]/3000)+'.gz';g(f,b+f)}})()</script>
+<style>
+@font-face{font-family:Overpass;src:url(overpass.woff2) format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#060708;color:#f3f4ef;font:400 17px/1.35 Overpass,"Helvetica Neue",Arial,sans-serif;overflow:hidden;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}[hidden]{display:none!important}:focus-visible{outline:3px solid #ffc67d;outline-offset:2px}
+#home{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(18px + env(safe-area-inset-top)) 18px 12px;max-width:560px;margin:auto;pointer-events:none}#home>*{pointer-events:auto}
+h1{font-size:40px;line-height:1.02;font-weight:800;margin:26px 0 10px;letter-spacing:-.01em}#what{margin:0 0 18px;color:#b4bcc5;max-width:31em}
+#q{width:100%;height:58px;padding:0 18px;border:2px solid #f3f4ef;border-radius:6px;background:#0c0f12;font-size:21px}#q::placeholder{color:#8b96a1}
+#list{list-style:none;margin:8px 0 0;padding:0;overflow:auto;overscroll-behavior:contain;flex:0 1 auto}#list button{display:block;width:100%;min-height:58px;text-align:start;background:#0c0f12;border:0;border-bottom:1px solid #232a31;padding:9px 16px}#list b{display:block;font-size:19px}#list span{color:#aab3bc;font-size:15px}
+#note{margin:10px 0 0;color:#ffd9a3;background:#060708}#foot{margin-top:auto;padding-top:14px;font-size:12px;color:#8b96a1;display:flex;gap:12px;align-items:end;justify-content:space-between}a{color:inherit}select{background:#0c0f12;border:1px solid #39424b;border-radius:6px;height:44px;padding:0 8px;font-size:15px}
+#bar{position:fixed;left:0;right:0;top:0;padding:calc(12px + env(safe-area-inset-top)) 14px 26px;background:linear-gradient(#060708 45%,#06070800);pointer-events:none;display:flex;gap:12px;align-items:start;justify-content:space-between}#bar h2{margin:0;font-size:27px;line-height:1.08;font-weight:800;overflow-wrap:anywhere}#bar p{margin:2px 0 0;color:#b4bcc5;font-size:15px}#back{pointer-events:auto;flex:none;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid #58626c;background:#0c0f12;font-size:15px}
+#say{position:fixed;left:0;right:0;bottom:0;padding:34px 16px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(#06070800,#060708 38%);text-align:center;pointer-events:none}#say p{margin:0 0 10px;font-size:20px;font-weight:700}#say #few{font-size:15px;font-weight:400;color:#ffd9a3}#say button{pointer-events:auto;min-height:52px;padding:0 20px;border-radius:6px;font-weight:700}#go{background:#ffc67d;color:#101214;border:0}#say #ask{background:none;border:0;font-weight:400;font-size:14px;min-height:40px;color:#b4bcc5;text-decoration:underline;margin-top:4px}#mail{pointer-events:auto;min-height:52px;padding:13px 20px;border-radius:6px;font-weight:700;background:#ffc67d;color:#101214;text-decoration:none}#near{max-width:440px;margin:auto}#near p{font-size:16px;font-weight:400}#say #near button{display:block;width:100%;margin:0 0 8px;background:#0c0f12;border:1px solid #58626c;font-weight:400}.go #home{display:none}#lamps{position:fixed;inset:0;pointer-events:none}#lamps i{position:absolute;width:3px;height:3px;background:#ffc67d;opacity:0;will-change:opacity;animation:lamp 2.6s infinite}@keyframes lamp{0%,60%,100%{opacity:0}30%{opacity:.8}}#game{display:block;pointer-events:auto;font-size:14px;color:#b4bcc5;margin-top:4px;padding:8px}#sent{position:fixed;inset:0;background:#060708f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:14px}#pic{max-width:100%;max-height:72vh;max-height:72dvh;border:1px solid #39424b}#sent p{margin:0;font-size:16px;text-align:center}#sent .two{flex-wrap:wrap}#sent button,#sent a{min-height:48px;padding:12px 16px;border-radius:6px;border:1px solid #58626c;background:#0c0f12;font-size:16px;text-decoration:none}#off,#retry,#no{background:#0c0f12;border:1px solid #58626c}#credit{pointer-events:auto;font-size:11px;color:#8b96a1;margin-top:10px}.two{display:flex;gap:10px;justify-content:center}
+</style></head><body>
+<canvas id="c" aria-hidden="true"></canvas><div id="lamps" aria-hidden="true" hidden></div>
+<main id="home"><h1 id="title"></h1><p id="what"></p><input id="q" type="search" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search"><p id="note" role="status" hidden></p><ul id="list"></ul><div id="foot"><span><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, Microsoft, Google, Esri, <a href="https://docs.overturemaps.org/attribution/">Overture Maps</a> (ODbL). <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0)</span><select id="lang" aria-label="Language"><option value="en">English<option value="es">Español<option value="fr">Français<option value="de">Deutsch<option value="pt">Português<option value="it">Italiano</select></div></main>
+<section id="town" hidden><div id="bar"><div><h2 id="name"></h2><p id="where"></p></div><button id="back"></button></div><div id="say"><p id="line" role="status"></p><p id="few" hidden></p><div class="two"><button id="go" hidden></button><button id="off" hidden></button><button id="retry" hidden></button><a id="mail" hidden></a><button id="no" hidden></button></div><div id="near" hidden></div><button id="ask" hidden></button><a id="game" target="_blank" rel="noopener" hidden></a><div id="credit"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, Microsoft, Google, Esri, <a href="https://docs.overturemaps.org/attribution/">Overture Maps</a> (ODbL)</div></div></section><div id="sent" hidden><img id="pic" alt=""><p id="hold"></p><div class="two"><a id="wa">WhatsApp</a><button id="copy"></button><a id="save" download="light.jpg"></a><button id="close"></button></div></div>
+<script>/* The plan of a village at night. One drawing for the page, the game, the picture that is sent, the book and the print. No libraries.
+   The houses: pack/<pp>/<place>.bin of cesio.es/pueblos (land registers of Spain); gzip of a JSON head and of columns of small numbers, read in load().
+     NightPlan.base = '…/pack/'            NightPlan.bases = { mx: '…/' }  the folder of each other country: 'mx-1234' -> bases.mx + 'mx/mx-1234.bin'
+     const P = await NightPlan.load(place, url?)      P.id P.name P.n  P.can (0/1 a building: can it be lit)  P.total  P.R (metres)  P.names [{ i, name, x, y, church }]
+     NightPlan.bits(base64, n) -> Uint8Array 0/1      P.count(lit)
+     P.draw(canvas, { lit, mine, at, pad, dpr, labels })     the whole picture, at canvas.width x canvas.height real pixels; dpr: how many real pixels a pixel of the page has (lines, letters)
+        keep: true while the picture moves: the names stay the same ones, they are chosen again in the next draw without it
+        at: { x, y, z } metres from the middle, real pixels a metre · or a house number, to look at it closely · nothing: the whole village inside pad { t, r, b, l }
+        clear: [top, bottom] real pixels where no name is written (something lies over them) · avoid: [x0, y0, x1, y1] the same, a rectangle
+     P.light(canvas, house, k)             k 0…1: paints again only that house and what is around it (use it for the quarter of a second)
+     P.pick(x, y, reach) -> house or -1    P.xy(house) -> [x, y]    P.fit(w, h, pad) and P.close(house, w, h, pad, dpr) -> { x, y, z }    P.near(house, k) -> the k nearest that can be lit, itself first
+     P.streets() -> Promise: streets with their names, numbers, water, from the vector map of the IGN; draw again when it is ready. Without it, or without a network, the plan is complete all the same
+     P.byRef('0674802QJ3207S') -> house or -1    P.metres(lon, lat) -> [x, y]    P.nearest(x, y, metres) -> house or -1
+     NightPlan.card(P, { lit, house, all: [what it says, since when] (the whole village, house -1), words, ask, sign, under, link, credit, w, h }) -> canvas: the picture that is sent; load the font Overpass before                                                            */
+(function (root) {
+  'use strict';
+  const NIGHT = '#060708', SAY = '#b4bcc5', DIM = '#8b96a1', LAMP = '#ffc67d', CORE = '#fff2d9', SIGN = '#f3f4ef', INK = '#101214', FONT = 'Overpass, "Helvetica Neue", Arial, sans-serif', K = .52, FLOOR = 3;
+  const hash = (i, j) => { let h = Math.imul(i + 1, 374761393) ^ Math.imul(j + 7, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+  const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+  if (root.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.roundRect) { CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); }; }   // iPhone before iOS 16
+  const NP = { base: 'https://cesio.es/pueblos/pack/', bases: {}, tiles: 'https://vt-mapabase.idee.es/1.0.0/mapabase/', load, bits, card, colours: { NIGHT, SAY, LAMP, CORE, SIGN, INK } };
+
+  function bits(s, n) { const o = new Uint8Array(n), b = s ? atob(s) : ''; for (let i = 0; i < n && i >> 3 < b.length; i++) { o[i] = b.charCodeAt(i >> 3) >> (i & 7) & 1; } return o; }
+  const where = id => { const c = (id.match(/^([a-z]{2})-/) || [])[1]; if (c && !NP.bases[c]) { throw new Error('no folder for ' + id); } return (c ? NP.bases[c] : NP.base) + id.slice(0, 2) + '/' + id + '.bin'; };
+
+  // ---------- what is compressed: the browser opens it; one without DecompressionStream (iPhone before iOS 16.4, old Android) opens it here
+  const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], LX = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0], DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+  async function gunzip(d) { return root.DecompressionStream ? new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : inflate(d); }
+  function inflate(d) {   // gzip (RFC 1952) with deflate inside (RFC 1951)
+    let p = 10, acc = 0, have = 0, n = 0, last = 0; const flag = d[3]; if (flag & 4) { p += 2 + (d[p] | d[p + 1] << 8); } for (const f of [8, 16]) { if (flag & f) { while (d[p++]) { /* a name or a comment */ } } } if (flag & 2) { p += 2; }
+    const e = d.length, out = new Uint8Array((d[e - 4] | d[e - 3] << 8 | d[e - 2] << 16 | d[e - 1] << 24) >>> 0);
+    const get = k => { while (have < k) { acc |= d[p++] << have; have += 8; } const v = acc & (1 << k) - 1; acc >>>= k; have -= k; return v; };
+    const tree = L => { const c = new Uint16Array(16), at = new Uint16Array(17), sym = new Uint16Array(L.length); for (const l of L) { c[l]++; } c[0] = 0; for (let i = 1; i < 16; i++) { at[i + 1] = at[i] + c[i]; } L.forEach((l, i) => { if (l) { sym[at[l]++] = i; } }); return { c, sym }; };
+    const read = t => { let code = 0, first = 0, i = 0; for (let l = 1; l < 16; l++) { code |= get(1); const c = t.c[l]; if (code - c < first) { return t.sym[i + code - first]; } i += c; first = first + c << 1; code <<= 1; } throw new Error('compressed: bad code'); };
+    let fixed = null; while (!last) {
+      last = get(1); const kind = get(2); if (kind === 0) { acc = have = 0; const l = d[p] | d[p + 1] << 8; p += 4; out.set(d.subarray(p, p + l), n); p += l; n += l; continue; } if (kind === 3) { throw new Error('compressed: bad block'); } let lt, dt;
+      if (kind === 1) { fixed = fixed || [tree(Array.from({ length: 288 }, (_, i) => i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8)), tree(Array(30).fill(5))]; [lt, dt] = fixed; } else {
+        const a = get(5) + 257, b = get(5) + 1, c = get(4) + 4, L = Array(19).fill(0), all = []; for (let i = 0; i < c; i++) { L[[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15][i]] = get(3); } const t = tree(L);
+        while (all.length < a + b) { const s = read(t); if (s < 16) { all.push(s); } else { const v = s === 16 ? all[all.length - 1] : 0; for (let k = s === 16 ? 3 + get(2) : s === 17 ? 3 + get(3) : 11 + get(7); k > 0; k--) { all.push(v); } } } lt = tree(all.slice(0, a)); dt = tree(all.slice(a));
+      }
+      for (;;) { const s = read(lt); if (s < 256) { out[n++] = s; } else if (s === 256) { break; } else { let l = LB[s - 257] + get(LX[s - 257]); const q = read(dt), from = DB[q] + get(q < 2 ? 0 : (q >> 1) - 1); for (; l > 0; l--, n++) { out[n] = out[n - from]; } } }
+    } return out;
+  }
+
+  // ---------- the file
+  async function load(place, url) {
+    const r = await fetch(url || where(place)); if (!r.ok) { throw new Error('place ' + place + ' ' + r.status); }
+    let raw = new Uint8Array(await r.arrayBuffer()); if (raw[0] === 31 && raw[1] === 139) { raw = await gunzip(raw); }
+    if (raw[0] !== 84 || raw[1] !== 51) { throw new Error('place ' + place + ': other format'); }
+    const hl = raw[2] | raw[3] << 8 | raw[4] << 16 | raw[5] << 24, h = JSON.parse(new TextDecoder().decode(raw.subarray(6, 6 + hl))), n = h.n; let p = 6 + hl;
+    const num = () => { let v = 0, s = 0, c; do { c = raw[p++]; v |= (c & 127) << s; s += 7; } while (c > 127); return v; }, zig = () => { const v = num(); return v & 1 ? -(v + 1) / 2 : v / 2; };
+    const col = () => { const a = new Int32Array(n); for (let i = 0; i < n; i++) { a[i] = num(); } return a; };
+    col(); const use = col(), homes = col(), fl = col(), top = col(); const r1 = [], r2 = []; if (!h.refs) { let v = 0; for (let i = 0; i < n; i++) { r1.push(v += zig()); } for (let i = 0; i < n; i++) { r2.push(num()); } }
+    const first = new Int32Array(n + 1), at = [0], hole = []; for (let i = 0; i < n; i++) { first[i] = hole.length; for (let k = num(); k > 0; k--) { for (let m = num(), q = 0; q < m; q++) { hole.push(q > 0); at.push(at[at.length - 1] + num()); } } } first[n] = hole.length;
+    const pts = at[at.length - 1], X = new Float32Array(pts), Y = new Float32Array(pts); let v = 0; for (let i = 0; i < pts; i++) { v += zig(); X[i] = v / 5; } v = 0; for (let i = 0; i < pts; i++) { v += zig(); Y[i] = v / 5; }
+    const P = new Plan(place, h, { n, use, homes, fl, top, first, at, hole, X, Y }); P.refs = () => { if (h.refs) { return h.refs.split(' '); } const S = (h.sheets || '').split(' '); return r1.map((v, i) => (h.odd && h.odd[i]) || String(v).padStart(7, '0') + S[r2[i]]); }; return P;
+  }
+
+  function Plan(id, h, d) {
+    const { n, use, homes, fl, top, first, at, hole, X, Y } = d; this.id = id; this.name = h.name; this.n = n; this.R = h.r; this.lon = h.lon; this.lat = h.lat;
+    const some = homes.some(v => v > 0), can = this.can = Uint8Array.from(homes, v => some ? +(v > 0) : 1); this.total = can.reduce((a, v) => a + v, 0);
+    const x0 = new Float32Array(n), y0 = new Float32Array(n), x1 = new Float32Array(n), y1 = new Float32Array(n), cx = new Float32Array(n), cy = new Float32Array(n), big = new Int32Array(n), area = new Float32Array(n);
+    for (let i = 0; i < n; i++) {   // box, middle of the largest outline, outlines turned so that the inside is on the left
+      let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9, best = -1;
+      for (let r = first[i]; r < first[i + 1]; r++) {
+        let s = 0, mx = 0, my = 0; const a = at[r], e = at[r + 1];
+        for (let q = a, j = e - 1; q < e; j = q++) { const c = X[j] * Y[q] - X[q] * Y[j]; s += c; mx += (X[j] + X[q]) * c; my += (Y[j] + Y[q]) * c; a0 = Math.min(a0, X[q]); a1 = Math.max(a1, X[q]); b0 = Math.min(b0, Y[q]); b1 = Math.max(b1, Y[q]); }
+        if (!hole[r] && Math.abs(s) / 2 > best) { best = Math.abs(s) / 2; big[i] = r; cx[i] = s ? mx / 3 / s : X[a]; cy[i] = s ? my / 3 / s : Y[a]; }
+        if (s < 0) { X.subarray(a, e).reverse(); Y.subarray(a, e).reverse(); }
+      }
+      x0[i] = a0; y0[i] = b0; x1[i] = a1; y1[i] = b1; area[i] = Math.max(1, best);
+    }
+    const H = this.H = Float32Array.from(fl, (f, i) => Math.max(1, Math.min(40, f >> 1)) * FLOOR + .5 + Math.min(12, top[i]) * .6);
+    Object.assign(this, d, { x0, y0, x1, y1, cx, cy, big, area }); this.order = Array.from({ length: n }, (_, i) => i).sort((a, b) => y0[b] - y0[a]);
+    this.names = Object.entries(h.mon || {}).map(([i, m]) => ({ i: +i, name: m[0].charAt(0).toUpperCase() + m[0].slice(1), x: cx[i], y: cy[i], church: m[3] === 'c' })).concat((h.marks || []).map(m => ({ i: -1, name: m[1], x: m[2], y: m[3], church: m[0] === 'c' })));
+    this.pow = new Float32Array(n); this.half = new Array(n); this.map = null; if (h.streets) { this.map = { streets: h.streets.map(s => ({ name: s[0], w: s[1] < 3 ? 2 : s[1] < 7 ? 5 : 7, pts: s[2] })), doors: [], water: (h.water || []).map(w => w[1]), land: null, lines: [] }; }   // other countries bring their streets in the file: [name, width, [x, y, x, y …]]
+    const s = (a, q) => { const b = Float32Array.from(a).sort(); return b[Math.min(b.length - 1, Math.floor(b.length * q))]; }; this.box = [s(x0, .01), s(y0, .01), s(x1, .99), s(y1, .99)];
+  }
+  NP.gunzip = gunzip; NP.make = (id, h, d) => new Plan(id, h, d);   // a plan made in the page (world.js)
+  const P = Plan.prototype;
+  P.count = function (lit) { let k = 0; for (let i = 0; i < this.n; i++) { k += lit[i] && this.can[i]; } return k; };
+  P.fit = function (w, h, pad) { const p = Object.assign({ t: 0, r: 0, b: 0, l: 0 }, pad), [a, b, c, d] = this.box, W = w - p.l - p.r, V = h - p.t - p.b, z = Math.min(W / Math.max(60, c - a + 24), V / Math.max(60, d - b + 30)); return { x: (a + c) / 2 - (p.l - p.r) / 2 / z, y: (b + d) / 2 + (p.t - p.b) / 2 / z, z }; };
+  P.close = function (i, w, h, pad, dpr) { const p = Object.assign({ t: 0, r: 0, b: 0, l: 0 }, pad), z = Math.min(w / 62, 6.4 * (dpr || 1), w / 2.6 / Math.sqrt(this.area[i])); return { x: this.cx[i] - (p.l - p.r) / 2 / z, y: this.cy[i] + this.H[i] * K / 2 + (p.t - p.b) / 2 / z, z }; };
+  P.near = function (i, k) { const D = []; for (let j = 0; j < this.n; j++) { if (this.can[j]) { D.push([j === i ? -1 : (this.cx[j] - this.cx[i]) ** 2 + (this.cy[j] - this.cy[i]) ** 2, j]); } } return D.sort((a, b) => a[0] - b[0]).slice(0, k).map(a => a[1]); };
+  P.xy = function (i) { const v = this.v; return [v.ox + this.cx[i] * v.z, v.oy - (this.cy[i] + this.H[i] * K) * v.z]; };
+
+  P.byRef = function (ref) { this.refAt = this.refAt || new Map(this.refs().map((v, i) => [v, i])); const i = this.refAt.get(ref); return i === undefined ? -1 : i; };   // the reference of the land register -> house
+  P.metres = function (lon, lat) { return [(lon - this.lon) * Math.cos(this.lat * Math.PI / 180) * 111320, (lat - this.lat) * 110574]; };
+  P.nearest = function (x, y, reach) { let b = -1, d = reach; for (let i = 0; i < this.n; i++) { if (!this.can[i] || x < this.x0[i] - d || x > this.x1[i] + d || y < this.y0[i] - d || y > this.y1[i] + d) { continue; } if (this.inside(i, x, y)) { return i; } const e = this.away(i, x, y); if (e < d) { d = e; b = i; } } return b; };   // metres on the ground, without heights
+  P.foot = function (i) { return this.v.oy - this.y0[i] * this.v.z; };   // the lowest line of the house in the picture
+
+  // ---------- picking: what is under the finger, the front ones first; then the nearest one that can be lit
+  P.pick = function (px, py, reach) {
+    const { z, ox, oy } = this.v, x = (px - ox) / z, y = (oy - py) / z, o = this.order; reach = (reach === undefined ? 18 * this.v.dpr : reach) / z;
+    for (let q = o.length - 1; q >= 0; q--) { const i = o[q]; if (!this.can[i] || x < this.x0[i] || x > this.x1[i] || y < this.y0[i] || y > this.y1[i] + this.H[i] * K) { continue; } if (this.inside(i, x, y - this.H[i] * K) || this.inside(i, x, y) || this.inside(i, x, y - this.H[i] * K / 2)) { return i; } }
+    let best = -1, d = reach; for (let i = 0; i < this.n; i++) {
+      if (!this.can[i] || x < this.x0[i] - d || x > this.x1[i] + d || y < this.y0[i] - d || y > this.y1[i] + d + this.H[i] * K) { continue; } const e = this.away(i, x, y - this.H[i] * K / 2); if (e < d) { d = e; best = i; }
+    } return best;
+  };
+  P.inside = function (i, x, y) { let c = false; const { X, Y, at } = this; for (let r = this.first[i]; r < this.first[i + 1]; r++) { for (let a = at[r], e = at[r + 1], q = a, j = e - 1; q < e; j = q++) { if (Y[q] > y !== Y[j] > y && x < (X[j] - X[q]) * (y - Y[q]) / (Y[j] - Y[q]) + X[q]) { c = !c; } } } return c; };
+  P.away = function (i, x, y) { let d = 1e9; const { X, Y, at } = this, r = this.big[i]; for (let a = at[r], e = at[r + 1], q = a, j = e - 1; q < e; j = q++) { const ux = X[q] - X[j], uy = Y[q] - Y[j], t = Math.max(0, Math.min(1, ((x - X[j]) * ux + (y - Y[j]) * uy) / (ux * ux + uy * uy || 1))); d = Math.min(d, Math.hypot(X[j] + ux * t - x, Y[j] + uy * t - y)); } return d; };
+
+  // ---------- painting
+  P.draw = function (canvas, o) {
+    o = o || {}; const w = canvas.width, h = canvas.height, dpr = o.dpr || 1; let a = o.at; if (typeof a === 'number') { a = this.close(a, w, h, o.pad, dpr); } if (!a) { a = this.fit(w, h, o.pad); }
+    this.v = { z: a.z, x: a.x, y: a.y, ox: w / 2 - a.x * a.z, oy: h / 2 + a.y * a.z, w, h, dpr }; this.o = o;
+    if (o.lit) { for (let i = 0; i < this.n; i++) { this.pow[i] = o.lit[i] && this.can[i] ? 1 : 0; } } if (o.only) { for (const [i, k] of o.only) { this.pow[i] = k; } }
+    this.mine = new Set(o.mine || []); let k = 0; for (let i = 0; i < this.n; i++) { k += this.pow[i] > 0; } this.v.many = Math.min(1, 26 / Math.sqrt(1 + k));
+    if (o.keep && this.tags) { const v = this.v; for (const t of this.tags) { t.x = v.ox + t.wx * v.z; t.y = v.oy - t.wy * v.z; } } else { this.old = this.tags; this.tags = null; } this.paint(canvas.getContext('2d'), 0, 0, w, h); return this.v;
+  };
+  P.light = function (canvas, i, k) {
+    this.pow[i] = k; if (!this.v) { return; } if (k > 0 && this.o.mine !== undefined) { this.mine.add(i); } const { z, ox, oy, w, h } = this.v, g = this.halo(i) + 3, x = ox + this.cx[i] * z, y = oy - (this.cy[i] + this.H[i] * K / 2) * z;
+    const a = Math.max(0, Math.floor(Math.min(x - g, ox + this.x0[i] * z - 3))), b = Math.max(0, Math.floor(Math.min(y - g, oy - (this.y1[i] + this.H[i] * K) * z - 3))), c = Math.min(w, Math.ceil(Math.max(x + g, ox + this.x1[i] * z + 3))), d = Math.min(h, Math.ceil(Math.max(y + g, oy - this.y0[i] * z + 3))); if (c > a && d > b) { this.paint(canvas.getContext('2d'), a, b, c - a, d - b); }
+  };
+  P.halo = function (i) { const m = this.mine.has(i); return Math.max((m ? 11 : 6) * this.v.dpr, (13 + Math.sqrt(this.area[i]) * .75 + this.H[i] * .3) * (m ? 1.5 : 1) * this.v.z); };
+
+  P.paint = function (g, rx, ry, rw, rh) {
+    const { z, ox, oy, dpr } = this.v, zc = z / dpr, { x0, x1, y0, y1, H, pow, can } = this; g.save(); g.beginPath(); g.rect(rx, ry, rw, rh); g.clip(); g.fillStyle = NIGHT; g.fillRect(rx, ry, rw, rh);
+    const wx0 = (rx - ox) / z, wx1 = (rx + rw - ox) / z, wy1 = (oy - ry) / z, wy0 = (oy - ry - rh) / z;
+    this.ground(g, zc);
+    const seen = [], glow = []; for (const i of this.order) { const m = pow[i] ? this.halo(i) / z : 0; if (x1[i] + m < wx0 || x0[i] - m > wx1 || y1[i] + H[i] * K + m < wy0 || y0[i] - m > wy1) { continue; } seen.push(i); if (pow[i]) { glow.push(i); } }
+    if (zc < 1.05) { this.far(g, seen, zc); } else { for (const i of seen) { this.house(g, i, zc); } }
+    // the warmth around each light
+    g.globalCompositeOperation = 'screen'; const S = sprite(), many = this.v.many;
+    for (const i of glow) { const r = this.halo(i), x = ox + this.cx[i] * z, y = oy - (this.cy[i] + H[i] * K * .5) * z; g.globalAlpha = Math.min(1, pow[i]) * (this.mine.has(i) ? .95 : zc < 1.05 ? .35 + .4 * many : .62); g.drawImage(S, x - r, y - r, 2 * r, 2 * r); }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    if (zc < 1.05) { this.dots(g, glow, zc); }
+    if (this.o.labels) { this.write(g, zc, rx, ry, rw, rh); } g.restore();
+  };
+  let glowS = null; function sprite() {
+    if (glowS) { return glowS; } const c = document.createElement('canvas'), n = 256; c.width = c.height = n; const g = c.getContext('2d'), r = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+    for (let i = 0; i <= 12; i++) { const t = i / 12, a = Math.pow(1 - t, 2.3) * .78; r.addColorStop(t, `rgba(255,${Math.round(186 - 34 * t)},${Math.round(104 - 42 * t)},${a.toFixed(3)})`); } g.fillStyle = r; g.fillRect(0, 0, n, n); return (glowS = c);
+  }
+  P.path = function (g, i, up) { const { X, Y, at } = this, { z, ox, oy } = this.v; for (let r = this.first[i]; r < this.first[i + 1]; r++) { let q = at[r]; g.moveTo(ox + X[q] * z, oy - Y[q] * z - up); for (q++; q < at[r + 1]; q++) { g.lineTo(ox + X[q] * z, oy - Y[q] * z - up); } g.closePath(); } };
+
+  // from far: all the dark ones at once, in few strokes
+  const FAR = ['#35414c', '#44525f', '#546471'];
+  P.far = function (g, L, zc) {   // in lots of 250: one path with ten thousand outlines takes seconds
+    const { X, Y, at } = this, { z, ox, oy, dpr } = this.v, e = (zc < .6 ? .55 : .25) * dpr, rough = (i, up) => {   // corners that fall on the same point of the screen are left out
+      for (let r = this.first[i]; r < this.first[i + 1]; r++) { let q = at[r], n = at[r + 1], x = ox + X[q] * z, y = oy - Y[q] * z - up; if (this.hole[r] && zc < .3) { continue; } g.moveTo(x, y); for (q++; q < n; q++) { const a = ox + X[q] * z, b = oy - Y[q] * z - up; if (Math.abs(a - x) + Math.abs(b - y) < e) { continue; } g.lineTo(x = a, y = b); } g.closePath(); }
+    }; const lots = (A, up) => { for (let q = 0; q < A.length; q += 250) { g.beginPath(); for (let k = q; k < Math.min(A.length, q + 250); k++) { rough(A[k], up ? this.H[A[k]] * K * z : 0); } g.fill('evenodd'); } };
+    if (zc > .22) { g.fillStyle = '#151b20'; lots(L, false); } const T = [[], [], [], []]; for (const i of L) { T[this.can[i] ? Math.floor(hash(i, 3) * 3) : 3].push(i); } T.forEach((A, t) => { g.fillStyle = t === 3 ? '#1b2127' : FAR[t]; lots(A, true); });
+  };
+  P.dots = function (g, L, zc) {   // a lit house from far: its whole roof shines, never smaller than a point that can be seen
+    const { z, dpr } = this.v, least = (zc < .5 ? 1.7 : 2.2) * dpr; for (const mine of [false, true]) { g.beginPath(); for (const i of L) { if (this.mine.has(i) === mine && this.pow[i] > .3) { const s = Math.sqrt(this.area[i]) * z, m = mine ? least * 1.7 : least; if (s >= m) { this.path(g, i, this.H[i] * K * z); } else { const [x, y] = this.xy(i); g.rect(x - m / 2, y - m / 2, m, m); } } } g.fillStyle = mine ? CORE : LAMP; g.fill(); }
+  };
+
+  // from near: walls that look at us, roof with its two slopes, windows
+  P.halves = function (i) {   // the roof cut along its ridge: the side of the moon (north-west) apart
+    if (this.half[i] !== undefined) { return this.half[i]; } const { X, Y, at } = this, r = this.big[i], a = at[r], e = at[r + 1]; if (this.area[i] > 420 || this.H[i] > 5 * FLOOR + 1 || this.first[i + 1] - this.first[i] > 1) { return (this.half[i] = null); }
+    let l = 0, ux = 1, uy = 0; this.ridge = this.ridge || new Float32Array(this.n * 2); for (let q = a, j = e - 1; q < e; j = q++) { const d = Math.hypot(X[q] - X[j], Y[q] - Y[j]); if (d > l) { l = d; ux = (X[q] - X[j]) / d; uy = (Y[q] - Y[j]) / d; } }
+    this.ridge[i * 2] = ux; this.ridge[i * 2 + 1] = uy; let nx = -uy, ny = ux; if (nx * -.5 + ny * .86 < 0) { nx = -nx; ny = -ny; } const side = q => (X[q] - this.cx[i]) * nx + (Y[q] - this.cy[i]) * ny, o = []; for (let q = a, j = e - 1; q < e; j = q++) { const s = side(j), t = side(q); if (s >= 0) { o.push(X[j], Y[j]); } if (s * t < 0) { const k = s / (s - t); o.push(X[j] + (X[q] - X[j]) * k, Y[j] + (Y[q] - Y[j]) * k); } }
+    return (this.half[i] = o);
+  };
+  P.house = function (g, i, zc) {
+    const { X, Y, at, hole } = this, { z, ox, oy, dpr } = this.v, up = this.H[i] * K * z, k = this.pow[i], can = this.can[i], mine = this.mine.has(i), t0 = hash(i, 3), c0 = can ? mix('#2b3540', '#414e5a', t0) : '#191e23', warm = Math.min(1, k) * (zc < 3 ? 1 : .86);
+    const wall = [mix(can ? '#161b20' : '#101417', '#4a3216', warm * .75), mix(can ? '#1d242a' : '#13171a', '#5d3f1b', warm * .75)], floors = Math.max(1, Math.round((this.H[i] - .5) / FLOOR)), win = zc > 2.4;
+    for (let r = this.first[i]; r < this.first[i + 1]; r++) {
+      if (hole[r]) { continue; }
+      for (let a = at[r], e = at[r + 1], q = a, j = e - 1; q < e; j = q++) {
+        const dx = X[q] - X[j]; if (dx <= .05) { continue; } const dy = Y[q] - Y[j], l = Math.hypot(dx, dy), ax = ox + X[j] * z, ay = oy - Y[j] * z, bx = ox + X[q] * z, by = oy - Y[q] * z;
+        g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(bx, by - up); g.lineTo(ax, ay - up); g.closePath(); g.fillStyle = wall[dy > 0 ? 0 : 1]; g.fill();
+        if (!win || l < 2.6 || !can) { continue; }
+        const m = Math.max(1, Math.floor(l / 3.1)), ux = (bx - ax) / l, uy = (by - ay) / l, f = floors * FLOOR * K * z / (floors * FLOOR), W = Math.min(1.15, l * .3);
+        for (let s = 0; s < floors; s++) { for (let c = 0; c < m; c++) {
+          const o = (c + .5) * l / m - W / 2, hh = hash(i * 31 + s, c * 17 + q), x = ax + ux * o, y = ay + uy * o - (s * FLOOR + 1) * f, on = k > 0 && (hh < .74 || (s === floors - 1 && c === 0));
+          g.beginPath(); g.moveTo(x, y); g.lineTo(x + ux * W, y + uy * W); g.lineTo(x + ux * W, y + uy * W - 1.35 * f); g.lineTo(x, y - 1.35 * f); g.closePath(); g.fillStyle = '#0a0d10'; g.fill();
+          if (on) { g.globalAlpha = Math.min(1, k * 1.15); g.fillStyle = hh < .3 ? CORE : hh < .55 ? '#ffdca6' : LAMP; g.fill(); g.globalAlpha = 1; }
+        } }
+      }
+    }
+    // the roof
+    g.beginPath(); this.path(g, i, up); const lit = mine ? '#e9ae62' : '#c98f4a', dark = mine ? '#c98a43' : '#a06e35'; g.fillStyle = mix(c0, dark, warm); g.fill('evenodd');
+    const o = this.halves(i); if (o && o.length > 5) { g.beginPath(); for (let q = 0; q < o.length; q += 2) { g.lineTo(ox + o[q] * z, oy - o[q + 1] * z - up); } g.closePath(); g.fillStyle = mix(mix(c0, '#5b6976', .36), lit, warm); g.fill(); }
+    if (zc > 1.6) { g.beginPath(); this.path(g, i, up); g.lineWidth = Math.max(.6, .5 * dpr); g.strokeStyle = k ? mix('#39434d', mine ? CORE : '#ffd9a0', warm) : can ? '#46525d' : '#22282d'; g.stroke(); }
+    if (k > 0) {   // a window in the roof: the light is seen also when the house in front hides the wall
+      const s = Math.max(1.4 * dpr / z, Math.min(1.5, Math.sqrt(this.area[i]) * .16) * (mine ? 1.25 : 1)), x = ox + this.cx[i] * z, y = oy - this.cy[i] * z - up, R = this.ridge, ux = (R && R[i * 2] || 1) * s * z / 2, uy = (R && R[i * 2 + 1] || 0) * s * z / 2;
+      if (this.inside(i, this.cx[i], this.cy[i])) { g.globalAlpha = Math.min(1, k * 1.2); g.fillStyle = CORE; g.beginPath(); for (const [p, q] of [[1, .75], [-1, .75], [-1, -.75], [1, -.75]]) { g.lineTo(x + ux * p - uy * q, y - uy * p - ux * q); } g.closePath(); g.fill(); g.globalAlpha = 1; }
+    }
+  };
+
+  // ---------- the ground: water, streets
+  const line = (g, v, p) => { g.moveTo(v.ox + p[0] * v.z, v.oy - p[1] * v.z); for (let q = 2; q < p.length; q += 2) { g.lineTo(v.ox + p[q] * v.z, v.oy - p[q + 1] * v.z); } };
+  P.ground = function (g, zc) {
+    const M = this.map, v = this.v; if (!M) { return; }
+    if (M.land) { g.fillStyle = '#0c151c'; for (const q of M.tiles) { g.fillRect(v.ox + q[0] * v.z, v.oy - q[1] * v.z, (q[2] - q[0]) * v.z, (q[1] - q[3]) * v.z); } g.beginPath(); for (const p of M.land) { line(g, v, p); g.closePath(); } g.fillStyle = NIGHT; g.fill(); }
+    if (M.water.length) { g.beginPath(); for (const p of M.water) { line(g, v, p); g.closePath(); } g.fillStyle = '#0d171f'; g.fill(); }
+    g.lineJoin = g.lineCap = 'round';
+    if (M.lines.length && zc > .3) { g.beginPath(); for (const p of M.lines) { line(g, v, p); } g.lineWidth = Math.max(.5 * v.dpr, .3 * v.z); g.strokeStyle = '#12171c'; g.stroke(); }
+    for (const w of [2, 5, 7]) { g.beginPath(); let k = 0; for (const s of M.streets) { if (s.w === w) { line(g, v, s.pts); k++; } } if (k) { g.lineWidth = Math.max((w === 2 ? .6 : 1) * v.dpr, w * v.z); g.strokeStyle = w === 2 ? '#141a1f' : w === 5 ? '#1a2026' : '#20272e'; g.stroke(); } }
+    if (M.box) { const B = M.box, X = [v.ox + B[0] * v.z, v.ox + B[2] * v.z], Y = [v.oy - B[1] * v.z, v.oy - B[3] * v.z], f = 90 * v.z, o = 160 * v.z;   // the streets end where the squares of the map end (some lines pass it a little): they go out little by little, not with a cut
+      for (const [e, d, up] of [[X[0], 1, 0], [X[1], -1, 0], [Y[0], 1, 1], [Y[1], -1, 1]]) { const l = up ? v.h : v.w; if (d > 0 ? e + f < 0 || e - o > l : e - f > l || e + o < 0) { continue; } const G = up ? g.createLinearGradient(0, e, 0, e + d * f) : g.createLinearGradient(e, 0, e + d * f, 0); G.addColorStop(0, NIGHT); G.addColorStop(1, 'rgba(6,7,8,0)'); g.fillStyle = G; const a = Math.min(e - d * o, e + d * f), n = f + o; if (up) { g.fillRect(X[0] - o, a, X[1] - X[0] + 2 * o, n); } else { g.fillRect(a, Y[0] - o, n, Y[1] - Y[0] + 2 * o); } }
+    }
+  };
+  // the names, once a drawing: the same place when only a corner is painted again
+  P.write = function (g, zc, rx, ry, rw, rh) {
+    const v = this.v, { z, ox, oy, dpr, w, h } = v; if (!this.tags) {
+      const T = this.tags = [], pad = 5 * dpr; const clear = this.o.clear || [4, 4], no = this.o.avoid; this.tagz = z; const free = (x, y, a, b) => { for (const t of T) { if (Math.abs(t.x - x) < t.a + a + pad && Math.abs(t.y - y) < t.b + b + pad) { return false; } } return true; };
+      const put = (s, x, y, rot, size, kind) => { g.font = `${kind === 'n' ? 500 : 600} ${size * dpr}px ${FONT}`; const m = g.measureText(s).width / 2, c = Math.abs(Math.cos(rot)), n = Math.abs(Math.sin(rot)), q = size * dpr * .55, a = m * c + q * n, b = m * n + q * c; if (x - a < 4 || x + a > w - 4 || y - b < clear[0] || y + b > h - clear[1] || (no && x + a > no[0] && x - a < no[2] && y + b > no[1] && y - b < no[3]) || !free(x, y, a, b)) { return false; } T.push({ s, x, y, rot, size, kind, a, b, wx: (x - ox) / z, wy: (oy - y) / z }); return true; };
+      const main = m => m.church ? /^(iglesia|catedral|bas[ií]lica|parroquia|esgl[eé]sia|igrexa|santa? |sant |san )/i.test(m.name) ? 0 : 1 : /^(ayuntamiento|concello|casa consistorial|ajuntament|udaletxea)/i.test(m.name) ? 2 : 3, N = this.names.slice().sort((a, b) => main(a) - main(b)); let k = 0;
+      for (const t of this.old || []) { if (t.kind === 's' && zc > 1.5) { put(t.s, ox + t.wx * z, oy - t.wy * z, t.rot, t.size, 's'); } }   // the ones that were there stay
+      for (const m of N) { if (k >= (zc < 1.05 ? 1 : 6)) { break; } if (zc > .28 && put(m.name.length > 34 ? m.name.slice(0, 32).trim() + '…' : m.name, ox + m.x * z, oy - (m.i < 0 ? m.y : this.y0[m.i]) * z + 11 * dpr, 0, 13, 'm')) { k++; } }
+      if (this.map && zc > 1.5) {
+        const done = new Map(); for (const t of T) { if (t.kind === 's') { done.set(t.s, (done.get(t.s) || []).concat([[t.x, t.y]])); } } for (const s of this.map.streets) {
+          if (!s.name) { continue; } let best = null; for (let q = 0; q + 3 < s.pts.length; q += 2) {   // the straightest long piece inside the picture
+            const x = ox + s.pts[q] * z, y = oy - s.pts[q + 1] * z; let e = q, X1 = x, Y1 = y; while (e + 3 < s.pts.length) { const a = ox + s.pts[e + 2] * z, b = oy - s.pts[e + 3] * z, mx = ox + s.pts[(q + e + 2 >> 2) * 2] * z, my = oy - s.pts[(q + e + 2 >> 2) * 2 + 1] * z, L = Math.hypot(a - x, b - y) || 1; if (Math.abs((a - x) * (my - y) - (b - y) * (mx - x)) / L > 4 * dpr) { break; } X1 = a; Y1 = b; e += 2; }
+            const L = Math.hypot(X1 - x, Y1 - y), cx = (x + X1) / 2, cy = (y + Y1) / 2; if (L > (best ? best.L : 0) && cx > 0 && cx < w && cy > 0 && cy < h) { best = { L, cx, cy, r: Math.atan2(Y1 - y, X1 - x) }; }
+          }
+          if (!best) { continue; } g.font = `600 ${12 * dpr}px ${FONT}`; if (g.measureText(s.name).width > best.L * 1.25 + 20 * dpr) { continue; } const old = done.get(s.name) || []; if (old.some(o => Math.hypot(o[0] - best.cx, o[1] - best.cy) < 260 * dpr)) { continue; }
+          let r = best.r; if (r > Math.PI / 2) { r -= Math.PI; } if (r <= -Math.PI / 2) { r += Math.PI; } if (put(s.name, best.cx, best.cy, r, 12, 's')) { old.push([best.cx, best.cy]); done.set(s.name, old); }
+        }
+      }
+      if (this.map && zc > 4.6) { for (const d of this.map.doors) {   // each number on the roof of its own house, not on the ground, where the house in front would seem to wear it
+        let x = ox + d.x * z, y = oy - d.y * z; if (x < 0 || x > w || y < 0 || y > h + 40 * K * z) { continue; } if (d.i === undefined) { d.i = this.nearest(d.x, d.y, 9); } const i = d.i; if (i < 0) { continue; }
+        x = ox + (d.x * .62 + this.cx[i] * .38) * z; y = oy - (d.y * .62 + this.cy[i] * .38 + this.H[i] * K) * z; put(d.n, x, y, 0, 10.5, 'n');
+      } }
+    }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    for (const t of this.tags) { if ((t.kind === 'n' && z < this.tagz * .96) || (t.kind === 's' && z < this.tagz * .7) || t.x + t.a < rx || t.x - t.a > rx + rw || t.y + t.b < ry || t.y - t.b > ry + rh) { continue; } g.save(); g.translate(t.x, t.y); g.rotate(t.rot); g.font = `${t.kind === 'n' ? 500 : 600} ${t.size * dpr}px ${FONT}`; g.lineWidth = 3.4 * dpr; g.strokeStyle = 'rgba(6,7,8,.86)'; g.strokeText(t.s, 0, 0); g.fillStyle = t.kind === 'm' ? SAY : DIM; g.fillText(t.s, 0, 0); g.restore(); }
+  };
+
+  const calm = s => s.replace(/[A-ZÀ-Ü]{3,}[A-ZÀ-Ü']*/g, w => /^(XX|II|III|VII|VIII|XII|XIII|XIV|XVI|XVII|XIX|XXI|XXII|XXIII)$/.test(w) ? w : w[0] + w.slice(1).toLowerCase()).replace(/^([^\s/]+) ([^/]+?),? \(?(de las?|de los|de|del|las?|los|el|els|les|dels|as|os)\)?$/i, (m, k, n, a) => k + ' ' + a.toLowerCase() + ' ' + n).replace(/ (DE|DEL|LAS?|LOS|EL|DA|DO|EN|AL|Y)(?= )/g, m => m.toLowerCase()); NP.calm = calm;   // the registers write the article behind: 'Camino Atalaya DE LA'   // 'Poblado BLASCO IBAÑEZ'
+
+  // ---------- streets, numbers and water of the vector map of the IGN (scne.es, CC BY 4.0). A few tiles, asked for by the page itself
+  P.streets = function () { if (/^[a-z]{2}-/.test(this.id)) { return Promise.resolve(this); } return this.asked || (this.asked = streets(this).catch(e => { this.asked = null; throw e; })); };
+  async function streets(plan) {
+    const Z = 16, n = 2 ** Z, kx = Math.cos(plan.lat * Math.PI / 180) * 111320, ky = 110574, R = Math.min(plan.R, 700), tx = lon => (lon + 180) / 360 * n, ty = lat => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n, back = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
+    const a = Math.floor(tx(plan.lon - R / kx)), b = Math.floor(tx(plan.lon + R / kx)), c = Math.floor(ty(plan.lat + R / ky)), d = Math.floor(ty(plan.lat - R / ky)), M = { streets: [], doors: [], water: [], land: [], lines: [], tiles: [] }, all = [], seen = new Set();
+    for (let x = a; x <= b; x++) { for (let y = c; y <= d; y++) { all.push([x, y]); } }
+    let got = 0; await Promise.all(all.map(async ([x, y]) => {
+      const r = await fetch(`${NP.tiles}${Z}/${x}/${y}.pbf`).catch(() => null); if (!r || !r.ok) { return; } let t = new Uint8Array(await r.arrayBuffer()); if (t[0] === 31 && t[1] === 139) { t = await gunzip(t); }
+      got++; const w0 = (x / n * 360 - 180 - plan.lon) * kx, w1 = ((x + 1) / n * 360 - 180 - plan.lon) * kx, n0 = (back(y) - plan.lat) * ky, n1 = (back(y + 1) - plan.lat) * ky; M.tiles.push([w0, n0, w1, n1]);
+      tile(t, (name, geo, tag) => {
+        const L = geo.map(p => { for (let q = 0; q < p.length; q += 2) { p[q] = w0 + p[q] * (w1 - w0); p[q + 1] = n0 + p[q + 1] * (n1 - n0); } return p; });
+        if (name === 'comunidad_autonoma_pol') { M.land.push(...L); } else if (name === 'lamina_agua_pol') { M.water.push(...L); } else if (name === 'altimetria_lin') { M.lines.push(...L); } else if (name === 'portal_pto') { for (const p of L) { const s = String(tag.ref || ''); if (/[1-9]/.test(s) && s.length < 6) { const k = s + Math.round(p[0] / 4) + ' ' + Math.round(p[1] / 4); if (!seen.has(k)) { seen.add(k); M.doors.push({ n: s, x: p[0], y: p[1] }); } } } }
+        else if (tag.tunel !== 'T') { const w = /^(camino|senda)/.test(name) ? 2 : name === 'via_urbana_lin' ? 5 : 7; for (const pts of L) { M.streets.push({ name: calm(tag.nombre || ''), w, pts }); } }
+      });
+    }));
+    if (!got) { throw new Error('no map'); } M.box = [0, 1, 2, 3].map(k => (k === 0 || k === 3 ? Math.min : Math.max)(...M.tiles.map(q => q[k]))); if (!M.land.length) { M.land = null; } plan.map = M; plan.tags = null; return plan;
+  }
+  const WANT = /^(comunidad_autonoma_pol|lamina_agua_pol|altimetria_lin|portal_pto|via_urbana_lin|carretera_.*_lin|autopista.*_lin|autovia.*_lin|camino_lin|senda_lin)$/;
+  function read(b, f) { let p = 0; const v = () => { let s = 0, o = 0, c; do { c = b[p++]; o += (c & 127) * 2 ** s; s += 7; } while (c > 127); return o; }; while (p < b.length) { const t = v(), w = t & 7; let d; if (w === 0) { d = v(); } else if (w === 2) { const l = v(); d = b.subarray(p, p + l); p += l; } else { d = b.subarray(p, p + (w === 5 ? 4 : 8)); p += w === 5 ? 4 : 8; } f(t >> 3, d); } }
+  function list(b) { const o = []; let p = 0; while (p < b.length) { let s = 0, v = 0, c; do { c = b[p++]; v += (c & 127) * 2 ** s; s += 7; } while (c > 127); o.push(v); } return o; }
+  function tile(b, give) {
+    const D = new TextDecoder(); read(b, (t, l) => {
+      if (t !== 3) { return; } let name = '', ext = 4096; const F = [], keys = [], vals = []; read(l, (a, d) => { if (a === 1) { name = D.decode(d); } else if (a === 2) { F.push(d); } else if (a === 3) { keys.push(D.decode(d)); } else if (a === 4) { let v = ''; read(d, (q, e) => { v = q === 1 ? D.decode(e) : typeof e === 'number' ? e : ''; }); vals.push(v); } else if (a === 5) { ext = d; } });
+      if (!WANT.test(name)) { return; } for (const f of F) {
+        let g = [], tg = []; read(f, (a, d) => { if (a === 4) { g = list(d); } else if (a === 2) { tg = list(d); } }); const tag = {}; for (let i = 0; i + 1 < tg.length; i += 2) { tag[keys[tg[i]]] = vals[tg[i + 1]]; }
+        const out = []; let x = 0, y = 0, cur = null; for (let i = 0; i < g.length;) { const c = g[i] & 7, k = g[i++] >> 3; if (c === 7) { continue; } for (let q = 0; q < k; q++) { x += g[i] & 1 ? -(g[i] + 1) / 2 : g[i] / 2; i++; y += g[i] & 1 ? -(g[i] + 1) / 2 : g[i] / 2; i++; if (c === 1) { cur = []; out.push(cur); } cur.push(x / ext, y / ext); } } give(name, out, tag);
+      }
+    });
+  }
+
+  // ---------- the picture that is sent: the sign with the name, its houses below at night, one of them brighter, with its words
+  function plate(g, x, y, text, size, max, under) {   // the white sign; gives its box back
+    const f = s => `700 ${s}px ${FONT}`; let lines = [text]; g.font = f(size); const wide = s => g.measureText(s).width;
+    if (wide(text) > max) { const w = text.split(' '); let best = null; for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), m = Math.max(wide(a), wide(b)); if (!best || m < best[0]) { best = [m, a, b]; } } if (best) { lines = [best[1], best[2]]; } }
+    let m = Math.max(...lines.map(wide)); if (m > max) { size *= max / m; g.font = f(size); m = Math.max(...lines.map(wide)); }
+    const px = size * .48, top = size * .36, lh = size * .98, small = under ? size * .5 : 0; if (under) { g.font = `500 ${small}px ${FONT}`; m = Math.max(m, wide(under)); } const W = m + 2 * px, H = lines.length * lh + 2 * top + small * 1.15, e = size * .055, R = size * .2;
+    g.save(); g.shadowColor = 'rgba(243,244,239,.30)'; g.shadowBlur = size * 1.5; g.fillStyle = SIGN; g.beginPath(); g.roundRect(x, y, W, H, R); g.fill(); g.restore();
+    g.lineWidth = e; g.strokeStyle = INK; g.beginPath(); g.roundRect(x + e * 1.9, y + e * 1.9, W - e * 3.8, H - e * 3.8, R * .62); g.stroke(); g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = f(size); lines.forEach((l, i) => g.fillText(l, x + W / 2, y + top + lh * i + size * .80));
+    if (under) { g.font = `500 ${small}px ${FONT}`; g.fillText(under, x + W / 2, y + top + lh * lines.length + small * .84); } return { x, y, w: W, h: H };
+  }
+  function card(P, o) {
+    const w = o.w || 1080, h = o.h || 1350, u = w / 1080, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), i = o.house, mine = i >= 0 ? [i] : [], lit = Uint8Array.from(o.lit); if (i >= 0) { lit[i] = 1; }
+    const pad = { t: 300 * u, b: (o.all ? 430 : 300) * u, l: 50 * u, r: 50 * u }, a = P.fit(w, h, pad), least = w / 380; if (i >= 0 && a.z < least) { const k = .30; a.z = least; a.x = P.cx[i] * (1 - k) + a.x * k; a.y = P.cy[i] * (1 - k) + a.y * k; const dx = (P.cx[i] - a.x) * a.z, dy = (P.cy[i] - a.y) * a.z; if (Math.abs(dx) > w * .3) { a.x = P.cx[i] - Math.sign(dx) * w * .3 / a.z; } if (Math.abs(dy) > h * .16) { a.y = P.cy[i] - Math.sign(dy) * h * .16 / a.z; } }
+    const old = { v: P.v, o: P.o, mine: P.mine, pow: P.pow, tags: P.tags, old: P.old }; P.pow = new Float32Array(P.n); P.draw(c, { lit, mine, at: a, dpr: 2 * u }); const [hx, hy] = i >= 0 ? P.xy(i) : [w / 2, h / 2], foot = i >= 0 ? P.foot(i) : 0; Object.assign(P, old);
+    for (const [y, k, t] of [[0, 400 * u, 1], [h - (o.all ? 520 : 420) * u, (o.all ? 520 : 420) * u, 0]]) { const s = g.createLinearGradient(0, y, 0, y + k); s.addColorStop(t ? 0 : 1, 'rgba(6,7,8,.96)'); s.addColorStop(t ? .45 : .5, 'rgba(6,7,8,.62)'); s.addColorStop(t ? 1 : 0, 'rgba(6,7,8,0)'); g.fillStyle = s; g.fillRect(0, y, w, k); }
+    plate(g, 56 * u, 56 * u, o.sign || P.name, 92 * u, w - 220 * u, o.under);
+    g.textBaseline = 'alphabetic'; if (o.words && i >= 0) {
+      const s = 62 * u; g.font = `700 ${s}px ${FONT}`; const m = Math.min(w - 112 * u, g.measureText(o.words).width), below = hy < h * .66, y = below ? Math.max(hy + 60 * u, foot) + 130 * u : hy - 130 * u, x = Math.max(56 * u, Math.min(w - 56 * u - m, hx - m / 2)); g.textAlign = 'left';
+      g.strokeStyle = CORE; g.lineWidth = 3 * u; g.beginPath(); g.moveTo(hx, below ? Math.max(hy + 20 * u, foot + 10 * u) : hy - 34 * u); g.lineTo(hx, below ? y - s * .92 : y + s * .30); g.stroke(); g.lineJoin = 'round'; g.lineWidth = 16 * u; g.strokeStyle = 'rgba(6,7,8,.82)'; g.strokeText(o.words, x, y, m); g.fillStyle = CORE; g.fillText(o.words, x, y, m);
+    }
+    const W = w - 112 * u, fit = (t, k, q) => { g.font = `${k} ${q}px ${FONT}`; const m = g.measureText(t).width; if (m > W) { g.font = `${k} ${q * W / m}px ${FONT}`; } }; g.textAlign = 'left'; g.fillStyle = CORE;   // if the link is lost on the way, these two lines are all that is left
+    if (o.all) {   // the whole village lit: what it is, in one or two lines, and since when
+      const [t, since] = o.all, L = []; g.font = `700 ${62 * u}px ${FONT}`; for (const x of t.split(' ')) { const k = L.length - 1; if (k >= 0 && g.measureText(L[k] + ' ' + x).width < W) { L[k] += ' ' + x; } else { L.push(x); } } let y = h - (since ? 250 : 180) * u; for (const s of L.reverse()) { fit(s, 700, 62 * u); g.fillText(s, 56 * u, y); y -= 66 * u; } if (since) { fit(since, 400, 42 * u); g.fillStyle = SAY; g.fillText(since, 56 * u, h - 186 * u); g.fillStyle = CORE; }
+    } else if (o.ask) { fit(o.ask, 700, 62 * u); g.fillText(o.ask, 56 * u, h - 176 * u); } const link = o.link || 'cesio.es/enciende'; fit(link, 700, 74 * u); g.fillText(link, 56 * u, h - 86 * u);
+    g.font = `400 ${22 * u}px ${FONT}`; g.fillStyle = DIM; g.fillText(o.credit || '© Catastro', 56 * u, h - 36 * u); return c;
+  }
+  root.NightPlan = NP;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script><script>/* Reading big map files a piece at a time, straight from the page, with no server of ours: PMTiles (v3) and the vector tiles inside. No libraries.
+     const F = new Tiles.File(url)       F.tile(z, x, y) -> Promise of the bytes of a tile or null       F.meta() -> what the file says of itself
+     F.tile(z, x, y, { thing(type, rings), end() })   while it comes: each thing of its first layer (only its shape), and the end of the shapes. In these files the shapes come before what is said of them
+     Tiles.read(bytes, { building: f }, only) -> only: a Set, the properties that are wanted (the others are not even read)
+     Tiles.read(bytes, { building: f }) -> calls f(type, rings, props, extent, id) for each thing of that layer: type 1 points, 2 lines, 3 areas; rings = [[x, y, x, y …] …] in units of the tile
+   Tiles.sent: bytes and questions so far (for measuring) */
+(function (root) {
+  'use strict';
+  const S = { bytes: 0, asked: 0 };
+  const gunzip = b => NightPlan.gunzip(b), open = async (b, how) => how === 2 ? gunzip(b) : b;
+  async function range(url, a, n, tries = 3, part) {
+    for (let k = 1; ; k++) { try { const r = await (a === 0 && k === 1 && root.EARLY && root.EARLY[url] && !root.EARLY[url].bodyUsed && root.EARLY[url] || fetch(url, { headers: { Range: `bytes=${a}-${a + n - 1}` } })); if (r.status !== 206) { throw new Error('range ' + r.status); } const b = part && r.body && root.DecompressionStream ? await flow(r, part) : new Uint8Array(await r.arrayBuffer()); S.bytes += n; S.asked++; return b; } catch (e) { if (k >= tries) { throw e; } await new Promise(q => setTimeout(q, 400 * k)); } }
+  }
+  // an answer opened while it comes: a square of a big city weighs 1 MB, and a poor telephone network takes six seconds for that
+  async function flow(r, part) { const R = r.body.pipeThrough(new DecompressionStream('gzip')).getReader(); let b = new Uint8Array(1 << 19), n = 0; const s = shapes(part); for (;;) { const { done, value } = await R.read(); if (done) { break; } if (n + value.length > b.length) { const c = new Uint8Array(Math.max(2 * b.length, n + value.length)); c.set(b.subarray(0, n)); b = c; } b.set(value, n); n += value.length; s(b, n); } b = b.slice(0, n); b.open = true; return b; }
+  // the shapes of the first layer, as far as the bytes go: s(bytes, how many) as often as wanted
+  function shapes(part) {
+    let p = 0, over = false; return (b, n) => {
+      if (over) { return; } let q = p; const num = () => { let v = 0, s = 1, c; do { if (q >= n) { return -1; } c = b[q++]; v += (c & 127) * s; s *= 128; } while (c > 127); return v; }; if (!p) { if (num() !== 26 || num() < 0) { return; } p = q; }
+      for (;;) { q = p; const k = num(); if (k < 0) { return; } if (k === 120 || k === 40) { if (num() < 0) { return; } p = q; continue; } const L = k & 7 ? num() : -2; if (L === -1) { return; } if (L === -2 || k === 26) { over = true; part.end(); return; } if (q + L > n) { return; } p = q + L; if (k === 18) { let type = 0, g = null; pb(b, q, p, (t, a, z) => { if (t === 3) { type = a; } else if (t === 4) { g = [a, z]; } }); if (g) { part.thing(type, rings(b, g[0], g[1])); } } }
+    };
+  }
+  // the number of a tile along the Hilbert curve, as PMTiles counts them
+  function number(z, x, y) { let n = (4 ** z - 1) / 3; for (let s = 2 ** (z - 1); s >= 1; s /= 2) { const a = x & s ? 1 : 0, b = y & s ? 1 : 0; n += s * s * (3 * a ^ b); if (!b) { if (a) { x = 2 ** z - 1 - x; y = 2 ** z - 1 - y; } const t = x; x = y; y = t; } } return n; }
+  function File(url) { this.url = url; this.dirs = new Map(); }
+  File.prototype.head = function () {
+    return this.h || (this.h = range(this.url, 0, 16384).then(async b => {
+      if (String.fromCharCode(...b.subarray(0, 7)) !== 'PMTiles') { throw new Error('not a PMTiles'); } const v = new DataView(b.buffer), u = p => v.getUint32(p, true) + v.getUint32(p + 4, true) * 4294967296;
+      const h = { root: u(8), rootN: u(16), meta: u(24), metaN: u(32), leaf: u(40), data: u(56), inside: b[97], pack: b[98], min: b[100], max: b[101] }; h.dir = list(await open(b.subarray(h.root, h.root + h.rootN), h.inside)); return h;
+    }).catch(e => { this.h = null; throw e; }));
+  };
+  function list(b) {
+    let p = 0; const num = () => { let v = 0, s = 1, c; do { c = b[p++]; v += (c & 127) * s; s *= 128; } while (c > 127); return v; }, n = num(), id = new Float64Array(n), run = new Float64Array(n), len = new Float64Array(n), off = new Float64Array(n); let last = 0;
+    for (let i = 0; i < n; i++) { id[i] = last += num(); } for (let i = 0; i < n; i++) { run[i] = num(); } for (let i = 0; i < n; i++) { len[i] = num(); } for (let i = 0; i < n; i++) { const v = num(); off[i] = v === 0 && i ? off[i - 1] + len[i - 1] : v - 1; } return { id, run, len, off, n };
+  }
+  // the last forty tiles stay in memory: whoever moves along a city asks for the same ones again
+  File.prototype.tile = function (z, x, y, part) { const k = number(z, x, y), M = this.kept = this.kept || new Map(); let p = M.get(k); if (p) { M.delete(k); } else { p = this.fetch(z, x, y, part); p.catch(() => M.delete(k)); } M.set(k, p); if (M.size > 40) { M.delete(M.keys().next().value); } return p; };
+  File.prototype.fetch = async function (z, x, y, part) { const [at, n, how] = await this.find(z, x, y); if (!n) { return null; } const b = await range(this.url, at, n, 3, how === 2 ? part : null); return b.open ? b : open(b, how); };
+  File.prototype.size = async function (z, x, y) { return (await this.find(z, x, y))[1]; };   // how many bytes a tile has, without asking for it: 0 when there is none
+  File.prototype.find = async function (z, x, y) {
+    const h = await this.head(), t = number(z, x, y); let d = h.dir; for (let deep = 0; deep < 4; deep++) {
+      let a = 0, b = d.n - 1; while (a < b) { const m = a + b + 1 >> 1; if (d.id[m] <= t) { a = m; } else { b = m - 1; } } if (!d.n || d.id[a] > t) { return [0, 0, 0]; }
+      if (d.run[a] > 0) { return t >= d.id[a] + d.run[a] ? [0, 0, 0] : [h.data + d.off[a], d.len[a], h.pack]; }
+      const k = d.off[a], n = d.len[a]; if (!this.dirs.has(k)) { const q = range(this.url, h.leaf + k, n).then(c => open(c, h.inside)).then(list); this.dirs.set(k, q); q.catch(() => this.dirs.delete(k)); } d = await this.dirs.get(k);
+    } return [0, 0, 0];
+  };
+  File.prototype.meta = async function () { const h = await this.head(); return JSON.parse(new TextDecoder().decode(await open(await range(this.url, h.meta, h.metaN), h.inside))); };
+
+  // ---------- a vector tile (protocol buffers, read by hand)
+  const text = new TextDecoder(); function pb(b, p, e, f) {
+    const num = () => { let v = 0, s = 1, c; do { c = b[p++]; v += (c & 127) * s; s *= 128; } while (c > 127); return v; };
+    while (p < e) { const k = num(), w = k & 7, t = Math.floor(k / 8); if (w === 0) { f(t, num()); } else if (w === 2) { const n = num(); f(t, p, p + n); p += n; } else if (w === 5) { f(t, new DataView(b.buffer, b.byteOffset + p, 4).getFloat32(0, true)); p += 4; } else if (w === 1) { f(t, new DataView(b.buffer, b.byteOffset + p, 8).getFloat64(0, true)); p += 8; } else { throw new Error('tile'); } }
+  }
+  function rings(b, a, z) { const R = []; let r = null, x = 0, y = 0, q = a; const num = () => { let v = 0, s = 0, c; do { c = b[q++]; v |= (c & 127) << s; s += 7; } while (c > 127); return v >>> 0; }; while (q < z) { const c = num(), k = c & 7; for (let n = c >> 3; n > 0; n--) { if (k === 7) { r.push(r[0], r[1]); continue; } const dx = num(), dy = num(); x += dx >> 1 ^ -(dx & 1); y += dy >> 1 ^ -(dy & 1); if (k === 1) { R.push(r = []); } r.push(x, y); } } return R; }
+  function read(b, want, only) {
+    pb(b, 0, b.length, (t, p, e) => {
+      if (t !== 3) { return; } let name = '', extent = 4096; const keys = [], vals = [], F = []; pb(b, p, e, (t, a, z) => { if (t === 1) { name = text.decode(b.subarray(a, z)); } else if (t === 2) { F.push(a, z); } else if (t === 3) { keys.push(text.decode(b.subarray(a, z))); } else if (t === 5) { extent = a; } else if (t === 4) { vals.push(a, z); } });
+      const f = want[name] || want['*'] && want['*'](name); if (!f) { return; } const said = [], val = i => { if (said[i] === undefined) { let v = null; pb(b, vals[2 * i], vals[2 * i + 1], (k, q, r) => { v = k === 1 ? text.decode(b.subarray(q, r)) : k === 6 ? (q % 2 ? -(q + 1) / 2 : q / 2) : k === 7 ? !!q : q; }); said[i] = v; } return said[i]; }, use = keys.map(k => !only || only.has(k));
+      for (let i = 0; i < F.length; i += 2) {
+        let type = 0, g = null, tags = null, id = 0; pb(b, F[i], F[i + 1], (t, a, z) => { if (t === 3) { type = a; } else if (t === 4) { g = [a, z]; } else if (t === 2) { tags = [a, z]; } else if (t === 1) { id = a; } }); if (!g) { continue; }
+        let q = 0; const num = () => { let v = 0, s = 0, c; do { c = b[q++]; v |= (c & 127) << s; s += 7; } while (c > 127); return v >>> 0; }, props = {}; if (tags) { for (q = tags[0]; q < tags[1];) { const k = num(), v = num(); if (use[k]) { props[keys[k]] = val(v); } } }
+        f(type, rings(b, g[0], g[1]), props, extent, id);
+      }
+    });
+  }
+  // the same questions to a server that has each tile as a file: address with {z} {x} {y}
+  function Folder(where) { this.where = where; this.kept = new Map(); }
+  Folder.prototype.tile = function (z, x, y) { const k = number(z, x, y), M = this.kept; if (!M.has(k)) { const p = Promise.resolve(this.where).then(u => fetch(u.replace('{z}', z).replace('{x}', x).replace('{y}', y))).then(async r => { if (r.status === 404 || r.status === 204) { return null; } if (!r.ok) { throw new Error('tile ' + r.status); } const b = new Uint8Array(await r.arrayBuffer()); S.bytes += b.length; S.asked++; return b.length ? b : null; }); M.set(k, p); p.catch(() => M.delete(k)); if (M.size > 40) { M.delete(M.keys().next().value); } } return M.get(k); };
+  root.Tiles = { Folder, File, read, sent: S, number };
+})(typeof window === 'undefined' ? globalThis : window);
+</script><script>/* The plan of ANY town of the world, drawn when somebody asks for it: nothing is made beforehand and no server of ours is asked.
+     const P = await World.plan({ id: 'jp-1852663', name: '白川', lat, lon, pop })       -> a plan of night-plan.js (P.n houses, P.names, P.map …)
+     P.code(i) -> the number of a house: where it stands in the world, to 60 cm (26 bits to the east, 26 to the south). It is the same from any place and in any month. P.byCode(code) -> the house there, or -1
+     World.plan(place, { tick, early, at })   while the houses come: tick(house, R) with the shape of each one of the square of the middle, in metres from the place; early(plan) with that square alone, on which a house can already be lit; at: [lat, lon] another middle for these two (the house of a link)
+     World.plan(place, { still: true })   exactly around that point (somebody has moved there), without looking for the middle of the town
+   Houses, streets, water and names: Overture Maps (OpenStreetMap, Microsoft, Google, Esri …), ODbL; read a few squares at a time from its public files. If they do not answer: OpenFreeMap (only OpenStreetMap) */
+(function (root) {
+  'use strict';
+  const W = root.World = { release: '2026-12-16.0', releases: ['https://cesio.es/world-places/release.json', 'https://raw.githubusercontent.com/Ces107/world-places/site/release.json'], base: 'https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/', max: 9500 }, files = {}, second = { on: false, file: null }, file = n => second.on ? second.file || (second.file = new Tiles.Folder(fetch('https://tiles.openfreemap.org/planet').then(r => r.json()).then(j => j.tiles[0]))) : files[n] || (files[n] = new Tiles.File(`${W.base}${W.release}/${n}.pmtiles`));
+  const KY = 110574, WIDTH = { motorway: 7, trunk: 7, primary: 7, secondary: 7, tertiary: 5, residential: 5, unclassified: 5, living_street: 5, pedestrian: 5, unknown: 5, service: 2, track: 2, path: 2, footway: 2, steps: 2, cycleway: 2, bridleway: 2 };
+  const kx = lat => 111320 * Math.cos(lat * Math.PI / 180), tx = (lon, n) => (lon + 180) / 360 * n, ty = (lat, n) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n, lonOf = (x, n) => x / n * 360 - 180, latOf = (y, n) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
+  const wide = pop => pop ? Math.min(2500, Math.max(700, 1700 * Math.sqrt(pop / 3500 / Math.PI))) : 800;   // how far a town reaches: 3,500 people a km2, with room to spare
+
+  W.second = on => { if (on !== undefined) { second.on = !!on; } return second.on; };   // the second source, OpenFreeMap (only OpenStreetMap), when the first one does not answer
+  const other = {   // what the first source calls it -> what the second one does
+    building: ['building', p => ({ height: p.render_height || 0, id: 0 })], water: ['water', p => p],
+    segment: ['transportation', p => ({ subtype: /rail|transit|ferry|aerialway/.test(p.class) ? 'rail' : 'road', class: p.class === 'minor' ? 'residential' : p.class === 'path' ? p.subclass || 'path' : p.class })],
+    name: ['transportation_name', p => ({ subtype: 'road', class: 'name', '@name': p.name })]
+  };
+  const SAID = new Set(['id', 'is_underground', 'height', 'num_floors', '@name', 'name', 'class', 'subclass', 'subtype', '@geometry_source', 'render_height']);
+  // every tile that touches a circle, each asked once; f gets its things in metres from (lat, lon)
+  function reader(lat, lon) {
+    const K = kx(lat), had = new Map(); return async function (name, z, r, want) {
+      if (second.on) { z = 14; }
+      const n = 2 ** z, x0 = Math.floor(tx(lon - r / K, n)), x1 = Math.floor(tx(lon + r / K, n)), y0 = Math.floor(ty(lat + r / KY, n)), y1 = Math.floor(ty(lat - r / KY, n)), all = []; for (let x = x0; x <= x1; x++) { for (let y = y0; y <= y1; y++) { const k = [second.on ? Object.keys(want)[0] : name, z, x, y].join(); if (!had.has(k)) { had.set(k, 1); all.push([x, y]); } } }
+      await Promise.all(all.map(async ([x, y]) => {
+        const b = await file(name).tile(z, x, y); if (!b) { return; } const w = (lonOf(x, n) - lon) * K, e = (lonOf(x + 1, n) - lon) * K, t = (latOf(y, n) - lat) * KY, s = (latOf(y + 1, n) - lat) * KY, F = {}; for (const l in want) { const [as, turn] = second.on ? other[l] : [l, p => p]; F[as] = (type, R, props, ext, id) => { for (const p of R) { for (let i = 0; i < p.length; i += 2) { p[i] = w + p[i] * (e - w) / ext; p[i + 1] = t + p[i + 1] * (s - t) / ext; } } const p = turn(props), one = q => want[l](type, q, Object.assign({}, p), id, [w, s, e, t]); if (!second.on || type !== 3) { one(R); return; } let q = null; for (const r of R) { if (!q || area(r) * area(q[0]) > 0) { if (q) { one(q); } q = [r]; } else { q.push(r); } } if (q) { one(q); } }; }   /* the second source puts many houses in one thing: each outer ring is one */ Tiles.read(b, F, SAID);
+      }));
+    };
+  }
+  const area = p => { let s = 0; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { s += p[j] * p[i + 1] - p[i] * p[j + 1]; } return s / 2; };
+  const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+
+  // a plan from the first source; from the second when the first one fails. What the second cannot give either is an error of the page
+  W.plan = async function (t, o) {
+    await W.newest(); try { return await make(t, o || {}); } catch (e) { if (second.on || /no houses/.test(e.message)) { throw e; } second.on = true; try { return await make(t, o || {}); } catch (f) { if (!/no houses/.test(f.message)) { second.on = false; } throw f; } }
+  };
+  // which edition of the map is there today: release.json, written each week by a job. Without it, the one that this file knows
+  let asked = null; W.newest = () => asked || (asked = W.releases ? Promise.race([((root.EARLY && root.EARLY['release.json']) || fetch(W.releases[0])).then(r => { if (!r.ok) { throw 0; } return r.json(); }).catch(() => fetch(W.releases[1]).then(r => r.json())).then(j => { if (/^\d{4}-\d\d-\d\d\.\d+$/.test(j.release)) { W.release = j.release; } }), new Promise(f => setTimeout(f, 2500))]).catch(() => 0) : Promise.resolve());
+
+  // the towns of the map around a point, by squares of zoom 10 (40 km or less): ring 1 = nine squares, ring 3 = forty-nine
+  async function towns(t, ring, had) {
+    const K = kx(t.lat), n = 2 ** 10, X = Math.floor(tx(t.lon, n)), Y = Math.floor(ty(t.lat, n)), L = []; await Promise.all(Array.from({ length: (2 * ring + 1) ** 2 }, async (_, i) => { const x = X - ring + i % (2 * ring + 1), y = Y - ring + Math.floor(i / (2 * ring + 1)); if (had.has(x + ',' + y)) { return; } had.add(x + ',' + y); const b = await file('divisions').tile(10, (x + n) % n, y); if (b) { Tiles.read(b, { division: (type, R, p, ext) => { if (type === 1 && p.subtype === 'locality' && p['@name']) { const lon = lonOf(x + R[0][0] / ext, n), lat = latOf(y + R[0][1] / ext, n); L.push({ name: clean(p['@name']), lat, lon, pop: p.population || 0, cc: p.country || '', km: Math.hypot((lon - t.lon) * K, (lat - t.lat) * KY) / 1000 }); } } }); } }));
+    return L.sort((a, b) => a.km - b.km);
+  }
+  // the nearest towns that do have houses in the map: [{ name, lat, lon, km, cc }], the nearest first. Those of Spain have their own page
+  W.near = async function (t, most) {
+    const had = new Set(), out = []; for (const ring of [1, 3]) {
+      const L = (await towns(t, ring, had)).filter(o => o.cc !== 'ES'); for (let i = 0; i < L.length && i < 400 && out.length < (most || 3); i += 20) { const S = await Promise.all(L.slice(i, i + 20).map(o => W.weight(o.lat, o.lon))); S.forEach((s, k) => { if (s > 9000 && L[i + k].km > 1.5 && out.length < (most || 3)) { out.push(L[i + k]); } }); } if (out.length) { break; }
+    } return out;
+  };
+  // the same town where the map has it: the point of the list of names may be wrong (Sintra's is in the sea). key: how names are compared
+  W.named = async function (t, key) { const k = key(t.name), q = key(t.own || t.name); return (await towns(t, 1, new Set())).find(o => { const n = [key(o.name), ...o.name.split(' ').map(key)]; return o.km > 1.5 && (n.includes(k) || n.includes(q) || key(o.name).startsWith(q) && q.length > 3 && !o.name.toLowerCase().startsWith((t.own || t.name).toLowerCase() + ' ')); }) || null; };
+
+  // the first questions of any town, asked while somebody still writes its name
+  W.soon = some => W.newest().then(() => Promise.all((some || ['buildings', 'transportation']).map(n => file(n).head()))).catch(() => 0);
+  W.warm = h => { const G = 2 ** 26, x = Math.floor(h / G / 4096), y = Math.floor(h % G / 4096); if (x >= 0 && x < 16384 && y < 16384) { W.newest().then(() => file('buildings').find(14, x, y)).catch(() => 0); } };   // where the square of a house is in the file, before anything else is known
+  // is there a town with more houses near? The squares around a point by what they weigh: [lat, lon] of the heaviest, or null when the point is already in the best one
+  W.heavier = async function (lat, lon, km) { if (second.on) { return null; } const n = 2 ** 14, X = Math.floor(tx(lon, n)), Y = Math.floor(ty(lat, n)), k = Math.ceil(km * 1000 / (kx(lat) * 360 / n)), L = await Promise.all(Array.from({ length: (2 * k + 1) ** 2 }, async (_, i) => { const x = X - k + i % (2 * k + 1), y = Y - k + Math.floor(i / (2 * k + 1)); return [await file('buildings').size(14, (x + n) % n, y), x, y]; })), here = Math.max(...L.filter(q => Math.abs(q[1] - X) < 2 && Math.abs(q[2] - Y) < 2).map(q => q[0])); L.sort((a, b) => b[0] - a[0]); return L[0][0] > 2.5 * here ? [latOf(L[0][2] + .5, n), lonOf(L[0][1] + .5, n)] : null; };
+  W.weight = async (lat, lon) => { const n = 2 ** 14, x = Math.floor(tx(lon, n)), y = Math.floor(ty(lat, n)); return file('buildings').size(14, x, y); };
+
+  // Spain has its own page, with its own count: which houses of a plan stand there. Only asked near its borders, of the divisions of the map
+  const near = (lat, lon) => lat > 35 && lat < 44.2 && lon > -9.6 && lon < 4.6 || lat > 27.4 && lat < 29.6 && lon > -18.4 && lon < -13.2;
+  W.inSpain = async function (list) {   // [[lat, lon] …] -> [true …]
+    if (!list.length || !near(...list[0])) { return list.map(() => false); } const n = 2 ** 12, T = new Map(); return Promise.all(list.map(async ([lat, lon]) => {
+      const x = tx(lon, n), y = ty(lat, n), k = Math.floor(x) + ',' + Math.floor(y); if (!T.has(k)) { T.set(k, file('divisions').tile(12, Math.floor(x), Math.floor(y)).then(b => { const A = []; if (b) { Tiles.read(b, { division_area: (type, R, p, ext) => { if (type === 3 && p.country === 'ES') { A.push(R.map(q => q.map(v => v / ext))); } } }); } return A; })); }
+      const a = x % 1, b = y % 1; for (const R of await T.get(k)) { let c = false; for (const q of R) { for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) { if (q[i + 1] > b !== q[j + 1] > b && a < (q[j] - q[i]) * (b - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) { c = !c; } } } if (c) { return true; } } return false;
+    }));
+  };
+
+  async function make(t, o) {
+    const lat = t.lat, lon = t.lon, get = reader(lat, lon), B = new Map(); let shift = [0, 0], r = wide(t.pop);
+    const house = (type, R, p, id, box) => {
+      if (type !== 3 || p.is_underground || !R.length) { return; } const a = -area(R[0]); let big = 0; for (const q of R) { big = Math.max(big, Math.abs(area(q))); } if (big < 18 || big > 60000) { return; } if (second.on) { p.id = p['@name'] = null; } const was = p.id && B.get(p.id); if (was && was.big >= big) { return; }
+      let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9; for (const q of R) { for (let i = 0; i < q.length; i += 2) { a0 = Math.min(a0, q[i]); a1 = Math.max(a1, q[i]); b0 = Math.min(b0, q[i + 1]); b1 = Math.max(b1, q[i + 1]); } }
+      if (second.on) { const x = (a0 + a1) / 2, y = (b0 + b1) / 2; if (x < box[0] || x >= box[2] || y < box[1] || y >= box[3]) { return; } p.id = Math.round(x * 2) + ',' + Math.round(y * 2); }   // it has no numbers, and a house on an edge comes in two tiles
+      B.set(p.id, { R, big, sign: a < 0 ? -1 : 1, x: (a0 + a1) / 2, y: (b0 + b1) / 2, h: p.height || 0, fl: p.num_floors || 0, name: clean(p['@name']), kind: `${p.class || ''} ${p.subtype || ''}`, roof: 0, src: p['@geometry_source'] || '' });
+    };
+    if (o.still) { r = 1100; } if (o.early && !second.on) { await soon(t, o, r).catch(() => 0); } await get('buildings', 14, Math.min(r, 1100), { building: house });
+    // the middle: from the point of the list to where the houses are thickest, a few steps, never far
+    const heart = (x, y, s, far) => { for (let k = 0; k < 6; k++) { let g = 0, a = 0, b = 0; for (const h of B.values()) { const d = (h.x - x) ** 2 + (h.y - y) ** 2; if (d < 9 * s * s) { const w = Math.exp(-d / s / s); g += w; a += w * h.x; b += w * h.y; } } if (g < 3) { break; } x = a / g; y = b / g; } const d = Math.hypot(x, y); return d > far ? [x * far / d, y * far / d] : [x, y]; };
+    if (B.size < 25 && !o.still) { await get('buildings', 14, 2300, { building: house }); }   // the point stands beside the town
+    if (!o.still) { shift = heart(0, 0, B.size < 25 ? 900 : 380, 1500); } const reach = Math.hypot(...shift) + r; if (reach > 1100) { await get('buildings', 14, Math.min(3400, reach), { building: house }); }
+    let L = [...B.values()].map(h => Object.assign(h, { d: Math.hypot(h.x - shift[0], h.y - shift[1]) })).filter(h => h.d <= r).sort((a, b) => a.d - b.d); const cut = L.length > W.max; if (cut) { L = L.slice(0, W.max); r = L[L.length - 1].d; } else if (L.length > 20) { r = Math.min(r, Math.max(300, L[Math.floor(L.length * .97)].d + 60)); L = L.filter(h => h.d <= r); }
+    if (!L.length) { throw new Error('no houses'); }
+    return assemble(t, lat, lon, L, shift, r, reach, get, cut, !!o.still);
+  }
+  // the square of the middle by itself, from its shapes alone: resolves when they are all there, long before the rest of the square
+  function soon(t, o, r) {
+    const [lat, lon] = o.at || [t.lat, t.lon], n = 2 ** 14, x = Math.floor(tx(lon, n)), y = Math.floor(ty(lat, n)), K = kx(lat), w = (lonOf(x, n) - lon) * K, e = (lonOf(x + 1, n) - lon) * K, u = (latOf(y, n) - lat) * KY, s = (latOf(y + 1, n) - lat) * KY, L = [];
+    return new Promise((done, bad) => {
+      const thing = (type, R) => {
+        if (type !== 3 || !R.length) { return; } let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9, big = 0; for (const p of R) { for (let i = 0; i < p.length; i += 2) { p[i] = w + p[i] * (e - w) / 4096; p[i + 1] = u + p[i + 1] * (s - u) / 4096; a0 = Math.min(a0, p[i]); a1 = Math.max(a1, p[i]); b0 = Math.min(b0, p[i + 1]); b1 = Math.max(b1, p[i + 1]); } big = Math.max(big, Math.abs(area(p))); }
+        const X = (a0 + a1) / 2, Y = (b0 + b1) / 2; if (big < 18 || big > 60000 || X < w || X >= e || Y < s || Y >= u) { return; } const h = { R, big, x: X, y: Y, h: 0, fl: 0, name: '', kind: '', src: '', d: Math.hypot(X, Y) }; L.push(h); if (o.tick) { o.tick(h, lat, lon); }
+      }, end = () => { done(); setTimeout(() => { if (L.length < 25) { return; } const N = L.filter(h => h.d < Math.min(Math.max(r, 700), 900)).sort((a, b) => a.d - b.d).slice(0, 2500); if (N.length > 24) { const far = N[N.length - 1].d; o.early(assemble(t, lat, lon, N, [0, 0], far, far, reader(lat, lon), false, true)); } }, 0); };
+      file('buildings').tile(14, x, y, { thing, end }).then(() => done(), bad);
+    });
+  }
+  function assemble(t, lat, lon, L, shift, r, reach, get, cut, still) {
+    const [sx, sy] = shift, X = [], Y = [], first = [0], at = [0], hole = [], n = L.length, fl = new Int32Array(n), mon = {}, one = new Int32Array(n).fill(1), zero = new Int32Array(n);
+    L.sort((a, b) => a.y - b.y || a.x - b.x); L.forEach((h, i) => {
+      for (const q of h.R) { const big = Math.abs(area(q)), inner = area(q) * area(h.R[0]) < 0; if (big < 8) { continue; } hole.push(inner); for (let k = 0; k < q.length; k += 2) { X.push(q[k] - sx); Y.push(q[k + 1] - sy); } at.push(X.length); } first.push(hole.length); const f = h.fl || (h.h ? Math.max(1, Math.round(h.h / 3.1)) : 1); fl[i] = Math.min(40, f) * 2 + 1;
+      if (h.name && h.name.length < 40) { mon[i] = [h.name, 0, 0, /church|chapel|cathedral|religious|mosque|temple|shrine|synagogue/.test(h.kind) ? 'c' : '']; }
+    });
+    const lat0 = lat + sy / KY, lon0 = lon + sx / kx(lat), P = NightPlan.make(t.id, { name: t.name, lat: lat0, lon: lon0, r: Math.round(r), n, mon: W.few(mon, L) }, { n, use: zero, homes: one, fl, top: zero, first: Int32Array.from(first), at, hole, X: Float32Array.from(X), Y: Float32Array.from(Y) });
+    P.cut = cut; P.still = still; P.src = L.reduce((a, h) => { a[h.src] = (a[h.src] || 0) + 1; return a; }, {});
+    P.cells = () => { const n = 2 ** 14, d = r / kx(lat0), e = r / KY, L = []; for (let x = Math.floor(tx(lon0 - d, n)); x <= Math.floor(tx(lon0 + d, n)); x++) { for (let y = Math.floor(ty(lat0 + e, n)); y <= Math.floor(ty(lat0 - e, n)); y++) { L.push(x * n + y); } } return L; };   // the squares of the world this plan stands on, for the lights
+    const G = 2 ** 26; P.code = i => Math.floor(tx(lon0 + P.cx[i] / P.kx, G)) * G + Math.floor(ty(lat0 + P.cy[i] / KY, G)); P.kx = kx(lat0);
+    P.byCode = c => P.nearest((lonOf(Math.floor(c / G) + .5, G) - lon0) * P.kx, (latOf(c % G + .5, G) - lat0) * KY, 6); P.where = (x, y) => [lat0 + y / KY, lon0 + x / P.kx];
+    // streets and water after the houses: the plan is complete without them
+    let asked = null; P.streets = () => asked || (asked = (async () => {
+      const S = [], M = { streets: S, doors: [], water: [], land: null, lines: [] }, line = (type, R, p) => { if (type !== 2 || p.subtype !== 'road' && p.subtype) { return; } const w = WIDTH[p.class || 'unknown']; if (!w || /sidewalk|crosswalk|driveway|parking_aisle/.test(p.subclass || '')) { return; } for (const q of R) { const pts = new Float32Array(q.length); let near = 0; for (let i = 0; i < q.length; i += 2) { pts[i] = q[i] - sx; pts[i + 1] = q[i + 1] - sy; near |= Math.hypot(pts[i], pts[i + 1]) < r + 80; } if (near) { S.push({ name: clean(p['@name']), w, pts }); } } };
+      await Promise.all([get('transportation', 14, reach, { segment: line }), second.on ? get('names', 14, reach, { name: (type, R, p) => { if (type === 2 && p['@name']) { for (const q of R) { S.push({ name: clean(p['@name']), w: 0, pts: Float32Array.from(q, (v, i) => v - (i % 2 ? sy : sx)) }); } } } }) : null, get('base', 13, reach, { water: (type, R, p) => { if (type === 3 && !/swimming_pool|fountain/.test(p.class || '')) { for (const q of R) { if (area(q) * area(R[0]) > 0) { M.water.push(q.map((v, i) => v - (i % 2 ? sy : sx))); } } } } }).catch(() => null)]); if (!S.length) { throw new Error('no streets'); } P.map = M; P.tags = null; return P;
+    })().catch(e => { asked = null; throw e; })); return P;
+  };
+  // of the buildings with a name, a few: churches first, then the largest
+  W.few = (mon, L) => Object.fromEntries(Object.entries(mon).sort((a, b) => (b[1][3] === 'c') - (a[1][3] === 'c') || L[b[0]].big - L[a[0]].big).slice(0, 14));
+})(typeof window === 'undefined' ? globalThis : window);
+</script><script>/* Any town of the world by its name, in any alphabet, while somebody types. The files are made by Ces107/world-places (GeoNames, CC BY 4.0); the page asks for one or two of about 20 kB.
+     Names.find('munchen', 'de') -> Promise of [{ id: 'de-2867714', name, own: its name there, reg, cc, land, lat, lon, pop, same: called exactly so, near: only written nearly so }], the best first
+     Names.place('de-2867714') -> Promise of one, for a link */
+(function (root) {
+  'use strict';
+  const N = root.Names = { base: 'https://cesio.es/world-places/', spare: 'https://raw.githubusercontent.com/Ces107/world-places/site/', find, place, key, land }, kept = new Map();
+  const get = f => { let p = kept.get(f); if (!p) { const from = b => ((b === N.base && root.EARLY && root.EARLY[f]) || fetch(b + f)).then(r => { if (!r.ok) { throw new Error(f); } return r.arrayBuffer(); }).then(async b => JSON.parse(new TextDecoder().decode(await NightPlan.gunzip(new Uint8Array(b))))); p = from(N.base).catch(() => from(N.spare)); kept.set(f, p); p.catch(() => kept.delete(f)); if (kept.size > 60) { const k = [...kept.keys()].find(v => v !== 'index.gz'); kept.delete(k); } } return p; };
+  const OTHER = { 'ß': 'ss', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'ı': 'i', 'æ': 'ae', 'œ': 'oe', 'ð': 'd', 'þ': 'th' };   // the same as tools/names.py
+  function key(s) { return String(s || '').toLowerCase().replace(/[ßøłđıæœðþ]/g, c => OTHER[c]).normalize('NFKD').replace(/(?![\u0900-\u109f\u3099\u309a])\p{Mn}/gu, '').replace(/[^\p{L}\p{N}\p{Mn}\p{Mc}]/gu, ''); }
+  const names = {}; function land(cc, lang) { const l = lang || 'en'; try { return (names[l] = names[l] || new Intl.DisplayNames([l], { type: 'region' })).of(cc.toUpperCase()); } catch (e) { return cc.toUpperCase(); } }
+  const less = (a, b) => { const x = [...a], y = [...b]; for (let i = 0; i < x.length && i < y.length; i++) { const d = x[i].codePointAt(0) - y[i].codePointAt(0); if (d) { return d < 0; } } return x.length < y.length; };   // Python's order, by code point
+  const block = (K, q) => { let a = 0, b = K.length - 1; while (a < b) { const m = a + b + 1 >> 1; if (less(K[m], q)) { a = m; } else { b = m - 1; } } return a; };   // the last block that begins before q
+  const one = (r, R, q) => ({ id: r[1].toLowerCase() + '-' + r[5], name: r[0], own: r[7] || r[0], reg: R[r[2]], cc: r[1], lat: r[3] / 1e4, lon: r[4] / 1e4, pop: r[6], k: key(r[0]), whole: !!r[8] });
+  const apart = (a, b, most) => { if (Math.abs(a.length - b.length) > most) { return 9; } let p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) { c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); } p = c; } return p[b.length]; };
+  let regions = {}; const region = (o, lang) => (regions[o.cc + '|' + o.reg] || {})[lang] || o.reg;
+  async function rows(q) {   // the names that begin so
+    const I = await get('index.gz'); if (I.set === undefined) { I.set = new Set(I.t); } if (I.set.has(q)) { const f = await get('t/' + [...q].map(c => c.codePointAt(0).toString(16)).join('-') + '.gz'); return f.t.map(r => one(r, f.r)); }
+    const a = block(I.k, q), L = []; for (let n = a; n < I.k.length && n < a + 4; n++) { if (n > a && !(I.k[n].startsWith(q) || less(I.k[n], q))) { break; } L.push(get('b/' + n + '.gz')); } return (await Promise.all(L)).flatMap(f => f.t.map(r => one(r, f.r)));
+  }
+  async function find(text, lang, most) {
+    const [first, ...rest] = String(text).split(/[,(]/), q = key(first), more = key(rest.join('')); if (!q) { return []; } let all = await rows(q); lands(); let L = all.filter(o => o.k.startsWith(q)), near = false;
+    if (!L.length && !rest.length) {   // «San Antonio Texas»: the last words may be the region or the country
+      const w = String(text).trim().split(/\s+/); for (let i = w.length - 1; i > 0 && !L.length; i--) { const a = key(w.slice(0, i).join('')), b = key(w.slice(i).join('')); L = (await rows(a)).filter(o => o.k === a && (key(o.reg).startsWith(b) || key(land(o.cc, lang)).startsWith(b) || key(land(o.cc, 'en')).startsWith(b))); }
+    }
+    if (more) { L = L.filter(o => key(o.reg).startsWith(more) || key(land(o.cc, lang)).startsWith(more) || key(land(o.cc, 'en')).startsWith(more) || o.cc.toLowerCase() === more); }
+    if (!L.length && !more && /^.{2,}[村町市區区县縣]$/u.test(q)) { return find(q.slice(0, -1), lang, most); }   // 白川村: the list has the place without the word for village, town or city
+    if (!L.length && q.length > 3 && !more) { near = true; const m = q.length > 6 ? 2 : 1; all = all.concat(await rows(q.slice(0, Math.max(2, q.length - 3))).catch(() => [])); L = all.filter(o => apart(q, o.k, m) <= m); }
+    const seen = new Set(), rank = o => (o.k === q ? 0 : 1), home = (/-([A-Z]{2})$/.exec(typeof navigator === 'undefined' ? '' : navigator.language || '') || [])[1], known = o => (o.pop + 1) * (o.name === o.own ? 10 : 1) * (o.cc === home ? 20 : 1); /* a town called so today, before one that was called so once */ L.sort((a, b) => rank(a) - rank(b) || known(b) - known(a) || (b.name === b.own || b.whole) - (a.name === a.own || a.whole) || a.k.length - b.k.length); L = L.filter(o => !seen.has(o.id) && seen.add(o.id)); const big = L.find(o => rank(o) && o.pop > 100000 && o.pop > 20 * ((L[0] || {}).pop || 1)); if (big && L[0] !== big) { L = [big, ...L.filter(o => o !== big)]; }   // «Lon»: London before the villages called Lon
+    return L.slice(0, most || 30).map(o => Object.assign(o, { regHere: region(o, lang), land: land(o.cc, lang), same: o.k === q, near }));
+  }
+  async function place(id) { const n = +id.split('-')[1], f = await get(`i/${Math.floor(n / 3000)}.gz`), r = f.p[n]; if (!r) { throw new Error('no place ' + id); } return { id, name: r[0], own: r[0], reg: f.r[r[2]], cc: r[1], lat: r[3] / 1e4, lon: r[4] / 1e4, pop: r[5] }; }
+  const lands = N.lands = () => get('regions.gz').then(r => { regions = r; }).catch(() => 0);   // the regions in the six languages, 250 kB: after what is more urgent
+  N.region = region; N.soon = () => get('index.gz');
+})(typeof window === 'undefined' ? globalThis : window);
+</script><script>/* The lights of everybody. The server knows a house by where it stands (World.code) and nothing about who.
+     Lights.of(P) -> Promise of the numbers lit on that plan        Lights.light(code) -> Promise of 'mine' | 'lit already' | 'closed' | 'later'
+     Lights.off(code) -> Promise of true: only the one this phone has just lit        Lights.mine -> { code: { d: day, k: key, w: 1 while it waits to be sent } }   Lights.world() -> { lit, map } */
+(function () {
+  'use strict';
+  const API = (/^(localhost|127\.)/.test(location.hostname) && new URLSearchParams(location.search).get('api') || 'https://gamekit-api.onrender.com') + '/v1/world', ME = 'light', mine = (() => { try { return JSON.parse(localStorage.getItem(ME)) || {}; } catch (e) { return {}; } })(), keep = () => { try { localStorage.setItem(ME, JSON.stringify(mine)); } catch (e) { /* closed store: until the page is left */ } };
+  const ask = async (path, body) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000); try { const r = await fetch(API + path, { signal: c.signal, ...(body ? { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain' } } : {}) }); if (!r.ok) { throw Object.assign(new Error('lights ' + r.status), { status: r.status }); } return await r.json(); } finally { clearTimeout(t); } };
+  const S = 2 ** 26, codes = (cell, b64) => { const b = atob(b64), x = Math.floor(cell / 16384) * 4096, y = cell % 16384 * 4096, L = []; for (let i = 0; i < b.length; i += 3) { const v = b.charCodeAt(i) << 16 | b.charCodeAt(i + 1) << 8 | b.charCodeAt(i + 2); L.push((x + (v >> 12)) * S + y + (v & 4095)); } return L; };
+  async function send(list) { const r = await ask('', { houses: list }), shut = new Set(r.closed || []); for (const h of list) { if (shut.has(h)) { delete mine[h]; } else if (mine[h]) { mine[h] = { d: mine[h].d, ...(r.fresh[h] ? { k: r.fresh[h] } : {}) }; } } keep(); return r; }
+  window.Lights = {
+    mine,
+    async of(P, also) {
+      const all = P.cells(), here = Object.keys(mine).map(Number).filter(h => P.byCode(h) >= 0).concat(also || []), wait = here.filter(h => mine[h] && mine[h].w); if (wait.length) { await send(wait.slice(0, 60)).catch(() => 0); }
+      const out = await Promise.all(Array.from({ length: Math.ceil(all.length / 48) }, (_, i) => ask('/' + all.slice(i * 48, i * 48 + 48).join(',') + (i || !here.length ? '' : '?ask=' + here.slice(-10).join(',')))));
+      for (const o of out) { for (const h of o.closed || []) { delete mine[h]; keep(); } } return out.flatMap(o => Object.entries(o.lit).flatMap(([c, b]) => codes(+c, b)));
+    },
+    async light(h) { mine[h] = { d: new Date().toISOString().slice(0, 10), w: 1 }; keep(); try { const r = await send([h]); return r.closed ? 'closed' : r.fresh[h] ? 'mine' : 'lit already'; } catch (e) { return 'later'; } },
+    async off(h) { const m = mine[h]; if (m && m.k) { await ask('', { off: h, key: m.k }); } delete mine[h]; keep(); return true; },
+    world: () => ask('')
+  };
+})();
+</script><script>/* What the page says. {n} {m} {t}: numbers and the town. No sentence speaks as a slogan; each one is understood alone. */
+window.WORDS = {
+  en: { title: 'Light Your Town', what: 'Find your town, anywhere in the world, and turn on the light of your house.', field: 'Your town', none: 'No town with that name. Try how it is written there.', near: 'Not found as written. Close to it:', wait: 'Drawing the houses…', tap: 'Tap your house to turn its light on', one: '1 house lit. This map has {m} buildings.', many: '{n} houses lit. This map has {m} buildings.', send: 'Send the picture', off: 'Turn it off', back: 'Another town', empty: 'The map has no houses here yet.', lost: 'The map did not answer. Check the connection and try again.', again: 'Try again', mine: 'My house', ask: 'Is yours lit?', people: '{n} people', oneHere: '1 house lit here', manyHere: '{n} houses lit here', few: 'Many houses of this town are still missing from the map.', dark: 'Keep a house dark', darkTap: 'Tap the house that should stay dark', darkSay: 'Send us the number of this house. We will turn it off and nobody will be able to light it.', darkSend: 'Send the message', darkMail: 'Please leave this house dark:', no: 'Cancel', closed: 'Somebody has asked for this house to stay dark.', nearest: 'The nearest places with houses on the map:', lostLight: 'There was no answer. Try again in a moment.', guest: 'This house is lit. Tap yours to turn its light on.', sent: 'I have turned on a light in {t}.', game: 'We also make Teselo, a free block puzzle for Android', copy: 'Copy the link', copied: 'Copied', save: 'Save the picture', close: 'Close', hold: 'Take a screenshot to keep the picture.' },
+  es: { title: 'Enciende tu pueblo', what: 'Busca tu pueblo, en cualquier parte del mundo, y enciende la luz de tu casa.', field: 'Tu pueblo', none: 'No hay ningún pueblo con ese nombre. Prueba como se escribe allí.', near: 'Escrito así no aparece. Se parecen:', wait: 'Dibujando las casas…', tap: 'Toca tu casa para encender su luz', one: '1 casa encendida. Este plano tiene {m} edificios.', many: '{n} casas encendidas. Este plano tiene {m} edificios.', send: 'Enviar la imagen', off: 'Apagarla', back: 'Otro pueblo', empty: 'El mapa todavía no tiene casas aquí.', lost: 'El mapa no ha contestado. Mira la conexión y prueba otra vez.', again: 'Probar otra vez', mine: 'Mi casa', ask: '¿Está encendida la tuya?', people: '{n} habitantes', oneHere: '1 casa encendida aquí', manyHere: '{n} casas encendidas aquí', few: 'En el mapa faltan todavía muchas casas de este pueblo.', dark: 'Dejar una casa a oscuras', darkTap: 'Toca la casa que tiene que quedarse a oscuras', darkSay: 'Mándanos el número de esta casa. La apagaremos y nadie podrá encenderla.', darkSend: 'Enviar el mensaje', darkMail: 'Dejad esta casa a oscuras, por favor:', no: 'Cancelar', closed: 'Alguien ha pedido que esta casa se quede a oscuras.', nearest: 'Los sitios más cercanos que tienen casas en el mapa:', lostLight: 'No ha habido respuesta. Prueba otra vez dentro de un momento.', guest: 'Esta casa está encendida. Toca la tuya para encender su luz.', sent: 'He encendido una luz en {t}.', game: 'También hacemos Teselo, un juego de bloques gratis para Android', copy: 'Copiar el enlace', copied: 'Copiado', save: 'Guardar la imagen', close: 'Cerrar', hold: 'Haz una captura de pantalla para guardar la imagen.' },
+  fr: { title: 'Allume ta ville', what: 'Trouve ta commune, partout dans le monde, et allume la lumière de ta maison.', field: 'Ta ville ou ton village', none: 'Aucun lieu de ce nom. Essaie comme on l’écrit sur place.', near: 'Introuvable écrit ainsi. Noms proches :', wait: 'Les maisons se dessinent…', tap: 'Touche ta maison pour allumer sa lumière', one: '1 maison allumée. Ce plan a {m} bâtiments.', many: '{n} maisons allumées. Ce plan a {m} bâtiments.', send: 'Envoyer l’image', off: 'Éteindre', back: 'Un autre lieu', empty: 'La carte n’a pas encore de maisons ici.', lost: 'La carte n’a pas répondu. Vérifie la connexion et réessaie.', again: 'Réessayer', mine: 'Ma maison', ask: 'La tienne est allumée ?', people: '{n} habitants', oneHere: '1 maison allumée ici', manyHere: '{n} maisons allumées ici', few: 'Beaucoup de maisons d’ici manquent encore sur la carte.', dark: 'Laisser une maison éteinte', darkTap: 'Touche la maison qui doit rester éteinte', darkSay: 'Envoie-nous le numéro de cette maison. Nous l’éteindrons et personne ne pourra l’allumer.', darkSend: 'Envoyer le message', darkMail: 'Merci de laisser cette maison éteinte :', no: 'Annuler', closed: 'Quelqu’un a demandé que cette maison reste éteinte.', nearest: 'Les lieux les plus proches qui ont des maisons sur la carte :', lostLight: 'Pas de réponse. Réessaie dans un instant.', guest: 'Cette maison est allumée. Touche la tienne pour allumer sa lumière.', sent: 'J’ai allumé une lumière. Lieu : {t}.', game: 'Nous faisons aussi Teselo, un jeu de blocs gratuit pour Android (en anglais)', copy: 'Copier le lien', copied: 'Copié', save: 'Enregistrer l’image', close: 'Fermer', hold: 'Fais une capture d’écran pour garder l’image.' },
+  de: { title: 'Licht an in deinem Ort', what: 'Finde deinen Ort, überall auf der Welt, und mach das Licht in deinem Haus an.', field: 'Dein Ort', none: 'Kein Ort mit diesem Namen. Versuch es so, wie man ihn dort schreibt.', near: 'So geschrieben nicht gefunden. Ähnlich:', wait: 'Die Häuser werden gezeichnet…', tap: 'Tippe auf dein Haus, um das Licht anzumachen', one: '1 Haus hat Licht. Dieser Plan hat {m} Gebäude.', many: '{n} Häuser haben Licht. Dieser Plan hat {m} Gebäude.', send: 'Bild senden', off: 'Licht aus', back: 'Anderer Ort', empty: 'Die Karte hat hier noch keine Häuser.', lost: 'Die Karte hat nicht geantwortet. Prüf die Verbindung und versuch es noch einmal.', again: 'Noch einmal', mine: 'Mein Haus', ask: 'Brennt bei dir Licht?', people: '{n} Einwohner', oneHere: '1 Haus hat hier Licht', manyHere: '{n} Häuser haben hier Licht', few: 'Auf der Karte fehlen noch viele Häuser dieses Ortes.', dark: 'Ein Haus dunkel lassen', darkTap: 'Tippe auf das Haus, das dunkel bleiben soll', darkSay: 'Schick uns die Nummer dieses Hauses. Wir machen das Licht aus und niemand kann es mehr anmachen.', darkSend: 'Nachricht senden', darkMail: 'Bitte lasst dieses Haus dunkel:', no: 'Abbrechen', closed: 'Jemand hat darum gebeten, dass dieses Haus dunkel bleibt.', nearest: 'Die nächsten Orte mit Häusern auf der Karte:', lostLight: 'Keine Antwort. Versuch es gleich noch einmal.', guest: 'Dieses Haus hat Licht. Tippe auf deins, um das Licht anzumachen.', sent: 'Ich habe ein Licht angemacht. Ort: {t}.', game: 'Von uns ist auch Teselo, ein kostenloses Blockpuzzle für Android (auf Englisch)', copy: 'Link kopieren', copied: 'Kopiert', save: 'Bild speichern', close: 'Schließen', hold: 'Mach einen Screenshot, um das Bild zu behalten.' },
+  pt: { title: 'Acenda a sua cidade', what: 'Encontre a sua cidade, em qualquer lugar do mundo, e acenda a luz da sua casa.', field: 'Sua cidade', none: 'Nenhuma cidade com esse nome. Tente como se escreve lá.', near: 'Escrito assim não aparece. Parecidos:', wait: 'Desenhando as casas…', tap: 'Toque na sua casa para acender a luz', one: '1 casa acesa. Este mapa tem {m} construções.', many: '{n} casas acesas. Este mapa tem {m} construções.', send: 'Enviar a imagem', off: 'Apagar', back: 'Outra cidade', empty: 'O mapa ainda não tem casas aqui.', lost: 'O mapa não respondeu. Veja a conexão e tente de novo.', again: 'Tentar de novo', mine: 'Minha casa', ask: 'A sua está acesa?', people: '{n} habitantes', oneHere: '1 casa acesa aqui', manyHere: '{n} casas acesas aqui', few: 'Ainda faltam no mapa muitas casas desta cidade.', dark: 'Deixar uma casa apagada', darkTap: 'Toque na casa que deve ficar apagada', darkSay: 'Envie para nós o número desta casa. Vamos apagá-la e ninguém poderá acendê-la.', darkSend: 'Enviar a mensagem', darkMail: 'Por favor, deixem esta casa apagada:', no: 'Cancelar', closed: 'Alguém pediu que esta casa fique apagada.', nearest: 'Os lugares mais próximos que têm casas no mapa:', lostLight: 'Não houve resposta. Tente de novo daqui a pouco.', guest: 'Esta casa está acesa. Toque na sua para acender a luz.', sent: 'Acendi uma luz em {t}.', game: 'Também fazemos o Teselo, um jogo de blocos grátis para Android', copy: 'Copiar o link', copied: 'Copiado', save: 'Salvar a imagem', close: 'Fechar', hold: 'Faça uma captura de tela para guardar a imagem.' },
+  it: { title: 'Accendi il tuo paese', what: 'Trova il tuo paese, in qualsiasi parte del mondo, e accendi la luce di casa tua.', field: 'Il tuo paese', none: 'Nessun paese con questo nome. Prova come si scrive lì.', near: 'Scritto così non c’è. Nomi simili:', wait: 'Sto disegnando le case…', tap: 'Tocca la tua casa per accendere la luce', one: '1 casa accesa. Questa mappa ha {m} edifici.', many: '{n} case accese. Questa mappa ha {m} edifici.', send: 'Invia l’immagine', off: 'Spegni', back: 'Un altro paese', empty: 'La mappa non ha ancora case qui.', lost: 'La mappa non ha risposto. Controlla la connessione e riprova.', again: 'Riprova', mine: 'Casa mia', ask: 'La tua è accesa?', people: '{n} abitanti', oneHere: '1 casa accesa qui', manyHere: '{n} case accese qui', few: 'Sulla mappa mancano ancora molte case di questo paese.', dark: 'Lasciare una casa al buio', darkTap: 'Tocca la casa che deve restare al buio', darkSay: 'Mandaci il numero di questa casa. La spegneremo e nessuno potrà accenderla.', darkSend: 'Invia il messaggio', darkMail: 'Per favore, lasciate questa casa al buio:', no: 'Annulla', closed: 'Qualcuno ha chiesto che questa casa resti al buio.', nearest: 'I luoghi più vicini che hanno case sulla mappa:', lostLight: 'Nessuna risposta. Riprova tra un momento.', guest: 'Questa casa è accesa. Tocca la tua per accendere la luce.', sent: 'Ho acceso una luce. Il paese: {t}.', game: 'Facciamo anche Teselo, un gioco di blocchi gratuito per Android (in inglese)', copy: 'Copia il link', copied: 'Copiato', save: 'Salva l’immagine', close: 'Chiudi', hold: 'Fai uno screenshot per tenere l’immagine.' }
+};
+</script><script>/[?&](p|at)=/.test(location.search)||document.write('<script src="dots.js"><\/script>')</script><script>/* One page for any town of the world: the search, the plan, the light of a house, the picture to send.
+   Addresses: ?p=fr-2989252 a town of the list of names · ?at=47.1,6.1&n=Ornans any point · &h=2328549560664305 the house that somebody sends · ?l=fr the language
+   A town of Spain opens in cesio.es/enciende, where its count is: no town has two */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id), c = $('c'), Q = new URLSearchParams(location.search), kept = Lights.mine, PAD = { t: 110, r: 14, b: 170, l: 14 };
+  const saved = (() => { try { return localStorage.getItem('light-l'); } catch (e) { return ''; } })(), keepLang = () => { try { localStorage.setItem('light-l', lang); } catch (e) { /* closed store */ } };
+  let lang = Q.get('l') || saved || (navigator.language || 'en').slice(0, 2), W, P = null, T = null, v = null, lit = null, mine = -1, turn = 0, busy = false, dark = false, all = [], guest = 0, can = 0; if (!WORDS[lang]) { lang = 'en'; }
+  const num = n => n.toLocaleString(lang), say = (k, o) => W[k].replace(/\{(\w)\}/g, (_, x) => o[x]), show = (id, on) => { $(id).hidden = !on; };
+  function words() { W = WORDS[lang]; document.documentElement.lang = lang; document.title = W.title; $('title').textContent = W.title; $('what').textContent = W.what; $('q').placeholder = W.field; $('q').setAttribute('aria-label', W.field); $('back').textContent = W.back; $('go').textContent = W.send; $('off').textContent = W.off; $('retry').textContent = W.again; $('lang').value = lang; $('game').textContent = W.game; $('game').href = 'https://play.google.com/store/apps/details?id=io.github.ces107.teselo&hl=' + ({ es: 'es', pt: 'pt' }[lang] || 'en') + '&referrer=' + encodeURIComponent('utm_source=cesio&utm_medium=light'); }
+  $('lang').onchange = e => { lang = e.target.value; keepLang(); words(); search(); };
+  const dpr = () => Math.min(2.5, devicePixelRatio || 1), size = () => { const d = dpr(); c.width = Math.round(innerWidth * d); c.height = Math.round(innerHeight * d); };
+
+  // ---------- the front: the world as lights, one for each place where people live
+  let D = null; const dots = () => { const b = atob(DOTS.d), L = []; let at = 0, k = 0, n = 0; for (let i = 0; i < b.length; i++) { const x = b.charCodeAt(i); n += (x & 127) * 2 ** k; k += 7; if (x < 128) { at += Math.floor(n / 4); const w = 360 * DOTS.s; L.push([(at % w + .5) / DOTS.s - 180, 90 - (Math.floor(at / w) + .5) / DOTS.s, n % 4]); n = k = 0; } } return L; };
+  function globe() {
+    if (!window.DOTS) { const s = document.createElement('script'); s.src = 'dots.js'; s.onload = () => { if (!$('home').hidden) { globe(); } }; document.body.append(s); window.DOTS = { d: '', s: 1 }; } if (DOTS.d) { D = D || dots(); } else { D = null; }
+    const g = c.getContext('2d'), w = c.width, h = c.height, R = Math.min(w * .62, h * .46), x0 = w / 2, y0 = h - R * .62, lon0 = -new Date().getTimezoneOffset() / 4, la = 22 * Math.PI / 180, S = Math.sin(la), C = Math.cos(la); g.fillStyle = '#060708'; g.fillRect(0, 0, w, h);
+    const e = g.createRadialGradient(x0, y0, R * .2, x0, y0, R); e.addColorStop(0, '#0c1218'); e.addColorStop(1, '#0a0e12'); g.fillStyle = e; g.beginPath(); g.arc(x0, y0, R, 0, 7); g.fill(); g.fillStyle = '#ffc67d'; const d = dpr();
+    for (const [lo, l, k] of D || []) { const a = (lo - lon0) * Math.PI / 180, b = l * Math.PI / 180, z = S * Math.sin(b) + C * Math.cos(b) * Math.cos(a); if (z < 0) { continue; } const s = [.5, .7, 1, 1.6][k] * d; g.globalAlpha = [.3, .5, .75, 1][k] * (.35 + .65 * z); g.fillRect(x0 + R * Math.cos(b) * Math.sin(a) - s / 2, y0 - R * (C * Math.sin(b) - S * Math.cos(b) * Math.cos(a)) - s / 2, s, s); } g.globalAlpha = 1; if (sum) { g.fillStyle = '#fff'; for (const k in sum.map) { const [x, y] = k.split(',').map(Number), a = ((x + .5) / 256 * 360 - 180 - lon0) * Math.PI / 180, b = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + .5) / 256))), z = S * Math.sin(b) + C * Math.cos(b) * Math.cos(a); if (z > 0) { g.beginPath(); g.arc(x0 + R * Math.cos(b) * Math.sin(a), y0 - R * (C * Math.sin(b) - S * Math.cos(b) * Math.cos(a)), (1 + Math.min(2.5, Math.log10(sum.map[k] + 1))) * d, 0, 7); g.fill(); } } }   // where somebody has lit a house already
+  }
+
+  // ---------- the search
+  let wait = 0; async function search() {
+    const t = $('q').value.trim(), me = ++turn; if (!t) { $('list').replaceChildren(); show('note', false); return; }
+    try { let L = await Names.find(t, lang, 30); if (me !== turn) { return; } const same = L.filter(o => o.same && !o.pop); if (same.length > 1 && L[0] === same[0]) { const some = same.slice(0, 12), w = new Map(); await Promise.race([Promise.all(some.map(async o => w.set(o, await World.weight(o.lat, o.lon)))), new Promise(f => setTimeout(f, 1200))]).catch(() => 0); if (me !== turn) { return; } some.sort((a, b) => (w.get(b) || 0) - (w.get(a) || 0)); L = [...some, ...L.filter(o => !some.includes(o))]; } show('note', !L.length || L[0].near); $('note').textContent = L.length ? W.near : W.none; $('list').replaceChildren(...L.map(o => { const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); n.textContent = o.name; n.dir = 'auto'; s.textContent = [o.own !== o.name ? o.own : '', o.reg !== o.name && o.reg !== o.own ? o.regHere : '', o.land].filter(Boolean).join(', ') + (o.pop ? '. ' + say('people', { n: num(o.pop) }) : ''); b.append(n, s); b.onclick = () => open(o, true); li.append(b); return li; })); $('list').scrollTop = 0; }
+    catch (e) { if (me === turn) { show('note', true); $('note').textContent = W.lost; } }
+  }
+  $('q').oninput = () => { clearTimeout(wait); wait = setTimeout(search, 120); }; $('q').onfocus = () => { Names.soon().catch(() => 0); World.soon(); }; $('q').onkeydown = e => { if (e.key === 'Enter') { const b = $('list').querySelector('button'); if (b) { b.click(); } } };
+
+  // ---------- a town
+  const px = p => { const d = dpr(); return { t: p.t * d, r: p.r * d, b: p.b * d, l: p.l * d }; };
+  let frame = 0; function draw(fast) { if (!P) { return; } cancelAnimationFrame(frame); frame = requestAnimationFrame(() => P.draw(c, { lit, mine: mine >= 0 ? [mine] : guest ? [guest - 1] : [], at: v, dpr: dpr(), labels: true, keep: fast, clear: [92 * dpr(), 150 * dpr()] })); }
+  function lights() { lit = new Uint8Array(P.n); mine = -1; can = P.can.reduce((a, b) => a + (b ? 1 : 0), 0); if (guest) { lit[guest - 1] = 1; } for (const h of all) { const i = P.byCode(h); if (i >= 0) { lit[i] = 1; } } for (const k in kept) { const i = P.byCode(+k); if (i >= 0) { lit[i] = 1; mine = i; } } }
+  const others = p => Lights.of(p, guest ? [p.code(guest - 1)] : []).then(L => { if (P === p) { all = L; if (guest && !L.some(h => p.byCode(h) === guest - 1)) { guest = 0; } lights(); draw(); line(); } }).catch(() => 0);   // the plan is there before the lights of the others
+  function line(what) { if (!P) { return; } $('ask').textContent = W.dark; show('ask', !dark); show('no', dark); $('no').textContent = W.no; if (dark) { $('line').textContent = W.darkTap; for (const k of ['go', 'off', 'few', 'mail', 'game']) { show(k, false); } return; } const n = lit.reduce((a, b) => a + b, 0); const part = P.cut || P.still; $('line').textContent = what ? W[what] : mine < 0 ? guest ? W.guest : W.tap : say((n === 1 ? 'one' : 'many') + (part ? 'Here' : ''), { n: num(n), m: num(can) }); /* a piece of a city: its houses are not all the houses of the city */ show('few', !part && P.n * 8 < (T.pop || 0)); $('few').textContent = W.few; show('go', mine >= 0); show('off', mine >= 0 && !!own(mine)); show('retry', false); show('mail', false); show('near', false); show('game', mine >= 0 && !IPHONE); }
+  const own = i => Object.keys(kept).find(k => P.byCode(+k) === i && (kept[k].k || kept[k].w));   // only the light that this phone has lit can be turned off here
+  // who has drawn the houses that are on the screen: each source asks for its own credit
+  const FIRST = $('credit').innerHTML, SECOND = '<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', credit = () => { $('credit').innerHTML = World.second() ? SECOND : FIRST; };
+  const under = o => [o.own !== o.name ? o.own : '', o.reg !== o.name && o.reg !== o.own ? Names.region(o, lang) : '', o.land || (o.cc && Names.land(o.cc, lang))].filter(Boolean).join(', ');
+  // Spain: the page of the town in Enciende, in this same tab
+  async function spain(o) { const n = +o.id.split('-')[1]; let to = ''; try { to = (await (await fetch(`es/${n % 16}.json`)).json())[n] || ''; } catch (e) { /* its front page has the search */ } const [slug, more] = to.split('#'); location[o.first ? 'replace' : 'assign']('https://cesio.es/enciende/' + (slug ? slug + '/' : '') + '?de=link' + (more ? '#' + more : '')); }
+  async function open(o, push) {
+    if (o.cc === 'ES' && o.id) { spain(o); return; } guest = 0; loading(o);
+    const me = ++turn; T = o; P = null; touched = false; $('q').blur(); show('home', false); show('town', true); $('name').textContent = o.name; $('where').textContent = o.first ? '' : under(o); for (const k of ['go', 'off', 'retry', 'few', 'ask', 'no', 'mail', 'near', 'game', 'sent']) { show(k, false); } $('line').textContent = W.wait;
+    if (push) { history.pushState({}, '', where(o)); }
+    const h = o.first && Number(new URLSearchParams(location.search).get('h')) || 0, G = 2 ** 26, at = h ? [Math.atan(Math.sinh(Math.PI * (1 - 2 * (h % G + .5) / G))) * 180 / Math.PI, (Math.floor(h / G) + .5) / G * 360 - 180] : null, how = { tick: (q, a, b) => { if (me === turn) { coming(q, a, b, !!h); } }, early: o.whole && !o.pop ? null : p => part(p) };   // the house of a link: its square comes first
+    const part = async p => { if (await border(p) || me !== turn || P) { return; } enter(p, h); setTimeout(() => { if (P === p) { others(p); } }, 1500); };
+    try { let p = await World.plan(o, how).catch(async e => { const q = /no houses/.test(e.message) && await World.named(o, Names.key).catch(() => null); if (!q || me !== turn) { throw e; } const r = await World.plan({ ...o, lat: q.lat, lon: q.lon }, { ...how, at: null }); T = { ...o, id: '', lat: q.lat, lon: q.lon }; return r; }); if (me !== turn) { return; } if (o.whole && !o.pop && p.n < 150) { const q = await World.heavier(o.lat, o.lon, 8).catch(() => null), r = q && await World.plan({ ...o, lat: q[0], lon: q[1] }).catch(() => null); if (me !== turn) { return; } if (r && r.n > p.n) { p = r; T = { ...o, id: '', own: o.name, lat: q[0], lon: q[1] }; $('where').textContent = under(T); if (push) { history.replaceState({}, '', where(T)); } } }   // the name of a municipality led to a hamlet of it
+      if (await border(p)) { if (me === turn) { location.assign('https://cesio.es/enciende/?de=link'); } return; } if (me !== turn) { return; } if (p.n < 8 || p.n * 150 < (o.pop || 0)) { throw new Error('no houses'); } enter(p, h); others(p); }
+    catch (e) { if (me === turn && (!P || /no houses/.test(e.message))) { P = null; still(); const no = /no houses/.test(e.message); $('line').textContent = no ? W.empty : W.lost; show('retry', !no); if (no) { nearest(o, me); } } }
+  }
+  // a plan comes to the screen: the first one where the coming houses were; the whole town, moving out to it if nobody has touched the map yet
+  let touched = false; function enter(p, h) {
+    const old = P, was = v, from = came; if (old && F.size) { setTimeout(() => { if (P === old) { enter(p, h); others(p); } }, 300); return; }   // never under a finger
+    P = p; still(); credit(); if (!old) { all = []; dark = false; } guest = h && (!old || guest) ? p.byCode(h) + 1 : 0; lights(); const fit = P.fit(c.width, c.height, px(PAD)); let to = guest ? { x: P.cx[guest - 1], y: P.cy[guest - 1], z: 2.4 * dpr() } : fit; if (old) { const [x, y] = P.metres(...old.where(was.x, was.y).reverse()); v = { x, y, z: was.z }; if (touched) { to = v; } } else if (from) { const [x, y] = P.metres(from.lon, from.lat); v = { x, y: y - (c.height / 2 - from.Y) / from.z, z: from.z }; if (P.still && !guest) { to = v; } } else { v = to; }
+    draw(); if (!dark) { line(); } if (!seen) { seen = true; tell('win'); } if (to !== v) { const a = v, t0 = performance.now(); (function step(t) { if (P !== p || touched || F.size) { return; } const k = Math.min(1, Math.max(0, (t - t0) / 700)), e = k * k * (3 - 2 * k), z = a.z * (to.z / a.z) ** e, m = Math.abs(1 / to.z - 1 / a.z) > 1e-6 ? (1 / z - 1 / a.z) / (1 / to.z - 1 / a.z) : e; v = { x: a.x + (to.x - a.x) * m, y: a.y + (to.y - a.y) * m, z }; draw(k < 1); if (k < 1) { requestAnimationFrame(step); } })(t0); }
+    p.streets().then(() => { if (P === p) { draw(); } }).catch(() => 0); setTimeout(() => { if (P === p) { $('where').textContent = under(T); } }, old ? 0 : 60); Names.lands().then(() => { if (P === p && T.reg) { $('where').textContent = under(T); } });
+  }
+  // while the houses come: each one is painted once, when it arrives; the lamps that go on and off over them are moved by the browser, not by this program
+  let came = null; const still = () => { came = null; show('lamps', false); };
+  function loading() { came = null; const g = c.getContext('2d'); g.globalAlpha = 1; g.fillStyle = '#060708'; g.fillRect(0, 0, c.width, c.height); if (!$('lamps').firstChild) { $('lamps').append(...Array.from({ length: 28 }, (_, i) => { const s = document.createElement('i'); s.style.cssText = `left:${12 + 76 * Math.random()}%;top:${20 + 52 * Math.random()}%;animation-delay:${(-2.6 * i / 28).toFixed(2)}s`; return s; })); } show('lamps', true); }
+  function coming(q, lat, lon, near) { if (P || $('lamps').hidden) { return; } if (!came) { const g = c.getContext('2d'); g.fillStyle = '#39434c'; came = { g, lat, lon, z: near ? 2.4 * dpr() : Math.min(c.width, c.height * .66) / 1500, X: c.width / 2, Y: near ? c.height / 2 : c.height * .46 }; } const { g, z, X, Y } = came; if (Math.abs(q.x) * z > X + 40 || Math.abs(q.y) * z > c.height) { return; } g.beginPath(); for (const p of q.R) { for (let i = 0; i < p.length; i += 2) { g[i ? 'lineTo' : 'moveTo'](X + p[i] * z, Y - p[i + 1] * z); } } g.fill(); }
+  // near Spain: the houses on its side are dark ground here. -> true when the whole plan is there
+  async function border(p) { const at = Array.from({ length: p.n }, (_, i) => p.where(p.cx[i], p.cy[i])), S = await World.inSpain(at).catch(() => []); let k = 0; S.forEach((y, i) => { if (y) { p.can[i] = 0; k++; } }); return k > p.n * .9; }
+
+  // ---------- what is counted: that a page was opened, a town seen, a house lit, a picture sent, the line of the game touched, and in which country. Nothing about who nor which town
+  const OURS = (() => { try { const q = Q.get('nosotros'); if (q !== null) { localStorage.setItem('adivina:nosotros', q === '0' ? '0' : '1'); } return location.hostname !== 'cesio.es' || localStorage.getItem('adivina:nosotros') === '1'; } catch (e) { return location.hostname !== 'cesio.es'; } })();
+  const SRC = (() => { const de = Q.get('de'), r = document.referrer; if (['wa', 'fb', 'tt', 'ig', 'yt', 'g', 'press', 'link'].includes(de)) { return de; } let h = ''; try { h = new URL(r).hostname; } catch (e) { return Q.get('h') ? 'link' : 'direct'; } return /(^|\.)(whatsapp\.com|wa\.me)$/.test(h) || r.startsWith('android-app://com.whatsapp') ? 'wa' : /(^|\.)facebook\.com$|^fb\.(com|me)$|^com\.facebook\./.test(h) ? 'fb' : /(^|\.)tiktok\.com$/.test(h) ? 'tt' : /(^|\.)instagram\.com$/.test(h) ? 'ig' : /(^|\.)(youtube\.com|youtu\.be)$/.test(h) ? 'yt' : /(^|\.)google\.[a-z.]+$/.test(h) ? 'g' : 'link'; })();
+  let seen = false, played = false; const country = () => { const k = ((T && T.cc) || (Q.get('p') || '').slice(0, 2)).toLowerCase(); return /^[a-z]{2}$/.test(k) ? (k.charCodeAt(0) - 97) * 26 + k.charCodeAt(1) - 96 : -1; }, told = window.told = [];
+  function tell(ev) { const m = JSON.stringify({ ev, city: 'light', block: country(), src: SRC }); told.push(m); if (OURS) { return; } try { navigator.sendBeacon('https://gamekit-api.onrender.com/v1/city/web', new Blob([m], { type: 'text/plain' })); } catch (e) { /* not counted */ } }
+
+  // the line of the game: in Google Play, so not on an iPhone
+  const IPHONE = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1), INAPP = /Instagram|FBAN|FBAV|FB_IAB|musical_ly|trill_|Bytedance|TikTok|Snapchat|LinkedInApp|; wv\)/i.test(navigator.userAgent);
+  $('game').onclick = () => tell('install');
+  const where = o => o.id ? `?p=${o.id}&l=${lang}` : `?at=${o.lat.toFixed(4)},${o.lon.toFixed(4)}&n=${encodeURIComponent(o.name)}${o.cc ? '&c=' + o.cc.toLowerCase() : ''}&l=${lang}`;
+  async function nearest(o, me) {   // a town without houses in the map: say it, and the nearest ones that have them
+    const L = await World.near(o, 3).catch(() => []); if (me !== turn || !L.length) { return; } show('near', true); const far = k => new Intl.NumberFormat(lang, { style: 'unit', unit: /-US$/.test(navigator.language) ? 'mile' : 'kilometer', maximumFractionDigits: k < 10 ? 1 : 0 }).format(/-US$/.test(navigator.language) ? k / 1.609 : k);
+    $('near').replaceChildren(Object.assign(document.createElement('p'), { textContent: W.nearest }), ...L.map(q => { const b = document.createElement('button'), n = document.createElement('b'); n.textContent = q.name; n.dir = 'auto'; b.append(n, ' ', far(q.km)); b.onclick = () => open({ ...q, id: '', own: q.name, reg: '', cc: q.cc, land: Names.land(q.cc, lang) }, true); return b; }));
+  }
+  async function further() {   // somebody has moved past the edge of the plan: the houses from there on
+    if (busy || !P || P.still && !P.moved || Math.hypot(v.x, v.y) < P.R * .72 || v.z < .28 * dpr()) { return; } busy = true; const me = turn, [lat, lon] = P.where(v.x, v.y), old = P;
+    try { const p = await World.plan({ id: T.id, name: T.name, lat, lon }, { still: true }); const out = await border(p); if (out) { busy = false; return; } if (me === turn && P === old) { guest = 0; const [a, b] = p.metres(...old.where(v.x, v.y).reverse()); P = p; P.moved = true; v = { x: a, y: b, z: v.z }; lights(); draw(); line(); others(p); p.streets().then(() => { if (P === p) { draw(); } }).catch(() => 0); } } catch (e) { /* the sea, or nothing built there: the plan stays */ } busy = false;
+  }
+  $('retry').onclick = () => open(T, false);
+  $('back').onclick = () => { history.pushState({}, '', `?l=${lang}`); home(); };
+  $('off').onclick = async () => { const h = own(mine); if (!h) { return; } $('off').disabled = true; try { await Lights.off(+h); const i = P.byCode(+h); all = all.filter(q => P.byCode(q) !== i); lights(); draw(); line(); } catch (e) { line('lostLight'); } $('off').disabled = false; };
+  // a house that is to stay dark: its number goes in a message to a person, who does it by hand
+  $('ask').onclick = () => { dark = true; line(); }; $('no').onclick = () => { dark = false; lights(); draw(); line(); };
+  function asked(i) { const h = P.code(i), [a, b] = P.where(P.cx[i], P.cy[i]); lit = new Uint8Array(P.n); lit[i] = 1; mine = i; draw(); $('line').textContent = W.darkSay; $('mail').textContent = W.darkSend; $('mail').href = `mailto:hello@cesio.dev?subject=${encodeURIComponent(W.darkMail + ' ' + h)}&body=${encodeURIComponent(`${W.darkMail}\n${h}\n${T.name}\nhttps://www.openstreetmap.org/#map=19/${a.toFixed(5)}/${b.toFixed(5)}\n`)}`; show('mail', true); $('few').textContent = `hello@cesio.dev, ${h}`; show('few', true); }
+  function light(i) { if (lit[i] || !P.can[i]) { return; } if (!played) { played = true; tell('play'); } const plan = P; Lights.light(P.code(i)).then(r => { if (P !== plan) { return; } if (r === 'closed') { lights(); draw(); line('closed'); } else { line(); } }); lit[i] = 1; mine = i; const t0 = performance.now(), p = P; (function step(t) { if (P !== p) { return; } const k = Math.min(1, Math.max(0, (t - t0) / 260)); P.light(c, i, k); if (k < 1) { requestAnimationFrame(step); } else { draw(); } })(t0); line(); if (navigator.vibrate) { navigator.vibrate(12); } }
+  const link = () => 'https://cesio.es/light/' + where(T) + (mine >= 0 ? '&h=' + P.code(mine) : '');
+  $('go').onclick = async () => {
+    await document.fonts.load('700 60px Overpass').catch(() => 0); const k = NightPlan.card(P, { lit, house: mine, words: W.mine, ask: W.ask, sign: T.name, under: $('where').textContent, link: 'cesio.es/light', credit: World.second() ? 'OpenFreeMap © OpenMapTiles Data from OpenStreetMap' : '© OpenStreetMap contributors, Microsoft, Google, Esri, Overture Maps (ODbL)' }); window.lastCard = k;
+    const text = say('sent', { t: T.name }) + ' ' + link(), b = await new Promise(f => k.toBlob(f, 'image/jpeg', .9)), f = new File([b], 'light.jpg', { type: 'image/jpeg' }); let how = null; if (navigator.share) { how = !IPHONE && navigator.canShare && navigator.canShare({ files: [f] }) ? { files: [f], text } : { text }; }   // on an iPhone a picture and a text together lose one of the two: the text has the link
+    if (how) { try { await navigator.share(how); tell('share'); return; } catch (e) { if (e.name === 'AbortError') { return; } } }
+    const url = URL.createObjectURL(b), done = () => tell('share'); $('pic').src = url; $('save').href = url; $('save').textContent = W.save; show('save', !INAPP); show('hold', INAPP); $('hold').textContent = W.hold; $('copy').textContent = W.copy; $('close').textContent = W.close; $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(text); $('wa').target = INAPP ? '' : '_blank'; $('wa').onclick = $('save').onclick = done; show('sent', true);
+    $('copy').onclick = async () => { try { await navigator.clipboard.writeText(text); } catch (e) { const i = document.createElement('textarea'); i.value = text; document.body.append(i); i.select(); document.execCommand('copy'); i.remove(); } $('copy').textContent = W.copied; done(); }; $('close').onclick = () => { show('sent', false); URL.revokeObjectURL(url); };
+  };
+
+  // ---------- fingers: one moves, two make it larger, a tap lights
+  const F = new Map(); let far = 0, two = null; const limit = z => Math.max(Math.min(P.fit(c.width, c.height, px(PAD)).z, .3 * dpr()) * .8, Math.min(9 * dpr(), z));
+  const zoom = (x, y, z) => { z = limit(z); const a = v.x + (x - c.width / 2) / v.z, b = v.y - (y - c.height / 2) / v.z; v = { x: a - (x - c.width / 2) / z, y: b + (y - c.height / 2) / z, z }; };
+  c.onpointerdown = e => { if (!P) { return; } touched = true; c.setPointerCapture(e.pointerId); F.set(e.pointerId, [e.clientX * dpr(), e.clientY * dpr()]); if (F.size === 1) { far = 0; } two = null; };
+  c.onpointermove = e => { const a = F.get(e.pointerId); if (!a || !P) { return; } const x = e.clientX * dpr(), y = e.clientY * dpr(); if (F.size === 1) { far += Math.hypot(x - a[0], y - a[1]); if (far > 8 * dpr()) { v = { x: v.x - (x - a[0]) / v.z, y: v.y + (y - a[1]) / v.z, z: v.z }; draw(true); } } F.set(e.pointerId, [x, y]); if (F.size === 2) { far = 99 * dpr(); const [p, q] = [...F.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (two) { zoom(m[0], m[1], v.z * d / two); draw(true); } two = d; } };
+  c.onpointerup = c.onpointercancel = e => { if (!F.delete(e.pointerId) || !P) { return; } two = null; if (F.size) { return; } if (far > 8 * dpr() || e.type === 'pointercancel') { draw(); further(); return; }
+    const x = e.clientX * dpr(), y = e.clientY * dpr(); if (v.z < 1.6 * dpr()) { zoom(x, y, 3.2 * dpr()); const n = P.nearest(v.x + (x - c.width / 2) / v.z, v.y - (y - c.height / 2) / v.z, 600); if (n >= 0) { v = { x: P.cx[n], y: P.cy[n], z: v.z }; } draw(); further(); return; } const i = P.pick(x, y); if (i >= 0) { if (dark) { asked(i); } else { light(i); } } };   // from far a tap comes closer: no finger can choose a house of two dots
+  c.onwheel = e => { if (P) { e.preventDefault(); touched = true; zoom(e.clientX * dpr(), e.clientY * dpr(), v.z * Math.exp(-e.deltaY / 400)); draw(); clearTimeout(wait); wait = setTimeout(further, 250); } };
+  let sum = null; function home() { document.documentElement.className = ''; setTimeout(() => Names.land('FR', lang), 900); turn++; still(); P = null; T = null; dark = false; show('town', false); show('home', true); size(); globe(); if (!sum) { Lights.world().then(w => { sum = w; if (!P && !$('home').hidden) { globe(); } }).catch(() => 0); } }
+  async function start() { words(); size(); const q = new URLSearchParams(location.search), id = q.get('p'), at = (q.get('at') || '').split(',').map(Number); if (at.length === 2 && at.every(isFinite) && Math.abs(at[0]) < 85) { const n = (q.get('n') || '').slice(0, 60); words(); const cc = /^[a-z]{2}$/.test(q.get('c') || '') ? q.get('c').toUpperCase() : ''; open({ id: '', name: n, own: n, reg: '', cc, land: '', lat: at[0], lon: at[1], pop: 0, first: true }, false); return; } if (!id) { home(); return; } show('home', false); show('town', true); $('line').textContent = W.wait; loading(); World.soon(['buildings']); const me = ++turn; try { const h = Number(q.get('h')) || 0; if (h) { World.warm(h); } const o = await Names.place(id); if (me === turn) { o.first = true; open(o, false); } } catch (e) { if (me === turn) { home(); } } }
+  addEventListener('popstate', start); addEventListener('resize', () => { const w = c.width; size(); if (P) { v.z *= Math.max(.5, c.width / w); draw(); } else if (!$('home').hidden) { globe(); } });
+  start(); tell('open'); window.Light = { get P() { return P; }, get coming() { return !!came; }, get v() { return v; }, set v(x) { v = x; draw(); }, light, further, open };
+})();
+</script>
+</body></html>
