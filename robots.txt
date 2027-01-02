@@ -18,5 +18,6 @@ Sitemap: https://cesio.es/camino/etapas/sitemap.xml
 Sitemap: https://cesio.es/rewind/sitemap.xml
 Sitemap: https://cesio.es/embalses/sitemap.xml
 Sitemap: https://cesio.es/1956/sitemap.xml
+Sitemap: https://cesio.es/apellido/sitemap.xml
 Sitemap: https://cesio.es/acertijos/sitemap.xml
 Sitemap: https://cesio.es/provincias/sitemap.xml
